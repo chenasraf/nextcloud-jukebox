@@ -45,17 +45,26 @@
 </script>
 
 <style scoped lang="scss">
+  // As tall as the sidebar toggle in the content's top corner plus its gap above
+  // and below, so the toggle, back button and title share one centre line
   .page-title {
     position: sticky;
-    top: -16px;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: calc(var(--default-clickable-area, 34px) + 2 * var(--app-navigation-padding, 8px));
+    padding-block: var(--app-navigation-padding, 8px);
     background: var(--color-main-background);
-    padding: 1rem;
     z-index: 10;
     border-bottom: 1px solid var(--color-border);
 
     h3 {
+      flex: 1;
       text-align: center;
       margin: 0;
+      line-height: var(--default-clickable-area, 34px);
       // Clear of the back button on both sides, so the title stays centred
       padding-inline: calc(2 * var(--default-clickable-area, 34px) + 1rem);
     }

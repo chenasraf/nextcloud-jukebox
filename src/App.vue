@@ -296,10 +296,10 @@
     }
   }
 
+  // Pages bring their own padding, so their title bar can start at the very top
   #jukebox-router {
     flex: 1;
     overflow-y: auto;
-    padding: 1rem;
   }
 
   .jukebox-player {
