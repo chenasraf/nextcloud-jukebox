@@ -25,6 +25,47 @@ class Application extends App implements IBootstrap {
 		include_once __DIR__ . '/../../vendor/autoload.php';
 	}
 
+	/**
+	 * Resolve a Vite entry (e.g. `main.ts`, `style.css`) to its hashed file name,
+	 * without extension, from the build manifest.
+	 */
+	public static function getViteEntryScript(string $entryName): string {
+		$jsDir = realpath(__DIR__ . '/../' . Application::JS_DIR);
+		if ($jsDir === false) {
+			return '';
+		}
+		$manifestPath = dirname($jsDir) . '/.vite/manifest.json';
+
+		if (!file_exists($manifestPath)) {
+			return '';
+		}
+
+		$raw = file_get_contents($manifestPath);
+		if ($raw === false) {
+			return '';
+		}
+		$manifest = json_decode($raw, true);
+		if (!is_array($manifest)) {
+			return '';
+		}
+
+		$entry = $manifest[$entryName] ?? null;
+		if (!is_array($entry)) {
+			return '';
+		}
+		$manifestFile = $entry['file'] ?? null;
+		if (!is_string($manifestFile)) {
+			return '';
+		}
+		$fullPath = dirname($jsDir) . '/' . $manifestFile;
+
+		if (!file_exists($fullPath)) {
+			return '';
+		}
+
+		return pathinfo($manifestFile, PATHINFO_FILENAME);
+	}
+
 	public static function tableName(string $name): string {
 		return Application::PREFIX . $name;
 	}

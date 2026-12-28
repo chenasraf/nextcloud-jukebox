@@ -22,8 +22,8 @@ class JukeboxAdmin implements ISettings {
 	 * @return TemplateResponse
 	 */
 	public function getForm(): TemplateResponse {
-		Util::addScript(Application::APP_ID, Application::JS_DIR . '/Jukebox-main');
-		Util::addStyle(Application::APP_ID, Application::CSS_DIR . '/Jukebox-style');
+		Util::addScript(Application::APP_ID, Application::JS_DIR . '/' . Application::getViteEntryScript('settings.ts'));
+		Util::addStyle(Application::APP_ID, Application::CSS_DIR . '/' . Application::getViteEntryScript('style.css'));
 		return new TemplateResponse(Application::APP_ID, 'settings', [], '');
 	}
 

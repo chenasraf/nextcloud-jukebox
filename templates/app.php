@@ -5,7 +5,8 @@ use OCP\Util;
 
 /* @var array $_ */
 $script = $_['script'];
-Util::addScript(Application::APP_ID, Application::JS_DIR . "/jukebox-$script");
-Util::addStyle(Application::APP_ID, Application::CSS_DIR . '/jukebox-style');
+$style = $_['style'];
+Util::addScript(Application::APP_ID, Application::JS_DIR . "/$script");
+Util::addStyle(Application::APP_ID, Application::CSS_DIR . "/$style");
 ?>
 <div id="jukebox-app"></div>

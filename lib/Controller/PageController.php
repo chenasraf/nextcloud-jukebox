@@ -36,7 +36,8 @@ class PageController extends Controller {
 	public function index(): TemplateResponse {
 		$this->logger->info('Jukebox main page loaded');
 		return new TemplateResponse(Application::APP_ID, 'app', [
-			'script' => 'main',
+			'script' => Application::getViteEntryScript('main.ts'),
+			'style' => Application::getViteEntryScript('style.css'),
 		]);
 	}
 }

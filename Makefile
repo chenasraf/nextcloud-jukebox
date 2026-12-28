@@ -187,9 +187,9 @@ appstore:
 		--exclude="bower.json" \
 		--exclude="karma.*" \
 		--exclude="protractor\.*" \
-		--exclude=".*" \
-		--exclude="dist/js/.*" \
-		--exclude="src" \
+		--exclude="vendor-bin" \
+		--exclude="/.*" \
+		--exclude="/src" \
 		$(CURDIR)/ $(app_intermediate_directory)
 	cd $(app_intermediate_directory) && \
 	tar czf $(appstore_package_name).tar.gz ../$(app_name)
