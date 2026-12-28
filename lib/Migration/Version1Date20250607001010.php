@@ -110,7 +110,6 @@ class Version1Date20250607001010 extends SimpleMigrationStep {
 
 		$media->setPrimaryKey(['id']);
 		$media->addIndex(['user_id'], 'media_user_idx');
-		$media->addIndex(['path'], 'media_path_idx');
 	}
 
 	private function createRadioStationsTable(ISchemaWrapper $schema): void {
@@ -436,6 +435,5 @@ class Version1Date20250607001010 extends SimpleMigrationStep {
 
 		$videos->setPrimaryKey(['id']);
 		$videos->addIndex(['user_id'], 'videos_user_idx');
-		$videos->addIndex(['path'], 'videos_path_idx');
 	}
 }
