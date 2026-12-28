@@ -58,12 +58,12 @@ class FetchPodcastEpisodesTask extends TimedJob {
 			]);
 
 			try {
-				$parsed = $this->parser->parseEpisodes($url);
-				$this->writer->storeEpisodes($userId, $sub, $parsed['episodes']);
+				$episodes = $this->parser->parseEpisodes($url);
+				$this->writer->storeEpisodes($userId, $sub, $episodes);
 				$this->logger->info('Fetched podcast episodes', [
 					'userId' => $userId,
 					'url' => $url,
-					'episodesCount' => count($parsed['episodes']),
+					'episodesCount' => count($episodes),
 				]);
 			} catch (\Throwable $e) {
 				$this->logger->error('Failed to fetch podcast episodes', [

@@ -44,15 +44,6 @@ class PodcastFeedParserService {
 	 * Parse episode entries only.
 	 *
 	 * @param string $feedUrl The URL of the podcast feed.
-	 * @return array<int, array{
-	 *     guid: string|null,
-	 *     title: string|null,
-	 *     pubDate: \DateTimeInterface|null,
-	 *     duration: int|null,
-	 *     mediaUrl: string|null,
-	 *     description: string|null
-	 * }>
-	 *
 	 * @return list<array{
 	 * 	 guid: string|null,
 	 * 	 title: string|null,
