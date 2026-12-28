@@ -3,6 +3,7 @@ export interface Track {
   path: string
   title: string | null
   trackNumber: number | null
+  discNumber: number | null
   artist: string | null
   album: string | null
   albumArtist: string | null

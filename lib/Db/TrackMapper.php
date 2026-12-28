@@ -112,7 +112,11 @@ class TrackMapper extends QBMapper {
 					$qb->expr()->eq('album', $qb->createNamedParameter($album)),
 					$qb->expr()->eq('album_artist', $qb->createNamedParameter($artist)),
 				)
-			);
+			)
+			// Untagged discs count as the first and untagged tracks go last, the same on every database
+			->orderBy($qb->createFunction('COALESCE(`disc_number`, 1)'))
+			->addOrderBy($qb->createFunction('COALESCE(`track_number`, 2147483647)'))
+			->addOrderBy('title');
 		return $this->findEntities($qb);
 	}
 

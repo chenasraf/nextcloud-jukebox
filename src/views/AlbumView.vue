@@ -23,12 +23,17 @@
     </div>
 
     <div v-if="album">
-      <TrackListItem
-        v-for="track in album.tracks"
-        :key="track.id"
-        :media="track"
-        media-type="track"
-        @play="handlePlay(track)" />
+      <section v-for="disc in discs" :key="disc.number" class="disc">
+        <h3 v-if="discs.length > 1">
+          {{ t('jukebox', 'Disc {number}', { number: disc.number }) }}
+        </h3>
+        <TrackListItem
+          v-for="track in disc.tracks"
+          :key="track.id"
+          :media="track"
+          media-type="track"
+          @play="handlePlay(track)" />
+      </section>
     </div>
   </Page>
 </template>
@@ -36,7 +41,7 @@
 <script lang="ts">
   import { t } from '@nextcloud/l10n'
   import { useLoader } from '@/composables/useLoader'
-  import { defineComponent, ref } from 'vue'
+  import { computed, defineComponent, ref } from 'vue'
   import { useRoute } from 'vue-router'
   import { axios } from '@/axios'
   import type { Album, Track } from '@/models/media'
@@ -77,21 +82,39 @@
         }
       }
 
+      // The server sends tracks in disc order; a set of several discs gets a heading per disc
+      const discs = computed(() => {
+        const groups: { number: number; tracks: Track[] }[] = []
+        for (const track of album.value?.tracks ?? []) {
+          const number = track.discNumber ?? 1
+          const last = groups[groups.length - 1]
+          if (last?.number === number) last.tracks.push(track)
+          else groups.push({ number, tracks: [track] })
+        }
+        return groups
+      })
+
       const goToArtist = useGoToArtist()
 
       return {
         goToArtist,
         album,
+        discs,
         loader,
         errorMessage,
         backLabel,
         handlePlay,
+        t,
       }
     },
   })
 </script>
 
 <style scoped lang="scss">
+  .disc h3 {
+    margin: 1rem 0 0.25rem;
+  }
+
   .album-info {
     display: flex;
     align-items: center;

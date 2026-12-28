@@ -18,6 +18,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setTitle(?string $title)
  * @method int|null getTrackNumber()
  * @method void setTrackNumber(?int $trackNumber)
+ * @method int|null getDiscNumber()
+ * @method void setDiscNumber(?int $discNumber)
  * @method string|null getArtist()
  * @method void setArtist(?string $artist)
  * @method string|null getAlbum()
@@ -49,6 +51,7 @@ class Track extends Entity implements JsonSerializable {
 	protected string $path = '';
 	protected ?string $title = null;
 	protected ?int $trackNumber = null;
+	protected ?int $discNumber = null;
 	protected ?string $artist = null;
 	protected ?string $album = null;
 	protected ?string $albumArtist = null;
@@ -66,6 +69,7 @@ class Track extends Entity implements JsonSerializable {
 	public function __construct() {
 		$this->addType('title', 'string');
 		$this->addType('trackNumber', 'int');
+		$this->addType('discNumber', 'integer');
 		$this->addType('artist', 'string');
 		$this->addType('album', 'string');
 		$this->addType('albumArtist', 'string');
@@ -109,6 +113,7 @@ class Track extends Entity implements JsonSerializable {
 			'path' => $this->path,
 			'title' => $this->title,
 			'trackNumber' => $this->trackNumber,
+			'discNumber' => $this->discNumber,
 			'artist' => $this->artist,
 			'album' => $this->album,
 			'albumArtist' => $this->albumArtist,

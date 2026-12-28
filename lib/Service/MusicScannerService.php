@@ -158,17 +158,11 @@ class MusicScannerService {
 			$path = $file->getPath();
 			$mtime = $file->getMTime();
 
-			$title = $info['tags']['id3v2']['title'][0]
-				?? $file->getName();
-
-			$trackArtist = $info['tags']['id3v2']['artist'][0] ?? '';
-			$albumArtist
-				= $info['tags']['id3v2']['band'][0]
-				?? $info['tags']['id3v2']['album_artist'][0]
-				?? $info['tags']['quicktime']['album_artist'][0]
-				?? $info['tags']['asf']['WM/AlbumArtist'][0]
-				?? '';
-			$album = $info['tags']['id3v2']['album'][0] ?? '';
+			$tags = new TrackTags($info);
+			$title = $tags->text('title') ?? $file->getName();
+			$trackArtist = $tags->text('artist') ?? '';
+			$albumArtist = $tags->text('band', 'album_artist', 'albumartist', 'WM/AlbumArtist') ?? '';
+			$album = $tags->text('album') ?? '';
 
 			$media = $existing ?? new Track();
 
@@ -180,10 +174,11 @@ class MusicScannerService {
 			$media->setAlbumArtist($albumArtist);
 			$media->setAlbum($album);
 
-			$media->setTrackNumber($info['tags']['id3v2']['track_number'][0] ?? null);
+			$media->setTrackNumber($tags->trackNumber());
+			$media->setDiscNumber($tags->discNumber());
 			$media->setDuration((int)($info['playtime_seconds'] ?? 0));
-			$media->setGenre($info['tags']['id3v2']['genre'][0] ?? null);
-			$media->setYear((int)($info['tags']['id3v2']['year'][0] ?? 0));
+			$media->setGenre($tags->text('genre'));
+			$media->setYear((int)($tags->text('year', 'date', 'creation_date') ?? 0));
 			$media->setBitrate((int)($info['audio']['bitrate'] ?? 0) / 1000);
 			$media->setCodec($info['audio']['dataformat'] ?? null);
 			if (!empty($info['comments']['picture'][0]['data'])) {

@@ -159,6 +159,23 @@ class TrackMapperTest extends TestCase {
 		$this->assertCount(550, $this->mapper->findByUserId(self::USER));
 	}
 
+	public function testAlbumTracksComeInDiscThenTrackOrder(): void {
+		// [title, disc, track], inserted out of order
+		$rows = [['D2T1', 2, 1], ['Untagged', null, null], ['D1T2', 1, 2], ['NoDiscT1', null, 1], ['D1T10', 1, 10], ['D2T2', 2, 2]];
+		foreach ($rows as [$title, $disc, $number]) {
+			$track = $this->track('/' . self::USER . '/files/Music/' . $title . '.mp3');
+			$track->setTitle($title);
+			$track->setDiscNumber($disc);
+			$track->setTrackNumber($number);
+			$this->mapper->insert($track);
+		}
+
+		$titles = array_map(fn (Track $t) => $t->getTitle(), $this->mapper->findByAlbum(self::USER, 'Test Artist', 'Test Album'));
+
+		// A track with no disc counts as disc 1; tracks with no number end their disc
+		$this->assertSame(['NoDiscT1', 'D1T2', 'D1T10', 'Untagged', 'D2T1', 'D2T2'], $titles);
+	}
+
 	private function track(string $path): Track {
 		$track = new Track();
 		$track->setUserId(self::USER);
