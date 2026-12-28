@@ -37,4 +37,14 @@ class PathSlugTest extends TestCase {
 			$this->assertSame($name, PathSlug::decode($slug));
 		}
 	}
+
+	public function testEncodeMatchesTheFrontendAndRoundTrips(): void {
+		// hashedPath('Eminem') in src/utils/routing.ts
+		$this->assertSame('RW1pbmVt', PathSlug::encode('Eminem'));
+		foreach (['Eminem', 'AC/DC', 'Björk', '?>>?'] as $name) {
+			$slug = PathSlug::encode($name);
+			$this->assertStringNotContainsString('=', $slug);
+			$this->assertSame($name, PathSlug::decode($slug));
+		}
+	}
 }

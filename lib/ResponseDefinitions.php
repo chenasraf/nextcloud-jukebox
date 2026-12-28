@@ -30,6 +30,14 @@ namespace OCA\Jukebox;
  *   created: int,
  * }
  *
+ * @psalm-type JukeboxSearchResult = array{
+ *   type: string,
+ *   id: string,
+ *   title: string,
+ *   subtitle: ?string,
+ *   path: string,
+ * }
+ *
  * @psalm-type JukeboxPodcastSubscription = array{
  *   id: int,
  *   subscription_id: ?int,

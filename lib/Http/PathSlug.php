@@ -14,6 +14,13 @@ namespace OCA\Jukebox\Http;
  */
 final class PathSlug {
 	/**
+	 * The slug the frontend's hashedPath() makes: URL-safe base64, unpadded.
+	 */
+	public static function encode(string $name): string {
+		return rtrim(strtr(base64_encode($name), '+/', '-_'), '=');
+	}
+
+	/**
 	 * @return string|false The decoded UTF-8 name, or false if the slug is invalid
 	 */
 	public static function decode(string $slug): string|false {
