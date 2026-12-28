@@ -1,6 +1,20 @@
 <template>
   <div class="episode-card" :style="{ width }" @click="onClick">
-    <PlayCircle :size="128" class="cover" />
+    <div class="cover">
+      <img v-if="episode.image" :src="episode.image" alt="" class="cover-image" loading="lazy" />
+      <div v-else class="cover-image cover-image--empty">
+        <Podcast :size="56" />
+      </div>
+      <NcButton
+        class="play-button"
+        variant="tertiary-no-background"
+        :aria-label="
+          t('jukebox', 'Play {title}', { title: episode.title || '' }, { escape: false })
+        "
+        @click.stop="onClick">
+        <template #icon><Play :size="24" /></template>
+      </NcButton>
+    </div>
 
     <div class="metadata-container">
       <div class="metadata">
@@ -27,8 +41,10 @@
 
 <script lang="ts">
   import { defineComponent, type PropType } from 'vue'
+  import { t } from '@nextcloud/l10n'
   import NcButton from '@nextcloud/vue/components/NcButton'
-  import PlayCircle from '@icons/PlayCircle.vue'
+  import Play from '@icons/Play.vue'
+  import Podcast from '@icons/Podcast.vue'
   import Delete from '@icons/Delete.vue'
   import type { PodcastEpisode } from '@/models/media'
   import { formatDuration, formatDate } from '@/utils/time'
@@ -48,7 +64,8 @@
     },
     emits: ['click', 'remove'],
     components: {
-      PlayCircle,
+      Play,
+      Podcast,
       Delete,
       NcButton,
     },
@@ -62,6 +79,7 @@
         formatDate,
         formatDuration,
         htmlToText,
+        t,
       }
     },
   })
@@ -87,8 +105,47 @@
     }
 
     .cover {
+      position: relative;
       flex-shrink: 0;
+      width: 128px;
+      height: 128px;
+    }
+
+    .cover-image {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
       border-radius: 8px;
+
+      &--empty {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: var(--color-background-dark);
+        color: var(--color-text-maxcontrast);
+      }
+    }
+
+    // A dark disc with a light ring: the disc shows on light covers, the ring on dark ones
+    .play-button {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 48px !important;
+      min-width: 48px !important;
+      height: 48px !important;
+      border-radius: 50% !important;
+      background-color: rgb(0 0 0 / 60%) !important;
+      box-shadow:
+        0 0 0 2px rgb(255 255 255 / 85%),
+        0 2px 8px rgb(0 0 0 / 40%);
+      color: #fff !important;
+
+      &:hover,
+      &:focus-visible {
+        background-color: rgb(0 0 0 / 75%) !important;
+      }
     }
 
     .metadata-container {

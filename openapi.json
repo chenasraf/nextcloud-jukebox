@@ -2652,7 +2652,7 @@
         "/ocs/v2.php/apps/jukebox/api/podcasts/next": {
             "get": {
                 "operationId": "podcast-get-next-episodes",
-                "summary": "Get the next unfinished episode per podcast",
+                "summary": "Get the next episode of each podcast, following its episode order",
                 "tags": [
                     "podcast"
                 ],
@@ -2678,7 +2678,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Next episodes listed",
+                        "description": "Next episodes listed, each with its podcast's cover",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2690,52 +2690,7 @@
                                         "episodes": {
                                             "type": "array",
                                             "items": {
-                                                "type": "object",
-                                                "required": [
-                                                    "id",
-                                                    "title",
-                                                    "guid",
-                                                    "pub_date",
-                                                    "duration",
-                                                    "media_url",
-                                                    "description",
-                                                    "subscription_data_id"
-                                                ],
-                                                "properties": {
-                                                    "id": {
-                                                        "type": "integer",
-                                                        "format": "int64"
-                                                    },
-                                                    "title": {
-                                                        "type": "string",
-                                                        "nullable": true
-                                                    },
-                                                    "guid": {
-                                                        "type": "string",
-                                                        "nullable": true
-                                                    },
-                                                    "pub_date": {
-                                                        "type": "string",
-                                                        "nullable": true
-                                                    },
-                                                    "duration": {
-                                                        "type": "integer",
-                                                        "format": "int64",
-                                                        "nullable": true
-                                                    },
-                                                    "media_url": {
-                                                        "type": "string",
-                                                        "nullable": true
-                                                    },
-                                                    "description": {
-                                                        "type": "string",
-                                                        "nullable": true
-                                                    },
-                                                    "subscription_data_id": {
-                                                        "type": "integer",
-                                                        "format": "int64"
-                                                    }
-                                                }
+                                                "$ref": "#/components/schemas/PodcastEpisode"
                                             }
                                         }
                                     }
@@ -2744,29 +2699,44 @@
                         }
                     },
                     "401": {
-                        "description": "Current user is not logged in",
+                        "description": "Not signed in",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "required": [
-                                        "ocs"
-                                    ],
-                                    "properties": {
-                                        "ocs": {
+                                    "anyOf": [
+                                        {
                                             "type": "object",
                                             "required": [
-                                                "meta",
-                                                "data"
+                                                "error"
                                             ],
                                             "properties": {
-                                                "meta": {
-                                                    "$ref": "#/components/schemas/OCSMeta"
-                                                },
-                                                "data": {}
+                                                "error": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {}
+                                                    }
+                                                }
                                             }
                                         }
-                                    }
+                                    ]
                                 }
                             }
                         }

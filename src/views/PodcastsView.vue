@@ -24,7 +24,11 @@
     <div v-else-if="nextEpisodes.length">
       <div class="recent-episodes">
         <h4>Recently Played / Latest Episodes</h4>
-        <PodcastEpisodeCardItem v-for="ep in nextEpisodes" :key="ep.id" :episode="ep" />
+        <PodcastEpisodeCardItem
+          v-for="ep in nextEpisodes"
+          :key="ep.id"
+          :episode="ep"
+          @click="playEpisode(ep)" />
       </div>
     </div>
 
@@ -83,6 +87,7 @@
   import Plus from '@icons/Plus.vue'
   import type { PodcastSubscription, PodcastEpisode } from '@/models/media'
   import { useGoToPodcast } from '@/utils/routing'
+  import playback, { podcastEpisodeToPlayable } from '@/composables/usePlayback'
   import { showConfirmation, showError } from '@nextcloud/dialogs'
   import { t } from '@nextcloud/l10n'
 
@@ -139,7 +144,7 @@
       const removeSubscription = async (sub: PodcastSubscription) => {
         const title = sub.title || t('jukebox', 'this podcast')
         const confirmed = await showConfirmation({
-          name: t('jukebox', 'Unsubscribe from {title}?', { title }),
+          name: t('jukebox', 'Unsubscribe from {title}?', { title }, { escape: false }),
           text: t(
             'jukebox',
             'New episodes stop arriving. Your listening progress is kept if you subscribe again.',
@@ -156,12 +161,18 @@
           await axios.delete(`/podcasts/subscriptions/${sub.id}`)
         } catch (err) {
           console.error('Failed to unsubscribe:', err)
-          showError(t('jukebox', 'Could not unsubscribe from {title}', { title }))
+          showError(
+            t('jukebox', 'Could not unsubscribe from {title}', { title }, { escape: false }),
+          )
           return
         }
 
         subscriptions.value = subscriptions.value.filter((s) => s.id !== sub.id)
         fetchEpisodes()
+      }
+
+      const playEpisode = (episode: PodcastEpisode) => {
+        playback.overwriteQueue([podcastEpisodeToPlayable(episode)], 0)
       }
 
       const openSubscription = (id: number) => {
@@ -178,6 +189,7 @@
         addSubscription,
         removeSubscription,
         openSubscription,
+        playEpisode,
         t,
       }
     },

@@ -298,29 +298,20 @@ class PodcastController extends OCSController {
 	}
 
 	/**
-	 * Get the next unfinished episode per podcast
+	 * Get the next episode of each podcast, following its episode order
 	 *
-	 * @return JSONResponse<Http::STATUS_OK, array{
-	 *   episodes: list<array{
-	 *     id: int,
-	 *     title: string|null,
-	 *     guid: string|null,
-	 *     pub_date: string|null,
-	 *     duration: int|null,
-	 *     media_url: string|null,
-	 *     description: string|null,
-	 *     subscription_data_id: int
-	 *   }>
-	 * }, array{}>
+	 * @return JSONResponse<Http::STATUS_OK, array{episodes: list<JukeboxPodcastEpisode>}, array{}>
+	 *                                                                                              |JSONResponse<Http::STATUS_UNAUTHORIZED, array{error: string}, array{}>
 	 *
-	 * 200: Next episodes listed
+	 * 200: Next episodes listed, each with its podcast's cover
+	 * 401: Not signed in
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/podcasts/next')]
 	public function getNextEpisodes(): JSONResponse {
 		$user = $this->userSession->getUser();
 		if ($user === null) {
-			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
 		}
 		$userId = $user->getUID();
 
@@ -337,16 +328,7 @@ class PodcastController extends OCSController {
 			if ($ep === null) {
 				continue;
 			}
-			$results[] = [
-				'id' => $ep->getId(),
-				'title' => $ep->getTitle(),
-				'guid' => $ep->getGuid(),
-				'pub_date' => $ep->getPubDate()?->format(DATE_ATOM),
-				'duration' => $ep->getDuration(),
-				'media_url' => $ep->getMediaUrl(),
-				'description' => $ep->getDescription(),
-				'subscription_id' => $ep->getSubscriptionId(),
-			];
+			$results[] = $this->episodeJson($ep, $this->coverUrl($sub));
 		}
 
 		return new JSONResponse(['episodes' => $results], Http::STATUS_OK);
