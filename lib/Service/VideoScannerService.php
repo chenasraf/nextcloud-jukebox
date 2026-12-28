@@ -11,43 +11,31 @@ use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
-use OCP\IUserSession;
+use OCP\IUser;
+use OCP\IUserManager;
 use Psr\Log\LoggerInterface;
 
 /**
- * Class VideoScannerService
- *
  * Scans user folders for video files and extracts metadata such as title, duration, and video properties.
  */
 class VideoScannerService {
-	private IRootFolder $rootFolder;
-	private IUserSession $userSession;
-
 	public function __construct(
-		IRootFolder $rootFolder,
-		IUserSession $userSession,
+		private IRootFolder $rootFolder,
+		private IUserManager $userManager,
 		private LoggerInterface $logger,
 		private SettingsService $settings,
 		private VideoMapper $videoMapper,
 	) {
-		$this->rootFolder = $rootFolder;
-		$this->userSession = $userSession;
 	}
 
 	/**
-	 * Starts scanning the user's configured video directory for video files.
-	 *
-	 * @return void
+	 * Scan the video folder of every user who has signed in at least once;
+	 * users who never did have no files folder to scan.
 	 */
-
-	public function scanVideoFiles(): void {
-		$user = $this->userSession->getUser();
-		if ($user === null) {
-			$this->logger->warning('Video scan aborted: no user session.');
-			return;
-		}
-
-		$this->scanUserByUID($user->getUID());
+	public function scanAllUsers(): void {
+		$this->userManager->callForSeenUsers(function (IUser $user): void {
+			$this->scanUserByUID($user->getUID());
+		});
 	}
 
 	/**

@@ -11,43 +11,31 @@ use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
-use OCP\IUserSession;
+use OCP\IUser;
+use OCP\IUserManager;
 use Psr\Log\LoggerInterface;
 
 /**
- * Class MusicScannerService
- *
  * Scans user folders for audio files and extracts metadata such as artist, album, and title.
  */
 class MusicScannerService {
-	private IRootFolder $rootFolder;
-	private IUserSession $userSession;
-
 	public function __construct(
-		IRootFolder $rootFolder,
-		IUserSession $userSession,
+		private IRootFolder $rootFolder,
+		private IUserManager $userManager,
 		private LoggerInterface $logger,
 		private SettingsService $settings,
 		private TrackMapper $musicMapper,
 	) {
-		$this->rootFolder = $rootFolder;
-		$this->userSession = $userSession;
 	}
 
 	/**
-	 * Starts scanning the user's configured music directory for audio files.
-	 *
-	 * @return void
+	 * Scan the music folder of every user who has signed in at least once;
+	 * users who never did have no files folder to scan.
 	 */
-
-	public function scanMusicFiles(): void {
-		$user = $this->userSession->getUser();
-		if ($user === null) {
-			$this->logger->warning('Music scan aborted: no user session.');
-			return;
-		}
-
-		$this->scanUserByUID($user->getUID());
+	public function scanAllUsers(): void {
+		$this->userManager->callForSeenUsers(function (IUser $user): void {
+			$this->scanUserByUID($user->getUID());
+		});
 	}
 
 	/**
@@ -124,6 +112,12 @@ class MusicScannerService {
 	 * @return void
 	 */
 	private function processAudioFile(File $file, string $uid): void {
+		$existing = $this->musicMapper->findByUserIdAndPath($uid, $file->getPath());
+		if ($existing !== null && $existing->getMtime() === $file->getMTime()) {
+			$this->logger->debug('Skipping unchanged audio file: ' . $file->getPath());
+			return;
+		}
+
 		$this->logger->info('Processing audio file: ' . $file->getPath());
 
 		$tempPath = tempnam(sys_get_temp_dir(), 'jukebox_');
@@ -148,7 +142,7 @@ class MusicScannerService {
 		$info = $getID3->analyze($tempPath);
 		unlink($tempPath);
 
-		$this->saveMetadataToDatabase($uid, $file, $info);
+		$this->saveMetadataToDatabase($uid, $file, $info, $existing);
 	}
 
 	/**
@@ -159,7 +153,7 @@ class MusicScannerService {
 	 * @param array $info
 	 * @return void
 	 */
-	private function saveMetadataToDatabase(string $userId, File $file, array $info): void {
+	private function saveMetadataToDatabase(string $userId, File $file, array $info, ?Track $existing): void {
 		try {
 			$path = $file->getPath();
 			$mtime = $file->getMTime();
@@ -176,8 +170,6 @@ class MusicScannerService {
 				?? '';
 			$album = $info['tags']['id3v2']['album'][0] ?? '';
 
-			// Check for existing
-			$existing = $this->musicMapper->findByUserIdAndPath($userId, $path);
 			$media = $existing ?? new Track();
 
 			$media->setUserId($userId);

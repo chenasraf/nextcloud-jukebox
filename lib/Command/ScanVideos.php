@@ -25,8 +25,8 @@ class ScanVideos extends Command {
 	protected function configure(): void {
 		$this
 			->setName('jukebox:scan-videos')
-			->setDescription('Scan video files for a user')
-			->addArgument('uid', InputArgument::OPTIONAL, 'User ID to scan. If not provided, uses the current session user.');
+			->setDescription('Scan video files for one user, or for all users')
+			->addArgument('uid', InputArgument::OPTIONAL, 'User ID to scan. Without it, every user who has signed in is scanned.');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int {
@@ -37,8 +37,8 @@ class ScanVideos extends Command {
 				$output->writeln("<info>Scanning video files for user '$uid'...</info>");
 				$this->service->scanUserByUID($uid);
 			} else {
-				$output->writeln('<info>Scanning video files for the current session user...</info>');
-				$this->service->scanVideoFiles();
+				$output->writeln('<info>Scanning video files for all users...</info>');
+				$this->service->scanAllUsers();
 			}
 
 			$output->writeln('<info>Scan completed successfully.</info>');

@@ -43,6 +43,7 @@ It supports music files, podcasts (with gPodder sync), audiobooks, YouTube video
 	<background-jobs>
 		<job>OCA\Jukebox\Cron\FetchPodcastEpisodesTask</job>
 		<job>OCA\Jukebox\Cron\ParsePodcastSubscriptionTask</job>
+		<job>OCA\Jukebox\Cron\MusicScannerJob</job>
 		<job>OCA\Jukebox\Cron\VideoScannerJob</job>
 	</background-jobs>
 
