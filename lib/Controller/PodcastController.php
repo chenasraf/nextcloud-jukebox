@@ -114,11 +114,7 @@ class PodcastController extends OCSController {
 			return new JSONResponse(['error' => 'Invalid URL'], Http::STATUS_BAD_REQUEST);
 		}
 
-		try {
-			$existing = $this->subMapper->findByUrl($userId, $url);
-		} catch (\OCP\AppFramework\Db\DoesNotExistException) {
-			$existing = null;
-		}
+		$existing = $this->subMapper->findByUrl($userId, $url);
 
 		$now = new \DateTime();
 
@@ -142,7 +138,7 @@ class PodcastController extends OCSController {
 			return new JSONResponse(['error' => 'Failed to parse feed'], Http::STATUS_BAD_REQUEST);
 		}
 
-		$imageBase64 = $this->parser->fetchImageBase64($feed, $userId);
+		$imageBase64 = $this->parser->fetchImageBase64($feed['imageUrl'] ?? '');
 
 		$subscription = new PodcastSubscription();
 		$subscription->setUrl($url);

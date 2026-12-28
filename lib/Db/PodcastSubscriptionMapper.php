@@ -91,7 +91,11 @@ class PodcastSubscriptionMapper extends QBMapper {
 			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
 			->andWhere($qb->expr()->eq('url', $qb->createNamedParameter($url)));
 
-		return $this->findEntity($qb, true);
+		try {
+			return $this->findEntity($qb);
+		} catch (DoesNotExistException) {
+			return null;
+		}
 	}
 
 	/**
