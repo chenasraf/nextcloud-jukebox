@@ -200,6 +200,92 @@ class PlaylistService {
 	}
 
 	/**
+	 * A matcher over the user's library, for reading M3U playlists made elsewhere
+	 */
+	public function m3uMatcher(string $userId): M3uMatcher {
+		$prefix = '/' . $userId . '/files/';
+		$files = [];
+		foreach ([['music', 'track', true], ['videos', 'video', false]] as [$table, $type, $hasArtists]) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('id', 'path', 'title')->from(Application::tableName($table))
+				->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
+			if ($hasArtists) {
+				$qb->addSelect('artist', 'album_artist');
+			}
+			$result = $qb->executeQuery();
+			while (($row = $result->fetch()) !== false) {
+				$path = (string)$row['path'];
+				$files[] = [
+					'type' => $type,
+					'id' => (int)$row['id'],
+					'path' => str_starts_with($path, $prefix) ? substr($path, strlen($prefix)) : ltrim($path, '/'),
+					'title' => isset($row['title']) && $row['title'] !== '' ? (string)$row['title'] : null,
+					'artist' => isset($row['artist']) && $row['artist'] !== '' ? (string)$row['artist'] : null,
+					'albumArtist' => isset($row['album_artist']) && $row['album_artist'] !== '' ? (string)$row['album_artist'] : null,
+				];
+			}
+			$result->closeCursor();
+		}
+
+		$urls = [];
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('remote_uuid', 'stream_url')->from(Application::tableName('radio_stations'))
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
+		$result = $qb->executeQuery();
+		while (($row = $result->fetch()) !== false) {
+			$urls[(string)$row['stream_url']] = ['type' => 'radio', 'id' => (string)$row['remote_uuid']];
+		}
+		$result->closeCursor();
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id', 'media_url')->from(Application::tableName('podcast_eps'))
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->isNotNull('media_url'));
+		$result = $qb->executeQuery();
+		while (($row = $result->fetch()) !== false) {
+			$urls[(string)$row['media_url']] = ['type' => 'podcast', 'id' => (string)$row['id']];
+		}
+		$result->closeCursor();
+
+		return new M3uMatcher($files, $urls);
+	}
+
+	/**
+	 * Playlist entries as M3U lines: files by their path in the user's files,
+	 * episodes and stations by their web address
+	 *
+	 * @param list<array{itemId: int, type: string, media: array<string, mixed>}> $items
+	 * @return list<array{location: string, title: ?string, duration: ?int}>
+	 */
+	public function m3uEntries(string $userId, array $items): array {
+		$prefix = '/' . $userId . '/files/';
+		$entries = [];
+		foreach ($items as $item) {
+			$media = $item['media'];
+			$location = match ($item['type']) {
+				'track', 'video' => (string)($media['path'] ?? ''),
+				'podcast' => (string)($media['media_url'] ?? ''),
+				'radio' => (string)($media['streamUrl'] ?? ''),
+				default => '',
+			};
+			if ($location === '') {
+				continue;
+			}
+			if (str_starts_with($location, $prefix)) {
+				$location = substr($location, strlen($prefix));
+			}
+			$title = is_string($media['title'] ?? null) ? $media['title'] : (is_string($media['name'] ?? null) ? $media['name'] : null);
+			$artist = is_string($media['artist'] ?? null) && $media['artist'] !== '' ? $media['artist'] : null;
+			$duration = is_int($media['duration'] ?? null) && $media['duration'] > 0 ? $media['duration'] : null;
+			$entries[] = [
+				'location' => $location,
+				'title' => $artist !== null && $title !== null ? $artist . ' - ' . $title : $title,
+				'duration' => $duration,
+			];
+		}
+		return $entries;
+	}
+
+	/**
 	 * Whether the user has this media, so only real things go in a playlist
 	 */
 	public function exists(string $userId, string $type, string $id): bool {

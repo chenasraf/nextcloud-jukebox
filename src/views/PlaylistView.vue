@@ -22,6 +22,10 @@
           <template #icon><AutoFix :size="20" /></template>
           {{ t('jukebox', 'Edit rules') }}
         </NcActionButton>
+        <NcActionLink :href="m3uUrl" download>
+          <template #icon><FileDownloadOutline :size="20" /></template>
+          {{ t('jukebox', 'Download as M3U') }}
+        </NcActionLink>
         <NcActionButton close-after-click @click="rename">
           <template #icon><Pencil :size="20" /></template>
           {{ t('jukebox', 'Rename') }}
@@ -102,6 +106,8 @@
   import { n, t } from '@nextcloud/l10n'
   import { showConfirmation, showError } from '@nextcloud/dialogs'
   import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+  import NcActionLink from '@nextcloud/vue/components/NcActionLink'
+  import FileDownloadOutline from '@icons/FileDownloadOutline.vue'
   import NcActions from '@nextcloud/vue/components/NcActions'
   import NcButton from '@nextcloud/vue/components/NcButton'
   import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
@@ -143,6 +149,8 @@
     components: {
       Page,
       NcActionButton,
+      NcActionLink,
+      FileDownloadOutline,
       NcActions,
       NcButton,
       NcEmptyContent,
@@ -319,7 +327,10 @@
           .join(' · ')
       })
 
+      const m3uUrl = `${axios.defaults.baseURL}/playlists/${id}/m3u`
+
       return {
+        m3uUrl,
         editingRules,
         saveRules,
         rulesSummary,

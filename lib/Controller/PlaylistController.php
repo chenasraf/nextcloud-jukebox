@@ -12,11 +12,15 @@ use OCA\Jukebox\Db\PlaylistItem;
 use OCA\Jukebox\Db\PlaylistItemMapper;
 use OCA\Jukebox\Db\PlaylistMapper;
 use OCA\Jukebox\ResponseDefinitions;
+use OCA\Jukebox\Service\M3u;
 use OCA\Jukebox\Service\PlaylistService;
+use OCA\Jukebox\Service\PodcastDownloader;
 use OCA\Jukebox\Service\SmartPlaylistRules;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\DataDownloadResponse;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\OCSController;
 use OCP\IDBConnection;
@@ -31,6 +35,8 @@ use OCP\IUserSession;
 class PlaylistController extends OCSController {
 	private const MAX_NAME = 255;
 	private const MAX_ITEMS_PER_ADD = 500;
+	/** Thousands of lines fit; anything bigger isn't a playlist */
+	private const MAX_M3U_BYTES = 2 * 1024 * 1024;
 
 	public function __construct(
 		string $appName,
@@ -100,6 +106,93 @@ class PlaylistController extends OCSController {
 		$this->playlists->insert($playlist);
 		$added = $rules === null ? $this->addAll($userId, $playlist, $items) : count($this->service->evaluate($userId, $this->rulesOf($playlist) ?? SmartPlaylistRules::clean([])));
 		return new JSONResponse(['playlist' => $this->summary($playlist, $added)], Http::STATUS_CREATED);
+	}
+
+	/**
+	 * Make a playlist from an M3U or M3U8 file, matching its lines to your library
+	 *
+	 * @param string $m3u The file's contents
+	 * @param string $name What to call the playlist
+	 * @return JSONResponse<Http::STATUS_CREATED, array{playlist: JukeboxPlaylistSummary, matched: int, total: int, unmatched: list<string>}, array{}>|JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED, array{error: string}, array{}>
+	 *
+	 * 201: Made; `unmatched` lists up to 20 lines nothing in your library matched
+	 * 400: No name, the file is too large, or it lists nothing
+	 * 401: Not signed in
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/playlists/import')]
+	public function import(string $m3u, string $name): JSONResponse {
+		$userId = $this->userId();
+		if ($userId === null) {
+			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
+		}
+		$name = self::cleanName($name);
+		if ($name === '') {
+			return new JSONResponse(['error' => 'A playlist needs a name'], Http::STATUS_BAD_REQUEST);
+		}
+		if (strlen($m3u) > self::MAX_M3U_BYTES) {
+			return new JSONResponse(['error' => 'The file is too large'], Http::STATUS_BAD_REQUEST);
+		}
+		$entries = M3u::parse($m3u);
+		if ($entries === []) {
+			return new JSONResponse(['error' => 'The file lists nothing'], Http::STATUS_BAD_REQUEST);
+		}
+
+		$matcher = $this->service->m3uMatcher($userId);
+		$items = [];
+		$unmatched = [];
+		foreach ($entries as $entry) {
+			$hit = $matcher->match($entry);
+			if ($hit !== null) {
+				$items[] = $hit;
+			} elseif (count($unmatched) < 20) {
+				$unmatched[] = $entry['title'] ?? $entry['location'];
+			}
+		}
+
+		$playlist = new Playlist();
+		$playlist->setUserId($userId);
+		$playlist->setName($name);
+		$playlist->setCreated(time());
+		$playlist->setUpdated(time());
+		$this->playlists->insert($playlist);
+		$added = $this->addAll($userId, $playlist, $items);
+		return new JSONResponse([
+			'playlist' => $this->summary($playlist, $added),
+			'matched' => $added,
+			'total' => count($entries),
+			'unmatched' => $unmatched,
+		], Http::STATUS_CREATED);
+	}
+
+	/**
+	 * Download a playlist as an M3U8 file, for other players
+	 *
+	 * @param int $id Playlist ID
+	 * @return DataDownloadResponse<Http::STATUS_OK, 'audio/x-mpegurl', array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
+	 *
+	 * 200: The playlist; files are listed by their path in your files, episodes and stations by their web address
+	 * 401: Not signed in
+	 * 404: No such playlist
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/playlists/{id}/m3u')]
+	public function export(int $id): DataDownloadResponse|JSONResponse {
+		$userId = $this->userId();
+		if ($userId === null) {
+			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
+		}
+		$playlist = $this->playlists->findOne($userId, $id);
+		if ($playlist === null) {
+			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+		$rules = $this->rulesOf($playlist);
+		$items = $rules !== null
+			? $this->service->evaluate($userId, $rules)
+			: $this->service->resolve($userId, $this->items->findForPlaylist($id));
+		$file = PodcastDownloader::safeName($playlist->getName(), 'Playlist') . '.m3u8';
+		return new DataDownloadResponse(M3u::build($this->service->m3uEntries($userId, $items)), $file, 'audio/x-mpegurl');
 	}
 
 	/**

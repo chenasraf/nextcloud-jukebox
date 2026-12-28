@@ -14,6 +14,16 @@
         <template #icon><Plus :size="20" /></template>
         {{ t('jukebox', 'Create') }}
       </NcButton>
+      <input
+        ref="m3uInput"
+        type="file"
+        accept=".m3u,.m3u8,audio/x-mpegurl,audio/mpegurl"
+        class="hidden-input"
+        @change="importM3u" />
+      <NcButton variant="secondary" :disabled="importing" @click="m3uInput?.click()">
+        <template #icon><FileUploadOutline :size="20" /></template>
+        {{ t('jukebox', 'Import from a file') }}
+      </NcButton>
       <NcButton variant="secondary" @click="smartOpen = true">
         <template #icon><AutoFix :size="20" /></template>
         {{ t('jukebox', 'New smart playlist') }}
@@ -61,7 +71,8 @@
   import { defineComponent, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import { n, t } from '@nextcloud/l10n'
-  import { showError } from '@nextcloud/dialogs'
+  import { showError, showSuccess, showWarning } from '@nextcloud/dialogs'
+  import FileUploadOutline from '@icons/FileUploadOutline.vue'
   import NcButton from '@nextcloud/vue/components/NcButton'
   import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
   import NcListItem from '@nextcloud/vue/components/NcListItem'
@@ -78,6 +89,7 @@
   export default defineComponent({
     name: 'PlaylistsView',
     components: {
+      FileUploadOutline,
       AutoFix,
       SmartRulesDialog,
       Page,
@@ -127,7 +139,55 @@
         }
       }
 
-      return { playlists, loader, newName, creating, create, smartOpen, createSmart, n, t }
+      // An M3U/M3U8 from another player becomes a playlist of whatever it lists that's in the library
+      const m3uInput = ref<HTMLInputElement | null>(null)
+      const importing = ref(false)
+      const importM3u = async () => {
+        const file = m3uInput.value?.files?.[0]
+        if (!file) return
+        importing.value = true
+        try {
+          const res = await axios.post('/playlists/import', {
+            name: file.name.replace(/\.m3u8?$/i, ''),
+            m3u: await file.text(),
+          })
+          const { matched, total } = res.data
+          if (matched < total) {
+            showWarning(
+              t(
+                'jukebox',
+                'Found {matched} of {total} in your library',
+                { matched, total },
+                { escape: false },
+              ),
+            )
+          } else {
+            showSuccess(n('jukebox', 'Imported %n item', 'Imported %n items', matched))
+          }
+          router.push(`/playlists/${res.data.playlist.id}`)
+        } catch (err) {
+          console.error('Failed to import playlist:', err)
+          showError(t('jukebox', 'Couldn’t import that file'))
+        } finally {
+          importing.value = false
+          if (m3uInput.value) m3uInput.value.value = ''
+        }
+      }
+
+      return {
+        playlists,
+        loader,
+        newName,
+        creating,
+        create,
+        smartOpen,
+        createSmart,
+        m3uInput,
+        importing,
+        importM3u,
+        n,
+        t,
+      }
     },
   })
 </script>
@@ -144,5 +204,9 @@
   .playlist-list {
     padding: 0;
     margin: 0;
+  }
+
+  .hidden-input {
+    display: none;
   }
 </style>
