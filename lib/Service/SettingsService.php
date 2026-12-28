@@ -10,37 +10,44 @@ namespace OCA\Jukebox\Service;
 use OCA\Jukebox\AppInfo\Application;
 use OCA\Jukebox\Db\PodcastEpisodeMapper;
 use OCA\Jukebox\Db\PodcastSubscriptionMapper;
-use OCP\IAppConfig;
-use Psr\Log\LoggerInterface;
+use OCP\IConfig;
 
+/**
+ * Per-user Jukebox settings, stored as the user's preferences so Nextcloud
+ * removes them together with the account.
+ */
 class SettingsService {
+	/** Every per-user setting Jukebox stores */
+	public const USER_KEYS = [
+		'music_folder_path',
+		'videos_folder_path',
+		'audiobooks_folder_path',
+		'podcast_download_path',
+		'download_podcast_episodes',
+	];
+
 	public function __construct(
-		private LoggerInterface $logger,
-		private IAppConfig $config,
+		private IConfig $config,
 		private PodcastSubscriptionMapper $subsMapper,
 		private PodcastEpisodeMapper $epMapper,
 	) {
-		//
 	}
 
 	public function setString(string $userId, string $name, string $value): void {
-		$key = "{$name}_{$userId}";
-		$this->config->setValueString(Application::APP_ID, $key, $value);
+		$this->config->setUserValue($userId, Application::APP_ID, $name, $value);
 	}
 
-	public function getString(string $userId, string $name, ?string $default): ?string {
-		$key = "{$name}_{$userId}";
-		return $this->config->getValueString(Application::APP_ID, $key, $default);
+	public function getString(string $userId, string $name, string $default): string {
+		return $this->config->getUserValue($userId, Application::APP_ID, $name, $default);
 	}
 
 	public function setBool(string $userId, string $name, bool $value): void {
-		$key = "{$name}_{$userId}";
-		$this->config->setValueBool(Application::APP_ID, $key, $value);
+		$this->config->setUserValue($userId, Application::APP_ID, $name, $value ? '1' : '0');
 	}
 
-	public function getBool(string $userId, string $name, ?bool $default): ?bool {
-		$key = "{$name}_{$userId}";
-		return $this->config->getValueBool(Application::APP_ID, $key, $default);
+	public function getBool(string $userId, string $name, bool $default): bool {
+		$value = $this->config->getUserValue($userId, Application::APP_ID, $name, '');
+		return $value === '' ? $default : $value === '1';
 	}
 
 	public function getPodcastDownloadPath(string $userId, int $subscriptionId, int $episodeId): string {

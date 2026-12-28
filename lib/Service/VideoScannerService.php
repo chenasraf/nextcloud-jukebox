@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace OCA\Jukebox\Service;
 
 use getID3;
-use OCA\Jukebox\AppInfo\Application;
 use OCA\Jukebox\Db\Video;
 use OCA\Jukebox\Db\VideoMapper;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
-use OCP\IAppConfig;
 use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
@@ -29,7 +27,7 @@ class VideoScannerService {
 		IRootFolder $rootFolder,
 		IUserSession $userSession,
 		private LoggerInterface $logger,
-		private IAppConfig $appConfig,
+		private SettingsService $settings,
 		private VideoMapper $videoMapper,
 	) {
 		$this->rootFolder = $rootFolder;
@@ -63,7 +61,7 @@ class VideoScannerService {
 		// whole transaction, and every file after it would fail too.
 		try {
 			$userFolder = $this->rootFolder->getUserFolder($uid);
-			$relativePath = $this->appConfig->getValueString(Application::APP_ID, 'videos_folder_path_' . $uid, 'Videos');
+			$relativePath = $this->settings->getString($uid, 'videos_folder_path', 'Videos');
 
 			try {
 				$videoFolder = $userFolder->get($relativePath);
