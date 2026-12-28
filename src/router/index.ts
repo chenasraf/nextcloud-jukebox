@@ -51,6 +51,7 @@ const routes: RouteRecordRaw[] = [
     meta: { parent: '/genres' },
   },
   { path: '/radio', component: () => import('@/views/RadioStationsView.vue') },
+  { path: '/search', component: () => import('@/views/SearchView.vue') },
 ]
 
 const router = createRouter({

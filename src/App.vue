@@ -42,6 +42,7 @@
     computed,
     markRaw,
     ref,
+    watch,
     onBeforeUnmount,
     onBeforeMount,
     type Component,
@@ -117,6 +118,32 @@
 
       // A section is active on its own page and on the detail pages that name it as
       // their parent; a bare prefix match would also catch e.g. /albumsfoo
+      // Typing searches everything: the results page follows the field, from two characters
+      const searchValue = ref(typeof route.query.q === 'string' ? route.query.q : '')
+      let searchTimer: number | undefined
+      watch(searchValue, (value) => {
+        window.clearTimeout(searchTimer)
+        searchTimer = window.setTimeout(() => {
+          const q = value.trim()
+          if (q.length >= 2) {
+            // The first search pushes, so Back returns to the page you searched from
+            const to = { path: '/search', query: { q } }
+            if (route.path === '/search') router.replace(to)
+            else router.push(to)
+          } else if (q === '' && route.path === '/search') {
+            router.back()
+          }
+        }, 300)
+      })
+      watch(
+        () => route.query.q,
+        (q) => {
+          if (route.path === '/search' && typeof q === 'string' && q !== searchValue.value.trim()) {
+            searchValue.value = q
+          }
+        },
+      )
+
       const isSection = (root: string) =>
         route.path === root || route.meta.parent === root || route.path.startsWith(`${root}/`)
 
@@ -171,7 +198,7 @@
       })
 
       return {
-        searchValue: '',
+        searchValue,
         isRouterLoading,
         isSection,
         sections,
