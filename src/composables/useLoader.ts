@@ -10,6 +10,19 @@ export interface Loader {
   reload: () => Promise<void>
 }
 
+interface LoaderOptions {
+  /** Start on mount (default true) */
+  immediate?: boolean
+  /** What's being loaded, for the console */
+  label?: string
+  /**
+   * True while the page already shows data, e.g. from a cache. The load then
+   * runs in the background: no loading state, and a failure keeps what's on
+   * screen instead of replacing it with an error.
+   */
+  quiet?: () => boolean
+}
+
 function statusOf(err: unknown): number | undefined {
   return (err as { response?: { status?: number } } | null)?.response?.status
 }
@@ -17,29 +30,31 @@ function statusOf(err: unknown): number | undefined {
 /**
  * Run a view's data load and track how it went. `load` stores what it fetched
  * itself; the loader only records loading, failure and not-found.
- *
- * Starts on mount unless `immediate` is false.
  */
 export function useLoader(
   load: () => Promise<unknown>,
-  { immediate = true, label = 'data' }: { immediate?: boolean; label?: string } = {},
+  { immediate = true, label = 'data', quiet = () => false }: LoaderOptions = {},
 ): Loader {
   const state: Loader = reactive({
-    loading: immediate,
+    loading: immediate && !quiet(),
     failed: false,
     notFound: false,
     reload: async () => {
-      state.loading = true
+      const background = quiet()
+      state.loading = !background
       state.failed = false
       state.notFound = false
       try {
         await load()
       } catch (err) {
+        console.error(`Failed to load ${label}:`, err)
+        if (background) {
+          return
+        }
         if (statusOf(err) === 404) {
           state.notFound = true
         } else {
           state.failed = true
-          console.error(`Failed to load ${label}:`, err)
         }
       } finally {
         state.loading = false

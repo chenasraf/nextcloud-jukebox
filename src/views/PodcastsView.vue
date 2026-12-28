@@ -72,7 +72,8 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, ref } from 'vue'
+  import { computed, defineComponent, ref } from 'vue'
+  import { usePodcastCache } from '@/composables/usePodcastCache'
   import { axios } from '@/axios'
   import { useLoader } from '@/composables/useLoader'
   import Page from '@/components/Page.vue'
@@ -108,8 +109,16 @@
       Refresh,
     },
     setup() {
-      const subscriptions = ref<PodcastSubscription[]>([])
-      const nextEpisodes = ref<PodcastEpisode[]>([])
+      // Shown straight from the session cache on a return visit, then refreshed quietly
+      const cache = usePodcastCache()
+      const subscriptions = computed<PodcastSubscription[]>({
+        get: () => cache.subscriptions.value ?? [],
+        set: (value) => (cache.subscriptions.value = value),
+      })
+      const nextEpisodes = computed<PodcastEpisode[]>({
+        get: () => cache.nextEpisodes.value ?? [],
+        set: (value) => (cache.nextEpisodes.value = value),
+      })
       const isAddModalOpen = ref(false)
       const goToPodcast = useGoToPodcast()
       const errorMessage = t('jukebox', 'Couldn’t load your podcasts')
@@ -119,7 +128,7 @@
           const res = await axios.get('/podcasts/subscriptions')
           subscriptions.value = res.data.subscriptions
         },
-        { label: 'subscriptions' },
+        { label: 'subscriptions', quiet: () => cache.subscriptions.value !== null },
       )
 
       // Loaded on its own so a failure here leaves the subscriptions usable
@@ -128,7 +137,7 @@
           const res = await axios.get('/podcasts/next')
           nextEpisodes.value = res.data.episodes ?? []
         },
-        { label: 'next episodes' },
+        { label: 'next episodes', quiet: () => cache.nextEpisodes.value !== null },
       )
       const fetchEpisodes = () => episodesLoader.reload()
 

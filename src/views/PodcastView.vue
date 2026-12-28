@@ -66,8 +66,9 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, ref } from 'vue'
+  import { computed, defineComponent } from 'vue'
   import { useLoader } from '@/composables/useLoader'
+  import { usePodcastCache } from '@/composables/usePodcastCache'
   import { useRoute } from 'vue-router'
   import { t } from '@nextcloud/l10n'
   import { showError } from '@nextcloud/dialogs'
@@ -105,8 +106,20 @@
     },
     setup() {
       const route = useRoute()
-      const podcast = ref<PodcastSubscription | null>(null)
-      const episodes = ref<PodcastEpisode[]>([])
+      const podcastId = Number(route.params.id)
+
+      // Shown straight from the session cache on a return visit, then refreshed quietly
+      const cache = usePodcastCache()
+      const podcast = computed<PodcastSubscription | null>({
+        get: () => cache.podcasts.value[podcastId] ?? null,
+        set: (value) => {
+          if (value) cache.podcasts.value[podcastId] = value
+        },
+      })
+      const episodes = computed<PodcastEpisode[]>({
+        get: () => cache.episodesByPodcast.value[podcastId] ?? [],
+        set: (value) => (cache.episodesByPodcast.value[podcastId] = value),
+      })
       const { overwriteQueue } = playback
 
       const orderOptions: { value: EpisodeOrder; label: string }[] = [
@@ -122,7 +135,7 @@
           const res = await axios.get(`/podcasts/subscriptions/${id()}`)
           podcast.value = res.data.subscription
         },
-        { label: 'podcast' },
+        { label: 'podcast', quiet: () => podcastId in cache.podcasts.value },
       )
       const episodesLoader = useLoader(
         async () => {
@@ -130,7 +143,7 @@
           const res = await axios.get(`/podcasts/subscriptions/${id()}/episodes`)
           episodes.value = res.data.episodes
         },
-        { label: 'episodes' },
+        { label: 'episodes', quiet: () => podcastId in cache.episodesByPodcast.value },
       )
       const errorMessage = t('jukebox', 'Couldn’t load this podcast')
       const backLabel = t('jukebox', 'Back to podcasts')
