@@ -5,6 +5,15 @@
 
       <div class="controls zone-transport">
         <NcButton
+          v-if="spoken"
+          variant="tertiary"
+          size="normal"
+          :aria-label="t('jukebox', 'Back 15 seconds')"
+          :title="t('jukebox', 'Back 15 seconds')"
+          @click="rawPlayback.seekBy(-15)">
+          <template #icon><Rewind15 :size="20" /></template>
+        </NcButton>
+        <NcButton
           variant="tertiary"
           aria-label="Previous"
           size="normal"
@@ -38,6 +47,15 @@
           <template #icon>
             <SkipNext :size="20" />
           </template>
+        </NcButton>
+        <NcButton
+          v-if="spoken"
+          variant="tertiary"
+          size="normal"
+          :aria-label="t('jukebox', 'Ahead 30 seconds')"
+          :title="t('jukebox', 'Ahead 30 seconds')"
+          @click="rawPlayback.seekBy(30)">
+          <template #icon><FastForward30 :size="20" /></template>
         </NcButton>
       </div>
 
@@ -79,6 +97,38 @@
           </template>
         </NcButton>
 
+        <NcActions
+          :aria-label="t('jukebox', 'Speed and sleep timer')"
+          :title="sleepLabel || t('jukebox', 'Speed and sleep timer')"
+          :class="{ 'sleep-active': sleepUntil !== null }">
+          <template #icon>
+            <TimerOutline v-if="sleepUntil !== null" :size="20" />
+            <DotsHorizontal v-else :size="20" />
+          </template>
+          <template v-if="spoken">
+            <NcActionCaption :name="t('jukebox', 'Speed')" />
+            <NcActionRadio
+              v-for="rate in rawPlayback.speeds"
+              :key="'speed-' + rate"
+              name="playback-speed"
+              :value="String(rate)"
+              :model-value="String(speed)"
+              @update:model-value="rawPlayback.setSpeed(rate)">
+              {{ rate === 1 ? t('jukebox', 'Normal') : `${rate}×` }}
+            </NcActionRadio>
+          </template>
+          <NcActionCaption :name="sleepLabel || t('jukebox', 'Sleep timer')" />
+          <NcActionRadio
+            v-for="option in sleepOptions"
+            :key="'sleep-' + option.value"
+            name="sleep-timer"
+            :value="option.value"
+            :model-value="sleepChoice"
+            @update:model-value="chooseSleep(option.value)">
+            {{ option.label }}
+          </NcActionRadio>
+        </NcActions>
+
         <div class="volume">
           <NcButton
             variant="tertiary"
@@ -119,7 +169,7 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, ref, computed, onBeforeUnmount } from 'vue'
+  import { defineComponent, ref, computed, onBeforeUnmount, watch } from 'vue'
   import NcButton from '@nextcloud/vue/components/NcButton'
   import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
   import rawPlayback, { type Playable } from '@/composables/usePlayback'
@@ -134,11 +184,18 @@
   import TextBoxOutline from '@icons/TextBoxOutline.vue'
   import InformationOutline from '@icons/InformationOutline.vue'
   import { useSidebar } from '@/composables/useSidebar'
+  import NcActions from '@nextcloud/vue/components/NcActions'
+  import NcActionCaption from '@nextcloud/vue/components/NcActionCaption'
+  import NcActionRadio from '@nextcloud/vue/components/NcActionRadio'
+  import Rewind15 from '@icons/Rewind15.vue'
+  import FastForward30 from '@icons/FastForward30.vue'
+  import TimerOutline from '@icons/TimerOutline.vue'
+  import DotsHorizontal from '@icons/DotsHorizontal.vue'
   import NowPlaying from '@/components/media/NowPlaying.vue'
   import VolumeMedium from '@icons/VolumeMedium.vue'
   import VolumeLow from '@icons/VolumeLow.vue'
   import VolumeOff from '@icons/VolumeOff.vue'
-  import { t } from '@nextcloud/l10n'
+  import { n, t } from '@nextcloud/l10n'
 
   export default defineComponent({
     name: 'MediaControls',
@@ -154,6 +211,13 @@
       TextBoxOutline,
       InformationOutline,
       NowPlaying,
+      NcActions,
+      NcActionCaption,
+      NcActionRadio,
+      Rewind15,
+      FastForward30,
+      TimerOutline,
+      DotsHorizontal,
       VolumeMedium,
       VolumeLow,
       VolumeOff,
@@ -226,6 +290,41 @@
       })
 
       const sidebar = useSidebar()
+      // Podcasts and audiobooks get speed and skip controls; songs, radio and video don't
+      const spoken = computed(() => {
+        const type = rawPlayback.currentMedia.value?.type
+        return type === 'podcast' || type === 'audiobook'
+      })
+      const speed = computed(() => rawPlayback.speed.value)
+      const sleepUntil = computed(() => rawPlayback.sleepUntil.value)
+      const sleepChoice = ref('off')
+      const sleepOptions = [
+        { value: 'off', label: t('jukebox', 'Off') },
+        ...[15, 30, 45, 60].map((minutes) => ({
+          value: String(minutes),
+          label: n('jukebox', 'In %n minute', 'In %n minutes', minutes),
+        })),
+        { value: 'end', label: t('jukebox', 'When this one ends') },
+      ]
+      const chooseSleep = (value: string) => {
+        sleepChoice.value = value
+        rawPlayback.setSleepTimer(value === 'off' ? null : value === 'end' ? 'end' : Number(value))
+      }
+      // The timer runs out on its own; the menu shows Off again then
+      watch(sleepUntil, (until) => {
+        if (until === null) sleepChoice.value = 'off'
+      })
+      // Minutes left, refreshed while the timer runs
+      const now = ref(Date.now())
+      const clock = window.setInterval(() => (now.value = Date.now()), 20_000)
+      onBeforeUnmount(() => window.clearInterval(clock))
+      const sleepLabel = computed(() => {
+        const until = sleepUntil.value
+        if (until === 'end') return t('jukebox', 'Stops when this one ends')
+        if (typeof until !== 'number') return ''
+        const minutes = Math.max(1, Math.ceil((until - now.value) / 60_000))
+        return n('jukebox', 'Stops in %n minute', 'Stops in %n minutes', minutes)
+      })
       const volume = computed(() => rawPlayback.volume.value)
       const isSilent = computed(() => rawPlayback.muted.value || rawPlayback.volume.value === 0)
       const onVolumeInput = (event: Event) =>
@@ -237,6 +336,15 @@
       }
 
       return {
+        rawPlayback,
+        spoken,
+        speed,
+        sleepUntil,
+        sleepChoice,
+        sleepOptions,
+        chooseSleep,
+        sleepLabel,
+        n,
         sidebar,
         volume,
         isSilent,
@@ -418,5 +526,9 @@
     width: 3rem;
     text-align: center;
     color: var(--color-text-light);
+  }
+
+  .jukebox-player .sleep-active button {
+    color: var(--color-primary-element);
   }
 </style>

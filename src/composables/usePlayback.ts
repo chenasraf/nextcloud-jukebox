@@ -657,6 +657,11 @@ onActive('ended', () => {
   isPlaying.value = false
   trackAction(currentMedia.value!, 'complete')
   saveAudiobookProgress(currentMedia.value)
+  // Asked to stop after this one
+  if (sleepUntil.value === 'end') {
+    sleepUntil.value = null
+    return
+  }
   // The whole playlist played through: next time it starts from the top
   const finished = currentMedia.value
   if (typeof finished?.playlistId === 'number' && currentIndex.value + 1 >= queue.value.length) {
@@ -748,6 +753,74 @@ watch(currentMedia, (_newMedia, oldMedia) => {
   }
 })
 
+/*
+ * Speed: podcasts and audiobooks play at the listener's chosen speed (kept
+ * between visits); songs always play as recorded.
+ */
+const SPEED_KEY = 'jukebox.speed'
+const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2]
+const storedSpeed = Number(localStorage.getItem(SPEED_KEY) ?? '1')
+const speed = ref(SPEEDS.includes(storedSpeed) ? storedSpeed : 1)
+const isSpoken = (media: Playable | null | undefined) =>
+  media?.type === 'podcast' || media?.type === 'audiobook'
+
+function applySpeed() {
+  const rate = isSpoken(currentMedia.value) ? speed.value : 1
+  for (const el of players) {
+    el.defaultPlaybackRate = rate
+    el.playbackRate = rate
+  }
+}
+function setSpeed(value: number) {
+  speed.value = value
+  localStorage.setItem(SPEED_KEY, String(value))
+  applySpeed()
+}
+watch(currentMedia, applySpeed)
+// A newly loaded file starts at the default rate, so it's set again once it can play
+onActive('loadedmetadata', applySpeed)
+
+/** Jump within what's playing, e.g. back 15 seconds or ahead 30 */
+function seekBy(seconds: number) {
+  if (!Number.isFinite(audio.duration) && currentMedia.value?.type === 'radio') return
+  const target = Math.max(0, audio.currentTime + seconds)
+  setSeek(Number.isFinite(audio.duration) ? Math.min(target, audio.duration - 0.5) : target)
+}
+
+/*
+ * Sleep timer: playback fades out and pauses after a while, or when the
+ * current item ends.
+ */
+const sleepUntil = ref<number | 'end' | null>(null)
+let sleepTimer: number | undefined
+function fallAsleep() {
+  sleepUntil.value = null
+  window.clearTimeout(sleepTimer)
+  // A few seconds' fade, so it doesn't stop with a jolt
+  const start = audio.volume
+  const steps = 20
+  let step = 0
+  const fadeTimer = window.setInterval(() => {
+    step++
+    audio.volume = Math.max(0, start * (1 - step / steps))
+    if (step >= steps) {
+      window.clearInterval(fadeTimer)
+      pause()
+      setLevel(audio, levels.get(audio) ?? 1)
+    }
+  }, 150)
+}
+/** Minutes until playback stops, 'end' to stop after the current item, or null to turn it off */
+function setSleepTimer(choice: number | 'end' | null) {
+  window.clearTimeout(sleepTimer)
+  if (choice === null || choice === 'end') {
+    sleepUntil.value = choice
+    return
+  }
+  sleepUntil.value = Date.now() + choice * 60_000
+  sleepTimer = window.setTimeout(fallAsleep, choice * 60_000)
+}
+
 /** A playlist remembers the item playing, so it can carry on from there next time */
 function savePlaylistPosition(playlistId: number, index: number) {
   axios
@@ -768,6 +841,12 @@ function usePlayback() {
     volume,
     muted,
     reconnecting,
+    speed,
+    speeds: SPEEDS,
+    setSpeed,
+    seekBy,
+    sleepUntil,
+    setSleepTimer,
     setVolume,
     toggleMute,
     isPlaying,
