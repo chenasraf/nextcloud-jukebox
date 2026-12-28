@@ -4122,7 +4122,7 @@
         "/ocs/v2.php/apps/jukebox/api/playlists/{id}/items": {
             "post": {
                 "operationId": "playlist-add-items",
-                "summary": "Add songs, episodes, videos or stations to the end of a playlist",
+                "summary": "Add songs, episodes, videos, YouTube videos or stations to the end of a playlist",
                 "tags": [
                     "playlist"
                 ],
@@ -4146,7 +4146,7 @@
                                 "properties": {
                                     "items": {
                                         "type": "array",
-                                        "description": "Each by type (track, podcast, video, radio) and id (a station's Radio Browser UUID)",
+                                        "description": "Each by type (track, podcast, video, youtube, radio) and id (a station's Radio Browser UUID)",
                                         "items": {
                                             "type": "object",
                                             "required": [
@@ -10122,7 +10122,7 @@
             },
             "delete": {
                 "operationId": "you_tube-destroy",
-                "summary": "Remove a YouTube video from Jukebox",
+                "summary": "Remove a YouTube video from Jukebox and from the playlists it's in",
                 "tags": [
                     "you_tube"
                 ],

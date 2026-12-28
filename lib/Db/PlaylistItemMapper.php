@@ -68,6 +68,17 @@ class PlaylistItemMapper extends QBMapper {
 		return $max === null || $max === false ? 0 : (int)$max + 1;
 	}
 
+	/**
+	 * Takes something out of every playlist it's in, when it's gone
+	 */
+	public function deleteMedia(string $type, string $mediaId): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete($this->getTableName())
+			->where($qb->expr()->eq('media_type', $qb->createNamedParameter($type)))
+			->andWhere($qb->expr()->eq('media_id', $qb->createNamedParameter($mediaId)))
+			->executeStatement();
+	}
+
 	public function deleteForPlaylist(int $playlistId): void {
 		$qb = $this->db->getQueryBuilder();
 		$qb->delete($this->getTableName())

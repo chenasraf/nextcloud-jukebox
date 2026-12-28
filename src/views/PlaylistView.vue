@@ -118,6 +118,7 @@
   import ArrowUp from '@icons/ArrowUp.vue'
   import Delete from '@icons/Delete.vue'
   import Filmstrip from '@icons/Filmstrip.vue'
+  import Youtube from '@icons/Youtube.vue'
   import Music from '@icons/Music.vue'
   import Pencil from '@icons/Pencil.vue'
   import Play from '@icons/Play.vue'
@@ -138,6 +139,7 @@
     track: markRaw(Music),
     podcast: markRaw(Podcast),
     video: markRaw(Filmstrip),
+    youtube: markRaw(Youtube),
     radio: markRaw(RadioTower),
   }
 
@@ -211,7 +213,9 @@
               ? [t('jukebox', 'Podcast episode')]
               : entry.type === 'radio'
                 ? [t('jukebox', 'Radio station'), text(m.country)]
-                : [t('jukebox', 'Video')]
+                : entry.type === 'youtube'
+                  ? [t('jukebox', 'YouTube'), text(m.channelName)]
+                  : [t('jukebox', 'Video')]
         if (typeof m.duration === 'number' && m.duration > 0) parts.push(formatDuration(m.duration))
         return parts.filter(Boolean).join(' · ')
       }

@@ -25,7 +25,7 @@ final class M3uMatcher {
 
 	/**
 	 * @param list<LibraryFile> $files Paths relative to the user's files, without a leading slash
-	 * @param array<string, array{type: 'radio'|'podcast', id: string}> $urls Stations and episodes by their stream address
+	 * @param array<string, array{type: 'radio'|'podcast'|'youtube', id: string}> $urls Stations, episodes and YouTube videos by their address
 	 */
 	public function __construct(
 		array $files,

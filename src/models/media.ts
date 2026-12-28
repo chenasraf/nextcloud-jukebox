@@ -133,7 +133,7 @@ export interface SmartRules {
 
 export interface PlaylistEntry {
   itemId: number
-  type: 'track' | 'podcast' | 'video' | 'radio'
+  type: 'track' | 'podcast' | 'video' | 'youtube' | 'radio'
   media: Record<string, unknown> & { id: number | string }
 }
 

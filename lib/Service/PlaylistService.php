@@ -16,6 +16,7 @@ use OCA\Jukebox\Db\PodcastEpisodePlayMapper;
 use OCA\Jukebox\Db\RadioStation;
 use OCA\Jukebox\Db\Track;
 use OCA\Jukebox\Db\Video;
+use OCA\Jukebox\Db\YouTubeVideo;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 
@@ -295,6 +296,14 @@ class PlaylistService {
 			$urls[(string)$row['media_url']] = ['type' => 'podcast', 'id' => (string)$row['id']];
 		}
 		$result->closeCursor();
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id', 'video_id')->from(Application::tableName('youtube_videos'))
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
+		$result = $qb->executeQuery();
+		while (($row = $result->fetch()) !== false) {
+			$urls['https://www.youtube.com/watch?v=' . (string)$row['video_id']] = ['type' => 'youtube', 'id' => (string)$row['id']];
+		}
+		$result->closeCursor();
 
 		return new M3uMatcher($files, $urls);
 	}
@@ -313,6 +322,7 @@ class PlaylistService {
 			$media = $item['media'];
 			$location = match ($item['type']) {
 				'track', 'video' => (string)($media['path'] ?? ''),
+				'youtube' => (string)($media['url'] ?? ''),
 				'podcast' => (string)($media['media_url'] ?? ''),
 				'radio' => (string)($media['streamUrl'] ?? ''),
 				default => '',
@@ -347,11 +357,12 @@ class PlaylistService {
 	 * @return array<array-key, array<string, mixed>> Media JSON by id (numeric ids come back as int keys)
 	 */
 	private function lookUp(string $userId, string $type, array $ids): array {
-		/** @var array{0: string, 1: string, 2: class-string<Track|PodcastEpisode|Video|RadioStation>}|null $spec */
+		/** @var array{0: string, 1: string, 2: class-string<Track|PodcastEpisode|Video|YouTubeVideo|RadioStation>}|null $spec */
 		$spec = match ($type) {
 			'track' => ['music', 'id', Track::class],
 			'podcast' => ['podcast_eps', 'id', PodcastEpisode::class],
 			'video' => ['videos', 'id', Video::class],
+			'youtube' => ['youtube_videos', 'id', YouTubeVideo::class],
 			'radio' => ['radio_stations', 'remote_uuid', RadioStation::class],
 			default => null,
 		};
@@ -383,7 +394,7 @@ class PlaylistService {
 	/**
 	 * @return array<string, mixed>
 	 */
-	private function json(string $type, Track|PodcastEpisode|Video|RadioStation $media): array {
+	private function json(string $type, Track|PodcastEpisode|Video|YouTubeVideo|RadioStation $media): array {
 		/** @var array<string, mixed> $json */
 		$json = $media->jsonSerialize();
 		if ($type === 'track' && $media instanceof Track) {

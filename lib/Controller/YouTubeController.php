@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace OCA\Jukebox\Controller;
 
+use OCA\Jukebox\Db\PlaylistItemMapper;
 use OCA\Jukebox\Db\YouTubeVideo;
 use OCA\Jukebox\Db\YouTubeVideoMapper;
 use OCA\Jukebox\Service\YouTube;
@@ -34,6 +35,7 @@ class YouTubeController extends OCSController {
 		private IUserSession $userSession,
 		private YouTubeVideoMapper $mapper,
 		private YouTube $youTube,
+		private PlaylistItemMapper $playlistItems,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -109,7 +111,7 @@ class YouTubeController extends OCSController {
 	}
 
 	/**
-	 * Remove a YouTube video from Jukebox
+	 * Remove a YouTube video from Jukebox and from the playlists it's in
 	 *
 	 * @param int $id The video's id in Jukebox
 	 * @return JSONResponse<Http::STATUS_OK, array{}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
@@ -127,6 +129,7 @@ class YouTubeController extends OCSController {
 		}
 		try {
 			$this->mapper->delete($this->mapper->find($user->getUID(), $id));
+			$this->playlistItems->deleteMedia('youtube', (string)$id);
 		} catch (DoesNotExistException) {
 			return new JSONResponse(['message' => 'Video not found'], Http::STATUS_NOT_FOUND);
 		}

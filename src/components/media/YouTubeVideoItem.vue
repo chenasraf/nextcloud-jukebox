@@ -36,6 +36,12 @@
           <template #icon><PlaylistPlus :size="20" /></template>
           {{ t('jukebox', 'Add to queue') }}
         </NcActionButton>
+        <NcActionButton
+          close-after-click
+          @click="addToPlaylist([{ type: 'youtube', id: video.id }])">
+          <template #icon><PlaylistStar :size="20" /></template>
+          {{ t('jukebox', 'Add to playlist…') }}
+        </NcActionButton>
         <NcActionLink :href="video.url" target="_blank">
           <template #icon><OpenInNew :size="20" /></template>
           {{ t('jukebox', 'Open on YouTube') }}
@@ -66,6 +72,8 @@
   import Play from '@icons/Play.vue'
   import SkipNext from '@icons/SkipNext.vue'
   import PlaylistPlus from '@icons/PlaylistPlus.vue'
+  import PlaylistStar from '@icons/PlaylistStar.vue'
+  import { useAddToPlaylist } from '@/composables/useAddToPlaylist'
   import OpenInNew from '@icons/OpenInNew.vue'
   import Delete from '@icons/Delete.vue'
   import playback from '@/composables/usePlayback'
@@ -82,6 +90,7 @@
       Play,
       SkipNext,
       PlaylistPlus,
+      PlaylistStar,
       OpenInNew,
       Delete,
     },
@@ -107,7 +116,16 @@
           : null,
       )
 
-      return { t, thumbnailFailed, open, playNext, addToQueue, watched, formatDuration }
+      return {
+        t,
+        thumbnailFailed,
+        open,
+        playNext,
+        addToQueue,
+        watched,
+        formatDuration,
+        addToPlaylist: useAddToPlaylist().addToPlaylist,
+      }
     },
   })
 </script>
