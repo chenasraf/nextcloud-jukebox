@@ -116,9 +116,13 @@
         font-size: 0.85rem;
         color: var(--color-text-maxcontrast);
         margin-top: 0.25rem;
-        max-height: 3.6em;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
         overflow: hidden;
-        text-overflow: ellipsis;
+        // Without line-clamp support, cap at two lines of whatever line-height the theme sets
+        max-height: 2lh;
       }
 
       .url {
