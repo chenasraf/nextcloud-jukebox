@@ -61,6 +61,20 @@
 
       <div class="controls zone-end">
         <NcButton
+          v-if="showFullscreen"
+          variant="tertiary"
+          size="normal"
+          :pressed="isFullscreen"
+          :aria-label="isFullscreen ? t('jukebox', 'Exit fullscreen') : t('jukebox', 'Fullscreen')"
+          :title="isFullscreen ? t('jukebox', 'Exit fullscreen') : t('jukebox', 'Fullscreen')"
+          @click="toggleFullscreen">
+          <template #icon>
+            <FullscreenExit v-if="isFullscreen" :size="20" />
+            <Fullscreen v-else :size="20" />
+          </template>
+        </NcButton>
+
+        <NcButton
           variant="tertiary"
           size="normal"
           :pressed="sidebar.isShowing('info')"
@@ -184,6 +198,9 @@
   import TextBoxOutline from '@icons/TextBoxOutline.vue'
   import InformationOutline from '@icons/InformationOutline.vue'
   import { useSidebar } from '@/composables/useSidebar'
+  import { useVideoPlayer } from '@/composables/useVideoPlayer'
+  import Fullscreen from '@icons/Fullscreen.vue'
+  import FullscreenExit from '@icons/FullscreenExit.vue'
   import NcActions from '@nextcloud/vue/components/NcActions'
   import NcActionCaption from '@nextcloud/vue/components/NcActionCaption'
   import NcActionRadio from '@nextcloud/vue/components/NcActionRadio'
@@ -200,6 +217,8 @@
   export default defineComponent({
     name: 'MediaControls',
     components: {
+      Fullscreen,
+      FullscreenExit,
       NcButton,
       NcLoadingIcon,
       SkipPrevious,
@@ -304,6 +323,10 @@
       })
 
       const sidebar = useSidebar()
+      const videoPlayer = useVideoPlayer()
+      const showFullscreen = computed(
+        () => rawPlayback.currentMedia.value?.type === 'video' && videoPlayer.isInitialized.value,
+      )
       // Podcasts and audiobooks get speed and skip controls; songs, radio and video don't
       const spoken = computed(() => {
         const type = rawPlayback.currentMedia.value?.type
@@ -350,6 +373,11 @@
       }
 
       return {
+        showFullscreen,
+
+        isFullscreen: videoPlayer.isFullscreen,
+
+        toggleFullscreen: videoPlayer.toggleFullscreen,
         barRef,
         rawPlayback,
         spoken,

@@ -8,6 +8,11 @@ const player = ref<Player | null>(null)
 const currentVideo = ref<Video | null>(null)
 const videoElement = ref<HTMLVideoElement | null>(null)
 const isInitialized = ref(false)
+/** Paused, or not started: the page and the mini player show a play button then */
+const isPaused = ref(true)
+const isFullscreen = ref(false)
+/** The video's own width and height, once known */
+const naturalSize = ref<{ width: number; height: number } | null>(null)
 
 /**
  * Subtitle files next to the video become tracks in the player's subtitles menu,
@@ -111,10 +116,17 @@ export function useVideoPlayer() {
     currentVideo.value = video
     isInitialized.value = true
 
+    isPaused.value = true
+    isFullscreen.value = false
+    naturalSize.value =
+      video.width && video.height ? { width: video.width, height: video.height } : null
+
+    // The player bar is the controls; video.js shows its own only in fullscreen,
+    // where the bar can't be seen. The page sizes the player, so it just fills it
     player.value = videojs(element, {
-      controls: true,
-      responsive: true,
-      aspectRatio: '16:9',
+      controls: false,
+      fill: true,
+      bigPlayButton: false,
       preload: 'auto',
       html5: {
         vhs: {
@@ -132,11 +144,40 @@ export function useVideoPlayer() {
       src: streamUrl,
       type: mimeType,
     })
+    const created = player.value as Player
+    created.on('play', () => (isPaused.value = false))
+    created.on('pause', () => (isPaused.value = true))
+    created.on('ended', () => (isPaused.value = true))
+    created.on('fullscreenchange', () => {
+      isFullscreen.value = created.isFullscreen() ?? false
+      created.controls(isFullscreen.value)
+    })
+    created.on('loadedmetadata', () => {
+      const media = created.el().querySelector('video')
+      if (media && media.videoWidth && media.videoHeight) {
+        naturalSize.value = { width: media.videoWidth, height: media.videoHeight }
+      }
+    })
     // The ref unwraps Player's type; it's the same object
     addSubtitles(player.value as Player, video)
     trackProgress(player.value as Player, video)
 
     return player.value
+  }
+
+  const togglePlay = () => {
+    const target = player.value
+    if (!target) return
+    if (target.paused())
+      target.play()?.catch((err) => console.warn('Couldn’t play the video:', err))
+    else target.pause()
+  }
+
+  const toggleFullscreen = () => {
+    const target = player.value
+    if (!target) return
+    if (target.isFullscreen()) target.exitFullscreen()
+    else target.requestFullscreen()
   }
 
   const disposePlayer = () => {
@@ -166,6 +207,11 @@ export function useVideoPlayer() {
     currentVideo: computed(() => currentVideo.value),
     videoElement: computed(() => videoElement.value),
     isInitialized: computed(() => isInitialized.value),
+    isPaused: computed(() => isPaused.value),
+    isFullscreen: computed(() => isFullscreen.value),
+    naturalSize: computed(() => naturalSize.value),
+    togglePlay,
+    toggleFullscreen,
     initializePlayer,
     disposePlayer,
     movePlayerToElement,

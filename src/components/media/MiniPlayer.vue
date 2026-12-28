@@ -1,7 +1,8 @@
 <template>
   <div v-if="shouldShow" class="mini-player" @click="navigateToVideo">
     <div class="mini-player-video" @click.stop>
-      <video ref="miniVideoElement" class="video-js vjs-default-skin"></video>
+      <video ref="miniVideoElement" class="video-js"></video>
+      <VideoPlayOverlay small />
     </div>
     <div class="mini-player-info">
       <span class="mini-player-title">{{ videoTitle }}</span>
@@ -16,11 +17,13 @@
   import { defineComponent, computed, ref, watch, nextTick } from 'vue'
   import { useRouter, useRoute } from 'vue-router'
   import { useVideoPlayer } from '@/composables/useVideoPlayer'
+  import VideoPlayOverlay from '@/components/media/VideoPlayOverlay.vue'
   import playback from '@/composables/usePlayback'
   import 'video.js/dist/video-js.css'
 
   export default defineComponent({
     name: 'MiniPlayer',
+    components: { VideoPlayOverlay },
     setup() {
       const router = useRouter()
       const route = useRoute()
@@ -197,15 +200,8 @@
 </style>
 
 <style lang="scss">
-  // Adjust video.js styles for mini player
-  .mini-player {
-    .video-js {
-      width: 100% !important;
-      height: 100% !important;
-
-      .vjs-big-play-button {
-        display: none;
-      }
-    }
+  .mini-player .video-js {
+    width: 100% !important;
+    height: 100% !important;
   }
 </style>

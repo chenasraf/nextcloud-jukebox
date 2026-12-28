@@ -38,7 +38,7 @@
         </div>
       </NcNoteCard>
 
-      <div v-else>
+      <template v-else>
         <NcNoteCard v-if="videoFileExtension === 'mkv'" type="warning">
           <p>
             <strong>Note:</strong> MKV files may have audio compatibility issues in web browsers. If
@@ -47,26 +47,21 @@
           </p>
         </NcNoteCard>
 
-        <div class="video-wrapper">
-          <video
-            ref="videoElement"
-            class="video-js vjs-default-skin vjs-big-play-centered"
-            :poster="video.thumbnail ?? undefined">
-          </video>
+        <!-- The space left for the video; the video takes as much of it as its shape allows -->
+        <div ref="stageElement" class="video-stage">
+          <div
+            class="video-wrapper"
+            :style="fitStyle"
+            @click="onVideoClick"
+            @dblclick="onVideoDoubleClick">
+            <video
+              ref="videoElement"
+              class="video-js"
+              :poster="video.thumbnail ?? undefined"></video>
+            <VideoPlayOverlay />
+          </div>
         </div>
-      </div>
-
-      <div class="video-info">
-        <h2>{{ video.title || 'Untitled' }}</h2>
-        <div class="meta">
-          <span v-if="video.width && video.height" class="resolution">
-            {{ video.width }}×{{ video.height }}
-          </span>
-          <span v-if="video.year" class="year">{{ video.year }}</span>
-          <span v-if="video.genre" class="genre">{{ video.genre }}</span>
-          <span v-if="video.duration" class="duration">{{ formatDuration(video.duration) }}</span>
-        </div>
-      </div>
+      </template>
     </div>
   </Page>
 </template>
@@ -81,6 +76,7 @@
   import NcButton from '@nextcloud/vue/components/NcButton'
   import playback from '@/composables/usePlayback'
   import { useVideoPlayer } from '@/composables/useVideoPlayer'
+  import VideoPlayOverlay from '@/components/media/VideoPlayOverlay.vue'
   import type { Video } from '@/models/media'
   import type Player from 'video.js/dist/types/player'
   import 'video.js/dist/video-js.css'
@@ -91,6 +87,7 @@
       Page,
       NcNoteCard,
       NcButton,
+      VideoPlayOverlay,
     },
     setup() {
       const route = useRoute()
@@ -100,7 +97,49 @@
       const showError = ref(false)
       const { overwriteQueue, isPlaying, currentTime, setSeek, currentMedia, updatePlayingState } =
         playback
-      const { player, initializePlayer, isInitialized } = useVideoPlayer()
+      const {
+        player,
+        initializePlayer,
+        isInitialized,
+        isFullscreen,
+        naturalSize,
+        togglePlay,
+        toggleFullscreen,
+      } = useVideoPlayer()
+
+      // Fits the video inside the space it has, keeping its own shape
+      const stageElement = ref<HTMLElement | null>(null)
+      const stageSize = ref({ width: 0, height: 0 })
+      const stageObserver = new ResizeObserver(([entry]) => {
+        if (entry)
+          stageSize.value = { width: entry.contentRect.width, height: entry.contentRect.height }
+      })
+      watch(stageElement, (element, previous) => {
+        if (previous) stageObserver.unobserve(previous)
+        if (element) stageObserver.observe(element)
+      })
+      onUnmounted(() => stageObserver.disconnect())
+      const fitStyle = computed(() => {
+        const { width, height } = stageSize.value
+        if (!width || !height) return {}
+        const size = naturalSize.value
+        const ratio = size ? size.width / size.height : 16 / 9
+        const fitWidth = Math.min(width, height * ratio)
+        return { width: `${Math.floor(fitWidth)}px`, height: `${Math.floor(fitWidth / ratio)}px` }
+      })
+
+      // One click plays or pauses, two go fullscreen; in fullscreen video.js handles both
+      let clickTimer: number | undefined
+      const onVideoClick = () => {
+        if (isFullscreen.value) return
+        window.clearTimeout(clickTimer)
+        clickTimer = window.setTimeout(togglePlay, 220)
+      }
+      const onVideoDoubleClick = () => {
+        if (isFullscreen.value) return
+        window.clearTimeout(clickTimer)
+        toggleFullscreen()
+      }
 
       const streamUrl = computed(() => {
         if (!video.value) return ''
@@ -326,17 +365,6 @@
         { flush: 'post' },
       )
 
-      const formatDuration = (seconds: number): string => {
-        const hours = Math.floor(seconds / 3600)
-        const minutes = Math.floor((seconds % 3600) / 60)
-        const secs = seconds % 60
-
-        if (hours > 0) {
-          return `${hours}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
-        }
-        return `${minutes}:${secs.toString().padStart(2, '0')}`
-      }
-
       onUnmounted(() => {
         // Don't unregister or dispose the player when unmounting - it will be moved to the mini player
         // The player registration and disposal will be handled by the mini player
@@ -359,7 +387,10 @@
         isFirefox,
         browserName,
         currentUrl,
-        formatDuration,
+        stageElement,
+        fitStyle,
+        onVideoClick,
+        onVideoDoubleClick,
       }
     },
   })
@@ -367,53 +398,33 @@
 
 <style scoped lang="scss">
   .video-container {
-    max-width: 1200px;
-    margin: 0 auto;
-
-    .video-wrapper {
-      width: 100%;
-      max-width: 100%;
-      margin-bottom: 1.5rem;
-      background-color: #000;
-      border-radius: 8px;
-      overflow: hidden;
-    }
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    height: 100%;
 
     .error-actions {
       display: flex;
       gap: 1rem;
-      /* justify-content: center; */
       margin-top: 1rem;
       margin-bottom: 1.5rem;
     }
-
-    .video-info {
-      margin-top: 1.5rem;
-
-      h2 {
-        margin: 0 0 0.5rem 0;
-        font-size: 1.5rem;
-      }
-
-      .meta {
-        display: flex;
-        gap: 1rem;
-        font-size: 0.9rem;
-        color: var(--color-text-maxcontrast);
-
-        span:not(:last-child)::after {
-          content: '•';
-          margin-left: 1rem;
-        }
-      }
-    }
   }
-</style>
 
-<style lang="scss">
-  // Global video.js styles (not scoped)
-  .video-js {
-    width: 100% !important;
-    height: auto !important;
+  .video-stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .video-wrapper {
+    position: relative;
+    background-color: #000;
+    border-radius: var(--border-radius-large);
+    overflow: hidden;
+    cursor: pointer;
   }
 </style>
