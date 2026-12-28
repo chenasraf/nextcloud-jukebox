@@ -206,7 +206,7 @@ class TrackMapper extends QBMapper {
 
 		return array_map(fn (array $row) => [
 			'name' => (string)$row['name'],
-			'cover' => $row['art_id'] === null ? null : $this->getImageBlobBase64($covers[(int)$row['art_id']] ?? null),
+			'cover' => $row['art_id'] === null ? null : Track::artUrl((int)$row['art_id'], $covers[(int)$row['art_id']] ?? null),
 			'genre' => $row['genre'] ?? null,
 		], $rows);
 	}
@@ -247,7 +247,7 @@ class TrackMapper extends QBMapper {
 		return array_values(array_map(fn (array $g) => [
 			'name' => $g['name'],
 			'trackCount' => $g['trackCount'],
-			'cover' => $g['artId'] === null ? null : $this->getImageBlobBase64($covers[$g['artId']] ?? null),
+			'cover' => $g['artId'] === null ? null : Track::artUrl($g['artId'], $covers[$g['artId']] ?? null),
 		], $genres));
 	}
 
@@ -311,22 +311,4 @@ class TrackMapper extends QBMapper {
 	 * @param string|null $image An image blob, typically from the database
 	 * @return string|null data URI like 'data:image/jpeg;base64,...' or null if no art
 	 */
-	/**
-	 * @param string|resource|null $image Raw image; PostgreSQL returns bytea columns as streams
-	 */
-	private function getImageBlobBase64(mixed $image): ?string {
-		if (is_resource($image)) {
-			$image = stream_get_contents($image);
-		}
-		if (!is_string($image) || $image === '') {
-			return null;
-		}
-		$mime = 'image/jpeg';
-		if (str_starts_with($image, "\x89PNG")) {
-			$mime = 'image/png';
-		} elseif (str_starts_with($image, 'GIF')) {
-			$mime = 'image/gif';
-		}
-		return 'data:' . $mime . ';base64,' . base64_encode($image);
-	}
 }

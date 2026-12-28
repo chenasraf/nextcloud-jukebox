@@ -41,7 +41,8 @@ class TrackMapperTest extends TestCase {
 		$loaded = $this->mapper->find(self::USER, (string)$saved->getId());
 
 		$this->assertSame(self::ART, $loaded->getAlbumArt());
-		$this->assertSame('data:image/jpeg;base64,' . base64_encode(self::ART), $loaded->getAlbumArtBase64());
+		$this->assertSame(self::ART, $loaded->getAlbumArt());
+		$this->assertStringContainsString('/music/tracks/' . $saved->getId() . '/art?v=', (string)$loaded->getAlbumArtUrl());
 	}
 
 	public function testUpdatingATrackKeepsItsAlbumArt(): void {
@@ -64,7 +65,7 @@ class TrackMapperTest extends TestCase {
 
 		$this->assertCount(1, $artists);
 		$this->assertSame('Test Artist', $artists[0]['name']);
-		$this->assertSame('data:image/jpeg;base64,' . base64_encode(self::ART), $artists[0]['cover']);
+		$this->assertStringContainsString('/art?v=', (string)$artists[0]['cover']);
 	}
 
 	public function testGroupedArtistsFallBackToTheTrackArtist(): void {
@@ -89,7 +90,7 @@ class TrackMapperTest extends TestCase {
 
 		$this->assertSame(['Hip Hop/Rap', 'Horrorcore', 'Jazz'], array_column($genres, 'name'));
 		$this->assertSame([2, 1, 1], array_column($genres, 'trackCount'));
-		$this->assertSame('data:image/jpeg;base64,' . base64_encode(self::ART), $genres[0]['cover']);
+		$this->assertStringContainsString('/art?v=', (string)$genres[0]['cover']);
 		$this->assertNull($genres[2]['cover']);
 	}
 

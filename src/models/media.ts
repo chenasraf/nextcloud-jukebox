@@ -17,7 +17,6 @@ export interface Track {
   codec: string | null
   userId: string
   mtime: number
-  rawData: string | null
   remoteUuid: string | null
   homepage: string | null
   favicon: string | null

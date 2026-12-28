@@ -136,13 +136,13 @@
 				'album' => $first->getAlbum() ?? '',
 				'albumArtist' => $first->getAlbumArtist() ?? '',
 				'year' => $first->getYear(),
-				'cover' => $first->getAlbumArtBase64(),
+				'cover' => $first->getAlbumArtUrl(),
 				'genre' => $first->getGenre() ?? '',
 				'tracks' => array_map(fn ($track) => $track->jsonSerialize(), $tracks),
 			])]]></code>
       <code><![CDATA[new JSONResponse([
 				'name' => $decoded,
-				'cover' => $first->getAlbumArtBase64(),
+				'cover' => $first->getAlbumArtUrl(),
 				'genre' => $first->getGenre() ?? '',
 				'tracks' => array_map(fn ($track) => $track->jsonSerialize(), $tracks),
 				'albums' => array_values($albums),
@@ -902,7 +902,7 @@
       <code><![CDATA[array<int, string|resource>]]></code>
       <code><![CDATA[array_map(fn (array $row) => [
 			'name' => (string)$row['name'],
-			'cover' => $row['art_id'] === null ? null : $this->getImageBlobBase64($covers[(int)$row['art_id']] ?? null),
+			'cover' => $row['art_id'] === null ? null : Track::artUrl((int)$row['art_id'], $covers[(int)$row['art_id']] ?? null),
 			'genre' => $row['genre'] ?? null,
 		], $rows)]]></code>
     </MixedReturnTypeCoercion>
@@ -918,7 +918,6 @@
     </PossiblyUnusedMethod>
     <UnusedMethod>
       <code><![CDATA[findAlbumArtByIds]]></code>
-      <code><![CDATA[getImageBlobBase64]]></code>
     </UnusedMethod>
     <UnusedProperty>
       <code><![CDATA[$logger]]></code>

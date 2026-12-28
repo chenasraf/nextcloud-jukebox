@@ -8,6 +8,8 @@ namespace OCA\Jukebox\Db;
 
 use JsonSerializable;
 use OCP\AppFramework\Db\Entity;
+use OCP\IURLGenerator;
+use OCP\Server;
 
 /**
  * @method int getId()
@@ -97,24 +99,36 @@ class Track extends Entity implements JsonSerializable {
 	}
 
 	/**
-	 * Returns the base64-encoded version of the album art blob
-	 *
-	 * @return string|null data URI like 'data:image/jpeg;base64,...' or null if no art
+	 * Where the browser loads the track's cover art; null when it has none.
+	 * The address names the image, so a changed cover gets a new one and the
+	 * old can be cached for good.
 	 */
-	public function getAlbumArtBase64(): ?string {
-		if ($this->albumArt === null) {
+	public function getAlbumArtUrl(): ?string {
+		return self::artUrl($this->id, $this->albumArt);
+	}
+
+	/**
+	 * @param string|resource|null $art The image, or PostgreSQL's stream of it
+	 */
+	public static function artUrl(?int $trackId, mixed $art): ?string {
+		if (is_resource($art)) {
+			$art = stream_get_contents($art);
+		}
+		if ($trackId === null || !is_string($art) || $art === '') {
 			return null;
 		}
+		return Server::get(IURLGenerator::class)->linkToOCSRouteAbsolute('jukebox.music.trackArt', ['id' => $trackId])
+			. '?v=' . substr(hash('xxh128', $art), 0, 12);
+	}
 
-		// Attempt to detect MIME type, fallback to jpeg
-		$mime = 'image/jpeg';
-		if (str_starts_with($this->albumArt, "\x89PNG")) {
-			$mime = 'image/png';
-		} elseif (str_starts_with($this->albumArt, 'GIF')) {
-			$mime = 'image/gif';
-		}
-
-		return 'data:' . $mime . ';base64,' . base64_encode($this->albumArt);
+	/** The cover art's type, from the image's first bytes */
+	public static function imageMime(string $image): string {
+		return match (true) {
+			str_starts_with($image, "\x89PNG") => 'image/png',
+			str_starts_with($image, 'GIF') => 'image/gif',
+			str_starts_with($image, 'RIFF') && substr($image, 8, 4) === 'WEBP' => 'image/webp',
+			default => 'image/jpeg',
+		};
 	}
 
 	/**
@@ -133,14 +147,13 @@ class Track extends Entity implements JsonSerializable {
 			'album' => $this->album,
 			'albumArtist' => $this->albumArtist,
 			'duration' => $this->duration,
-			'albumArt' => $this->getAlbumArtBase64(),
+			'albumArt' => $this->getAlbumArtUrl(),
 			'genre' => $this->genre,
 			'year' => $this->year,
 			'bitrate' => $this->bitrate,
 			'codec' => $this->codec,
 			'userId' => $this->userId,
 			'mtime' => $this->mtime,
-			'rawData' => $this->rawData,
 			'favorited' => $this->favorited,
 		];
 	}

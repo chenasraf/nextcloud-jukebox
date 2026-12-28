@@ -18,6 +18,7 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\DataDisplayResponse;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\StreamResponse;
 use OCP\AppFramework\OCSController;
@@ -168,6 +169,38 @@ class MusicController extends OCSController {
 	}
 
 	/**
+	 * A track's cover art
+	 *
+	 * @param int $id Track ID
+	 * @return DataDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: The image
+	 * 401: Not signed in
+	 * 404: No such track, or it has no cover art
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/music/tracks/{id}/art')]
+	public function trackArt(int $id): DataDisplayResponse|JSONResponse {
+		$user = $this->userSession->getUser();
+		if (!$user) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			$art = $this->musicMapper->find($user->getUID(), (string)$id)->getAlbumArt();
+		} catch (DoesNotExistException) {
+			$art = null;
+		}
+		if ($art === null || $art === '') {
+			return new JSONResponse(['message' => 'No cover art'], Http::STATUS_NOT_FOUND);
+		}
+		$response = new DataDisplayResponse($art, Http::STATUS_OK, ['Content-Type' => Track::imageMime($art)]);
+		// The address carries a version of the image, so a changed cover gets a new one
+		$response->cacheFor(30 * 24 * 3600, false, true);
+		return $response;
+	}
+
+	/**
 	 * Fetch albums with grouped tracks for current user
 	 *
 	 * @return JSONResponse<Http::STATUS_OK, array{albums: list<array{
@@ -205,7 +238,7 @@ class MusicController extends OCSController {
 					'album' => $album,
 					'albumArtist' => $albumArtist,
 					'year' => $track->getYear(),
-					'cover' => $track->getAlbumArtBase64(),
+					'cover' => $track->getAlbumArtUrl(),
 					'genre' => $track->getGenre() ?? '',
 					'tracks' => [],
 				];
@@ -268,7 +301,7 @@ class MusicController extends OCSController {
 				'album' => $first->getAlbum() ?? '',
 				'albumArtist' => $first->getAlbumArtist() ?? '',
 				'year' => $first->getYear(),
-				'cover' => $first->getAlbumArtBase64(),
+				'cover' => $first->getAlbumArtUrl(),
 				'genre' => $first->getGenre() ?? '',
 				'tracks' => array_map(fn ($track) => $track->jsonSerialize(), $tracks),
 			]);
@@ -416,7 +449,7 @@ class MusicController extends OCSController {
 						'album' => $album,
 						'albumArtist' => $albumArtist,
 						'year' => $track->getYear(),
-						'cover' => $track->getAlbumArtBase64(),
+						'cover' => $track->getAlbumArtUrl(),
 						'genre' => $track->getGenre() ?? null,
 					];
 				}
@@ -424,7 +457,7 @@ class MusicController extends OCSController {
 
 			return new JSONResponse([
 				'name' => $decoded,
-				'cover' => $first->getAlbumArtBase64(),
+				'cover' => $first->getAlbumArtUrl(),
 				'genre' => $first->getGenre() ?? '',
 				'tracks' => array_map(fn ($track) => $track->jsonSerialize(), $tracks),
 				'albums' => array_values($albums),
