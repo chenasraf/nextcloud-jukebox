@@ -28,7 +28,8 @@
           v-for="ep in nextEpisodes"
           :key="ep.id"
           :episode="ep"
-          @click="playEpisode(ep)" />
+          @click="playEpisode(ep)"
+          @mark="markPlayed" />
       </div>
     </div>
 
@@ -171,6 +172,17 @@
         fetchEpisodes()
       }
 
+      // The next episode of that podcast takes its place
+      const markPlayed = async (episode: PodcastEpisode, upToHere: boolean) => {
+        try {
+          await axios.post(`/podcasts/episodes/${episode.id}/played`, { played: true, upToHere })
+          fetchEpisodes()
+        } catch (err) {
+          console.error('Failed to mark episode:', err)
+          showError(t('jukebox', 'Couldn’t mark the episode as played'))
+        }
+      }
+
       const playEpisode = (episode: PodcastEpisode) => {
         playback.overwriteQueue([podcastEpisodeToPlayable(episode)], 0)
       }
@@ -190,6 +202,7 @@
         removeSubscription,
         openSubscription,
         playEpisode,
+        markPlayed,
         t,
       }
     },

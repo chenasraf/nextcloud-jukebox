@@ -34,6 +34,7 @@ use OCP\Files\File;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
+use OCP\IDBConnection;
 use OCP\IRequest;
 use OCP\IURLGenerator;
 use OCP\IUser;
@@ -62,6 +63,7 @@ class PodcastController extends OCSController {
 		private NextEpisodePicker $nextEpisodePicker,
 		private IURLGenerator $urlGenerator,
 		private GpodderSyncService $gpodderSync,
+		private IDBConnection $db,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -399,9 +401,100 @@ class PodcastController extends OCSController {
 		);
 
 		$cover = $this->coverUrl($sub);
+		$plays = $this->playMapper->findLatestPlays(
+			$user->getUID(),
+			array_values(array_map(fn (PodcastEpisode $ep) => (string)$ep->getGuid(), $episodes)),
+		);
+		$played = function (PodcastEpisode $ep) use ($plays): bool {
+			$play = $plays[(string)$ep->getGuid()] ?? null;
+			return $play !== null && $this->nextEpisodePicker->isFinished($ep, $play);
+		};
 		return new JSONResponse([
-			'episodes' => array_values(array_map(fn (PodcastEpisode $ep) => $this->episodeJson($ep, $cover), $episodes)),
+			'episodes' => array_values(array_map(fn (PodcastEpisode $ep) => $this->episodeJson($ep, $cover, $played($ep)), $episodes)),
 		], Http::STATUS_OK);
+	}
+
+	/**
+	 * Mark an episode as played or unplayed, optionally with every older episode of its podcast
+	 *
+	 * A played episode gets a `complete` play at its full length; an unplayed
+	 * one a play at position 0. Both are ordinary plays, so the next episode
+	 * moves on and gPodder Sync receives them like any listening.
+	 *
+	 * @param int $id Episode ID
+	 * @param bool $played Played (true) or unplayed (false)
+	 * @param bool $upToHere Also mark every episode of the podcast published before this one
+	 * @return JSONResponse<Http::STATUS_OK, array{changed: list<int>}, array{}>
+	 *                                                                           |JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
+	 *
+	 * 200: The ids of the episodes whose state changed
+	 * 401: Not signed in
+	 * 404: No such episode for this user
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/podcasts/episodes/{id}/played')]
+	public function markPlayed(int $id, bool $played, bool $upToHere = false): JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
+		}
+		$userId = $user->getUID();
+		try {
+			$episode = $this->epMapper->find($userId, $id);
+		} catch (\OCP\AppFramework\Db\DoesNotExistException) {
+			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+
+		$pubDate = $episode->getPubDate();
+		$targets = $upToHere && $pubDate !== null
+			? $this->epMapper->findPublishedUntil($userId, $episode->getSubscriptionId(), $pubDate)
+			: [$episode];
+		$latest = $this->playMapper->findLatestPlays(
+			$userId,
+			array_values(array_map(fn (PodcastEpisode $ep) => (string)$ep->getGuid(), $targets)),
+		);
+
+		$now = time();
+		$inserted = [];
+		$this->db->beginTransaction();
+		try {
+			foreach ($targets as $target) {
+				$play = $latest[(string)$target->getGuid()] ?? null;
+				$isPlayed = $play !== null && $this->nextEpisodePicker->isFinished($target, $play);
+				$isUnplayed = $play === null || (!$isPlayed && ($play->getPosition() ?? 0) === 0);
+				if ($played ? $isPlayed : $isUnplayed) {
+					continue;
+				}
+
+				// Without a known length, 1 of 1 still counts as finished
+				$total = $target->getDuration() ?? 1;
+				$entry = new PodcastEpisodePlay();
+				$entry->setUserId($userId);
+				$entry->setEpisodeId($target->getId());
+				$entry->setEpisodeGuid((string)$target->getGuid());
+				$entry->setAction($played ? 'complete' : 'pause');
+				$entry->setTimestamp($now);
+				$entry->setPosition($played ? $total : 0);
+				$entry->setTotal($total);
+				$entry->setDevice('jukebox');
+				$this->playMapper->insert($entry);
+				$inserted[] = $entry;
+			}
+			$this->db->commit();
+		} catch (\Throwable $e) {
+			$this->db->rollBack();
+			throw $e;
+		}
+
+		foreach ($inserted as $entry) {
+			try {
+				$this->gpodderSync->pushPlay($entry);
+			} catch (\Throwable $e) {
+				$this->logger->error('Could not send a played mark to gpoddersync', ['userId' => $userId, 'exception' => $e]);
+			}
+		}
+
+		return new JSONResponse(['changed' => array_map(fn (PodcastEpisodePlay $p) => $p->getEpisodeId(), $inserted)]);
 	}
 
 	/**
@@ -476,8 +569,9 @@ class PodcastController extends OCSController {
 	/**
 	 * @return JukeboxPodcastEpisode
 	 */
-	private function episodeJson(PodcastEpisode $ep, ?string $cover): array {
+	private function episodeJson(PodcastEpisode $ep, ?string $cover, bool $played = false): array {
 		return [
+			'played' => $played,
 			'id' => $ep->getId(),
 			'action_id' => $ep->getActionId(),
 			'subscription_id' => $ep->getSubscriptionId(),

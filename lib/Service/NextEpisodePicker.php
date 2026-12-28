@@ -48,11 +48,12 @@ final class NextEpisodePicker {
 			return $this->firstUnfinished($sorted, $latestPlays);
 		}
 
+		// Only episodes actually listened to anchor the order; one marked unplayed has position 0
 		$start = 0;
 		$lastPlayedAt = -1;
 		foreach ($sorted as $index => $episode) {
 			$play = $latestPlays[(string)$episode->getGuid()] ?? null;
-			if ($play !== null && $play->getTimestamp() > $lastPlayedAt) {
+			if ($play !== null && ($play->getPosition() ?? 0) > 0 && $play->getTimestamp() > $lastPlayedAt) {
 				$lastPlayedAt = $play->getTimestamp();
 				$start = $index + 1;
 			}
@@ -74,7 +75,11 @@ final class NextEpisodePicker {
 		return null;
 	}
 
-	private function isFinished(PodcastEpisode $episode, PodcastEpisodePlay $play): bool {
+	/**
+	 * Whether the play reaches FINISHED_AT of the episode. A play without a known
+	 * length never counts as finished.
+	 */
+	public function isFinished(PodcastEpisode $episode, PodcastEpisodePlay $play): bool {
 		$total = $play->getTotal();
 		$duration = $total !== null && $total > 0 ? $total : $episode->getDuration();
 		if ($duration === null || $duration <= 0) {

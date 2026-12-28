@@ -30,11 +30,16 @@
         </div>
       </div>
 
-      <NcButton class="remove-button" @click.stop="remove(episode)">
-        <template #icon>
-          <Delete :size="20" />
-        </template>
-      </NcButton>
+      <NcActions class="card-actions" @click.stop>
+        <NcActionButton close-after-click @click.stop="mark(false)">
+          <template #icon><Check :size="20" /></template>
+          {{ t('jukebox', 'Mark as played') }}
+        </NcActionButton>
+        <NcActionButton close-after-click @click.stop="mark(true)">
+          <template #icon><CheckAll :size="20" /></template>
+          {{ t('jukebox', 'Mark as played up to here') }}
+        </NcActionButton>
+      </NcActions>
     </div>
   </div>
 </template>
@@ -42,10 +47,13 @@
 <script lang="ts">
   import { defineComponent, type PropType } from 'vue'
   import { t } from '@nextcloud/l10n'
+  import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+  import NcActions from '@nextcloud/vue/components/NcActions'
   import NcButton from '@nextcloud/vue/components/NcButton'
+  import Check from '@icons/Check.vue'
+  import CheckAll from '@icons/CheckAll.vue'
   import Play from '@icons/Play.vue'
   import Podcast from '@icons/Podcast.vue'
-  import Delete from '@icons/Delete.vue'
   import type { PodcastEpisode } from '@/models/media'
   import { formatDuration, formatDate } from '@/utils/time'
   import { htmlToText } from '@/utils/text'
@@ -62,20 +70,26 @@
         default: '100%',
       },
     },
-    emits: ['click', 'remove'],
+    emits: {
+      click: () => true,
+      mark: (_episode: PodcastEpisode, _upToHere: boolean) => true,
+    },
     components: {
+      Check,
+      CheckAll,
       Play,
       Podcast,
-      Delete,
+      NcActionButton,
+      NcActions,
       NcButton,
     },
-    setup(_, { emit }) {
+    setup(props, { emit }) {
       const onClick = () => emit('click')
-      const remove = (ep: PodcastEpisode) => emit('remove', ep)
+      const mark = (upToHere: boolean) => emit('mark', props.episode, upToHere)
 
       return {
         onClick,
-        remove,
+        mark,
         formatDate,
         formatDuration,
         htmlToText,
@@ -187,7 +201,7 @@
       }
     }
 
-    .remove-button {
+    .card-actions {
       position: absolute;
       top: 0.5rem;
       right: 0.5rem;
@@ -195,7 +209,8 @@
       opacity: 0;
     }
 
-    &:hover .remove-button {
+    &:hover .card-actions,
+    .card-actions:focus-within {
       opacity: 1;
     }
   }

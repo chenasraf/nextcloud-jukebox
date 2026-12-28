@@ -51,7 +51,9 @@
         :key="ep.id"
         :episode="ep"
         :cover="podcast?.image ?? undefined"
-        @play="handlePlay(ep)" />
+        markable
+        @play="handlePlay(ep)"
+        @mark="markPlayed" />
     </div>
 
     <NcEmptyContent
@@ -151,6 +153,28 @@
         }
       }
 
+      const markPlayed = async (episode: PodcastEpisode, played: boolean, upToHere: boolean) => {
+        try {
+          const res = await axios.post(`/podcasts/episodes/${episode.id}/played`, {
+            played,
+            upToHere,
+          })
+          const changed = new Set<number>(res.data.changed)
+          for (const ep of episodes.value) {
+            if (changed.has(ep.id)) {
+              ep.played = played
+            }
+          }
+        } catch (err) {
+          console.error('Failed to mark episode:', err)
+          showError(
+            played
+              ? t('jukebox', 'Couldn’t mark the episode as played')
+              : t('jukebox', 'Couldn’t mark the episode as unplayed'),
+          )
+        }
+      }
+
       const handlePlay = (episode: PodcastEpisode) => {
         overwriteQueue([podcastEpisodeToPlayable(episode)], 0)
       }
@@ -165,6 +189,7 @@
         orderOptions,
         setOrder,
         handlePlay,
+        markPlayed,
         htmlToText,
         t,
       }

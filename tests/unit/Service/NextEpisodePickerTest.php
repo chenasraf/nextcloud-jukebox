@@ -82,6 +82,16 @@ class NextEpisodePickerTest extends TestCase {
 		$this->assertSame('ep2', $this->picker->pick($this->episodes(), $plays, PodcastSubscription::ORDER_NEWEST)?->getGuid());
 	}
 
+	public function testAnEpisodeMarkedUnplayedIsntWhereOldestFirstContinuesFrom(): void {
+		// Finished ep1, then marked ep3 unplayed (position 0): next is ep2, not after ep3
+		$plays = [
+			'ep1' => $this->play('ep1', 1000, 1000, timestamp: 100),
+			'ep3' => $this->play('ep3', 0, 1000, timestamp: 200),
+		];
+
+		$this->assertSame('ep2', $this->picker->pick($this->episodes(), $plays, PodcastSubscription::ORDER_OLDEST)?->getGuid());
+	}
+
 	public function testNothingLeftOffersNothing(): void {
 		$plays = [];
 		foreach (['ep1', 'ep2', 'ep3'] as $i => $guid) {

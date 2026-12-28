@@ -105,6 +105,21 @@ class PodcastEpisodeMapper extends QBMapper {
 		return null;
 	}
 
+	/**
+	 * The podcast's episodes published at or before `$until`
+	 *
+	 * @return list<PodcastEpisode>
+	 */
+	public function findPublishedUntil(string $userId, int $subscriptionId, \DateTimeInterface $until): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->eq('subscription_id', $qb->createNamedParameter($subscriptionId, IQueryBuilder::PARAM_INT)))
+			// As text: the date parameter type differs between the supported Nextcloud versions
+			->andWhere($qb->expr()->lte('pub_date', $qb->createNamedParameter($until->format('Y-m-d H:i:s'))));
+		return array_values($this->findEntities($qb));
+	}
+
 	public function hasEpisodes(string $userId, int $subscriptionId): bool {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('id')->from($this->getTableName())

@@ -43,7 +43,7 @@ export type EpisodeOrder = 'newest' | 'oldest'
 export interface PodcastEpisode {
   id: number
   action_id: number | null
-  subscription_data_id: number
+  subscription_id: number | null
   title: string | null
   guid: string | null
   pub_date: string | null
@@ -52,6 +52,8 @@ export interface PodcastEpisode {
   description: string | null
   user_id: string | null
   image: string | null
+  /** Listened to the end, or marked played */
+  played: boolean
 }
 
 export interface RadioStation {

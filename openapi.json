@@ -108,7 +108,8 @@
                     "media_url",
                     "description",
                     "user_id",
-                    "image"
+                    "image",
+                    "played"
                 ],
                 "properties": {
                     "id": {
@@ -157,6 +158,9 @@
                     "image": {
                         "type": "string",
                         "nullable": true
+                    },
+                    "played": {
+                        "type": "boolean"
                     }
                 }
             },
@@ -2848,6 +2852,155 @@
                     },
                     "404": {
                         "description": "Subscription not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "error"
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/jukebox/api/podcasts/episodes/{id}/played": {
+            "post": {
+                "operationId": "podcast-mark-played",
+                "summary": "Mark an episode as played or unplayed, optionally with every older episode of its podcast",
+                "description": "A played episode gets a `complete` play at its full length; an unplayed one a play at position 0. Both are ordinary plays, so the next episode moves on and gPodder Sync receives them like any listening.",
+                "tags": [
+                    "podcast"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "played"
+                                ],
+                                "properties": {
+                                    "played": {
+                                        "type": "boolean",
+                                        "description": "Played (true) or unplayed (false)"
+                                    },
+                                    "upToHere": {
+                                        "type": "boolean",
+                                        "default": false,
+                                        "description": "Also mark every episode of the podcast published before this one"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "Episode ID",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The ids of the episodes whose state changed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "changed"
+                                    ],
+                                    "properties": {
+                                        "changed": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "integer",
+                                                "format": "int64"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not signed in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "error"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {}
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such episode for this user",
                         "content": {
                             "application/json": {
                                 "schema": {
