@@ -7,55 +7,95 @@
       @add-subscription="addSubscription"
       @close="isAddModalOpen = false" />
 
-    <NcNoteCard v-if="episodesLoader.failed" type="error" class="section-error">
-      <p>{{ t('jukebox', 'Couldn’t load your next episodes.') }}</p>
-      <NcButton @click="episodesLoader.reload">
-        <template #icon><Refresh :size="20" /></template>
-        {{ t('jukebox', 'Try again') }}
-      </NcButton>
-    </NcNoteCard>
+    <div v-if="subscriptions.length" class="podcasts-container">
+      <div :class="['podcasts-layout', `podcasts-layout--${layout}`, `podcasts-layout--${order}`]">
+        <!-- Only shown when there's room for two columns; narrow screens always use one -->
+        <div class="view-controls">
+          <NcActions :aria-label="t('jukebox', 'View options')" :name="t('jukebox', 'View')">
+            <template #icon><ViewSplitVertical :size="20" /></template>
+            <NcActionCaption :name="t('jukebox', 'Layout')" />
+            <NcActionRadio
+              name="podcasts-layout"
+              value="columns"
+              :model-value="layout"
+              @update:model-value="setView('podcasts_layout', 'columns')">
+              {{ t('jukebox', 'Side by side') }}
+            </NcActionRadio>
+            <NcActionRadio
+              name="podcasts-layout"
+              value="stacked"
+              :model-value="layout"
+              @update:model-value="setView('podcasts_layout', 'stacked')">
+              {{ t('jukebox', 'Stacked') }}
+            </NcActionRadio>
+            <NcActionCaption :name="t('jukebox', 'Order')" />
+            <NcActionRadio
+              name="podcasts-order"
+              value="podcasts-first"
+              :model-value="order"
+              @update:model-value="setView('podcasts_order', 'podcasts-first')">
+              {{ t('jukebox', 'Podcasts first') }}
+            </NcActionRadio>
+            <NcActionRadio
+              name="podcasts-order"
+              value="episodes-first"
+              :model-value="order"
+              @update:model-value="setView('podcasts_order', 'episodes-first')">
+              {{ t('jukebox', 'Episodes first') }}
+            </NcActionRadio>
+          </NcActions>
+        </div>
 
-    <!-- Placeholders only on the first load: a refresh keeps the episodes on screen -->
-    <div v-else-if="episodesLoader.loading && !nextEpisodes.length" class="recent-episodes">
-      <h4>Recently Played / Latest Episodes</h4>
-      <LoadingPlaceholder variant="row" :count="3" />
-    </div>
+        <section class="podcasts-section podcasts-section--podcasts">
+          <h4>
+            {{ t('jukebox', 'My podcasts') }}
+            <NcButton @click="isAddModalOpen = true">
+              <template #icon>
+                <Plus />
+              </template>
+              {{ t('jukebox', 'Add') }}
+            </NcButton>
+          </h4>
+          <div class="podcast-sub-list">
+            <PodcastSubscriptionCardItem
+              v-for="sub in subscriptions"
+              :key="sub.id"
+              :subscription="sub"
+              @click="openSubscription(sub.id)"
+              @remove="removeSubscription(sub)" />
+          </div>
+        </section>
 
-    <div v-else-if="nextEpisodes.length">
-      <div class="recent-episodes">
-        <h4>Recently Played / Latest Episodes</h4>
-        <PodcastEpisodeCardItem
-          v-for="ep in nextEpisodes"
-          :key="ep.id"
-          :episode="ep"
-          @click="playEpisode(ep)"
-          @mark="markPlayed" />
-      </div>
-    </div>
+        <section class="podcasts-section podcasts-section--episodes">
+          <NcNoteCard v-if="episodesLoader.failed" type="error" class="section-error">
+            <p>{{ t('jukebox', 'Couldn’t load your next episodes.') }}</p>
+            <NcButton @click="episodesLoader.reload">
+              <template #icon><Refresh :size="20" /></template>
+              {{ t('jukebox', 'Try again') }}
+            </NcButton>
+          </NcNoteCard>
 
-    <div v-if="subscriptions.length">
-      <h4>
-        My Podcasts
-
-        <NcButton @click="isAddModalOpen = true">
-          <template #icon>
-            <Plus />
+          <!-- Placeholders only on the first load: a refresh keeps the episodes on screen -->
+          <template v-else-if="episodesLoader.loading && !nextEpisodes.length">
+            <h4>{{ t('jukebox', 'Recently played / next episodes') }}</h4>
+            <LoadingPlaceholder variant="row" :count="3" />
           </template>
-          Add
-        </NcButton>
-      </h4>
-      <div class="podcast-sub-list">
-        <PodcastSubscriptionCardItem
-          v-for="sub in subscriptions"
-          :key="sub.id"
-          :subscription="sub"
-          @click="openSubscription(sub.id)"
-          @remove="removeSubscription(sub)" />
+
+          <template v-else-if="nextEpisodes.length">
+            <h4>{{ t('jukebox', 'Recently played / next episodes') }}</h4>
+            <PodcastEpisodeCardItem
+              v-for="ep in nextEpisodes"
+              :key="ep.id"
+              :episode="ep"
+              @click="playEpisode(ep)"
+              @mark="markPlayed" />
+          </template>
+        </section>
       </div>
     </div>
 
     <NcEmptyContent
-      v-if="!subscriptions.length"
+      v-else
       :name="t('jukebox', 'No podcasts yet')"
       :description="
         t('jukebox', 'Subscribe to a podcast with its feed address, and new episodes show up here.')
@@ -72,8 +112,12 @@
 </template>
 
 <script lang="ts">
-  import { computed, defineComponent, ref } from 'vue'
-  import { usePodcastCache } from '@/composables/usePodcastCache'
+  import { computed, defineComponent, onMounted, ref } from 'vue'
+  import { usePodcastCache, type PodcastsView } from '@/composables/usePodcastCache'
+  import NcActions from '@nextcloud/vue/components/NcActions'
+  import NcActionCaption from '@nextcloud/vue/components/NcActionCaption'
+  import NcActionRadio from '@nextcloud/vue/components/NcActionRadio'
+  import ViewSplitVertical from '@icons/ViewSplitVertical.vue'
   import { axios } from '@/axios'
   import { useLoader } from '@/composables/useLoader'
   import Page from '@/components/Page.vue'
@@ -107,10 +151,40 @@
       Plus,
       NcNoteCard,
       Refresh,
+      NcActions,
+      NcActionCaption,
+      NcActionRadio,
+      ViewSplitVertical,
     },
     setup() {
       // Shown straight from the session cache on a return visit, then refreshed quietly
       const cache = usePodcastCache()
+
+      // The view choices live in the user's settings; the cache keeps them between visits
+      const layout = computed(() => cache.view.value.podcasts_layout)
+      const order = computed(() => cache.view.value.podcasts_order)
+      onMounted(async () => {
+        try {
+          const res = await axios.get('/settings')
+          cache.view.value = {
+            podcasts_layout: res.data.podcasts_layout ?? cache.view.value.podcasts_layout,
+            podcasts_order: res.data.podcasts_order ?? cache.view.value.podcasts_order,
+          }
+        } catch (err) {
+          console.error('Failed to load the podcasts view settings:', err)
+        }
+      })
+      const setView = async (key: keyof PodcastsView, value: string) => {
+        const previous = cache.view.value
+        cache.view.value = { ...previous, [key]: value }
+        try {
+          await axios.put('/settings', { data: { [key]: value } })
+        } catch (err) {
+          console.error('Failed to save the podcasts view:', err)
+          cache.view.value = previous
+          showError(t('jukebox', 'Couldn’t save the view'))
+        }
+      }
       const subscriptions = computed<PodcastSubscription[]>({
         get: () => cache.subscriptions.value ?? [],
         set: (value) => (cache.subscriptions.value = value),
@@ -202,6 +276,9 @@
 
       return {
         subscriptionsLoader,
+        layout,
+        order,
+        setView,
         episodesLoader,
         errorMessage,
         subscriptions,
@@ -218,14 +295,10 @@
   })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
   .podcast-sub-list {
     display: flex;
     flex-wrap: wrap;
-  }
-
-  .recent-episodes {
-    margin-top: 2rem;
   }
 
   .section-error p {
@@ -236,5 +309,51 @@
     display: flex;
     gap: 1rem;
     align-items: center;
+  }
+
+  // Sized by the content area, so opening the sidebar can collapse it too
+  .podcasts-container {
+    container-type: inline-size;
+  }
+
+  .podcasts-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  .view-controls {
+    display: none;
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+
+  .podcasts-section--podcasts {
+    order: 1;
+  }
+
+  .podcasts-section--episodes {
+    order: 2;
+  }
+
+  .podcasts-layout--episodes-first {
+    .podcasts-section--podcasts {
+      order: 2;
+    }
+
+    .podcasts-section--episodes {
+      order: 1;
+    }
+  }
+
+  @container (min-width: 900px) {
+    .view-controls {
+      display: flex;
+    }
+
+    .podcasts-layout--columns {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+    }
   }
 </style>

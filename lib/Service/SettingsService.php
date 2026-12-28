@@ -24,6 +24,18 @@ class SettingsService {
 		'audiobooks_folder_path',
 		'podcast_download_path',
 		'download_podcast_episodes',
+		'podcasts_layout',
+		'podcasts_order',
+	];
+
+	/**
+	 * Settings that take one of a few values, the first being the default.
+	 * The Podcasts page layout and order apply on wider screens; narrow ones
+	 * always use one column.
+	 */
+	public const CHOICES = [
+		'podcasts_layout' => ['columns', 'stacked'],
+		'podcasts_order' => ['podcasts-first', 'episodes-first'],
 	];
 
 	public function __construct(

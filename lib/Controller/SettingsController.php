@@ -60,6 +60,11 @@ class SettingsController extends OCSController {
 		if (array_key_exists('videos_folder_path', $data)) {
 			$this->settings->setString($uid, 'videos_folder_path', $data['videos_folder_path']);
 		}
+		foreach (SettingsService::CHOICES as $key => $allowed) {
+			if (array_key_exists($key, $data) && in_array($data[$key], $allowed, true)) {
+				$this->settings->setString($uid, $key, $data[$key]);
+			}
+		}
 
 		return new JSONResponse(['status' => 'OK']);
 	}
@@ -87,6 +92,9 @@ class SettingsController extends OCSController {
 		$result['podcast_download_path'] = $this->settings->getString($uid, 'podcast_download_path', 'Podcasts');
 		$result['audiobooks_folder_path'] = $this->settings->getString($uid, 'audiobooks_folder_path', 'Audiobooks');
 		$result['videos_folder_path'] = $this->settings->getString($uid, 'videos_folder_path', 'Videos');
+		foreach (SettingsService::CHOICES as $key => $allowed) {
+			$result[$key] = $this->settings->getString($uid, $key, $allowed[0]);
+		}
 
 		return new JSONResponse($result);
 	}
