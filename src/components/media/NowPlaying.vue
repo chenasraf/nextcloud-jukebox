@@ -118,6 +118,7 @@
           return author ? [{ text: author, to: `/audiobooks/${item.bookId}` }] : []
         }
         if (item.type === 'radio') {
+          if (playback.reconnecting.value) return [{ text: t('jukebox', 'Reconnecting…') }]
           const song = radio.title.value ?? text(item.country)
           return song ? [{ text: song }] : []
         }

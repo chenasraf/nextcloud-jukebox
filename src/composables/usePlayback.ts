@@ -1,5 +1,7 @@
 import { ref, computed, watch } from 'vue'
 import { axios } from '@/axios'
+import { showError } from '@nextcloud/dialogs'
+import { t } from '@nextcloud/l10n'
 import type { Track, PodcastEpisode, RadioStation } from '@/models/media'
 
 type MediaType = 'track' | 'podcast' | 'radio' | 'video' | 'audiobook'
@@ -226,7 +228,63 @@ async function getStartPosition(media: Playable): Promise<number> {
   }
 }
 
+/*
+ * Radio streams drop: the connection resets, the station restarts, a phone
+ * changes networks. While the listener hasn't paused, a dropped station is
+ * reconnected with growing pauses between tries.
+ */
+const RECONNECT_TRIES = 8
+const RECONNECT_MAX_DELAY_MS = 30_000
+/** A station silent this long while it should be playing counts as dropped */
+const STALL_MS = 10_000
+const reconnecting = ref(false)
+let reconnectTries = 0
+let reconnectTimer: number | undefined
+let stallTimer: number | undefined
+/** The listener paused, so a quiet station is expected */
+let pausedByListener = false
+
+function stopReconnecting() {
+  window.clearTimeout(reconnectTimer)
+  window.clearTimeout(stallTimer)
+  reconnectTries = 0
+  reconnecting.value = false
+}
+
+/** @returns Whether the drop is being handled by reconnecting */
+function reconnect(): boolean {
+  const media = currentMedia.value
+  if (media?.type !== 'radio' || pausedByListener) return false
+  window.clearTimeout(stallTimer)
+  if (reconnectTries >= RECONNECT_TRIES) {
+    stopReconnecting()
+    loading.value = false
+    isPlaying.value = false
+    showError(
+      t(
+        'jukebox',
+        'Lost the connection to {station}',
+        { station: String(media.name ?? '') },
+        { escape: false },
+      ),
+    )
+    return true
+  }
+  reconnecting.value = true
+  loading.value = true
+  const delay = Math.min(RECONNECT_MAX_DELAY_MS, 1000 * 2 ** reconnectTries++)
+  window.clearTimeout(reconnectTimer)
+  reconnectTimer = window.setTimeout(() => {
+    if (currentMedia.value !== media || pausedByListener) return
+    audio.src = getStreamUrl(media)
+    audio.load()
+  }, delay)
+  return true
+}
+
 async function playMedia(media: Playable) {
+  stopReconnecting()
+  pausedByListener = false
   finishFade()
   releaseStandby()
   void loadPlaybackSettings()
@@ -453,6 +511,8 @@ function pause() {
   if (currentMedia.value?.type === 'video' && externalPlayerController) {
     externalPlayerController.pause()
   } else {
+    pausedByListener = true
+    stopReconnecting()
     finishFade()
     audio.pause()
   }
@@ -467,6 +527,13 @@ function togglePlay() {
     }
   } else {
     if (audio.paused) {
+      pausedByListener = false
+      // A station that was paused a while is live again, not where it stopped
+      if (currentMedia.value?.type === 'radio' && audio.readyState < 2) {
+        reconnectTries = 0
+        reconnect()
+        return
+      }
       audio.play().catch((err) => console.error('Toggle play failed:', err))
     } else {
       pause()
@@ -583,6 +650,8 @@ onActive('pause', () => {
   saveAudiobookProgress(currentMedia.value)
 })
 onActive('ended', () => {
+  // A radio stream never ends by itself: it dropped
+  if (reconnect()) return
   if (handOff()) return
   // console.log('[audio event] ended', { currentMedia: currentMedia.value });
   isPlaying.value = false
@@ -596,6 +665,15 @@ window.addEventListener('pagehide', () => {
 onActive('waiting', () => {
   // console.log('[audio event] waiting');
   loading.value = true
+  if (currentMedia.value?.type === 'radio' && !pausedByListener) {
+    window.clearTimeout(stallTimer)
+    stallTimer = window.setTimeout(() => reconnect(), STALL_MS)
+  }
+})
+onActive('playing', () => {
+  loading.value = false
+  window.clearTimeout(stallTimer)
+  if (reconnecting.value) stopReconnecting()
 })
 onActive('seeking', () => {
   // console.log('[audio event] seeking');
@@ -647,6 +725,7 @@ onActive('canplay', () => {
     resumePosition.value = 0
   }
 
+  if (pausedByListener) return
   audio.play().catch((err) => {
     console.warn('Resume playback after seek failed:', err)
   })
@@ -654,6 +733,7 @@ onActive('canplay', () => {
 
 onActive('error', () => {
   // console.log('[audio event] error');
+  if (reconnect()) return
   loading.value = false
 })
 
@@ -670,6 +750,7 @@ function usePlayback() {
     },
     volume,
     muted,
+    reconnecting,
     setVolume,
     toggleMute,
     isPlaying,
