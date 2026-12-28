@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\Jukebox\AppInfo;
 
+use OCA\Jukebox\Search\JukeboxSearchProvider;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
@@ -23,6 +24,7 @@ class Application extends App implements IBootstrap {
 
 	public function register(IRegistrationContext $context): void {
 		include_once __DIR__ . '/../../vendor/autoload.php';
+		$context->registerSearchProvider(JukeboxSearchProvider::class);
 	}
 
 	/**
