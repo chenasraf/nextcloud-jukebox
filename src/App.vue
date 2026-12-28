@@ -30,6 +30,7 @@
       </div>
       <!-- Mini Video Player -->
       <MiniPlayer />
+      <YouTubeHost />
       <!-- Media Player -->
       <MediaControls />
       <AddToPlaylistDialog />
@@ -100,6 +101,7 @@
 
   import MediaControls from '@/components/media/MediaControls.vue'
   import MiniPlayer from '@/components/media/MiniPlayer.vue'
+  import YouTubeHost from '@/components/media/YouTubeHost.vue'
   import { type Track } from '@/models/media'
 
   import SkipPrevious from '@icons/SkipPrevious.vue'
@@ -112,6 +114,7 @@
   import Podcast from '@icons/Podcast.vue'
   import Book from '@icons/Book.vue'
   import Filmstrip from '@icons/Filmstrip.vue'
+  import Youtube from '@icons/Youtube.vue'
   import Tag from '@icons/Tag.vue'
   import PlaylistMusic from '@icons/PlaylistMusic.vue'
   import RadioTower from '@icons/RadioTower.vue'
@@ -140,6 +143,7 @@
       NcButton,
       MediaControls,
       MiniPlayer,
+      YouTubeHost,
       SkipPrevious,
       SkipNext,
       Play,
@@ -213,7 +217,10 @@
         },
         {
           caption: t('jukebox', 'Videos'),
-          items: [item(t('jukebox', 'Videos'), '/videos', Filmstrip)],
+          items: [
+            item(t('jukebox', 'Videos'), '/videos', Filmstrip),
+            item(t('jukebox', 'YouTube'), '/youtube', Youtube),
+          ],
         },
         {
           caption: t('jukebox', 'More'),

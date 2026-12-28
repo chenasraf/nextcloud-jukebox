@@ -4,7 +4,7 @@ import { showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import type { Track, PodcastEpisode, RadioStation } from '@/models/media'
 
-type MediaType = 'track' | 'podcast' | 'radio' | 'video' | 'audiobook'
+type MediaType = 'track' | 'podcast' | 'radio' | 'video' | 'youtube' | 'audiobook'
 
 // Base media type
 export interface Playable {
@@ -91,12 +91,20 @@ const resumePosition = ref(0)
 let seekInProgress = false
 const suppressTimeUpdate = ref(false)
 
-// External player controller (for video.js)
-let externalPlayerController: {
+/** A player outside the audio elements: video.js for videos, YouTube's own for YouTube videos */
+interface ExternalPlayer {
   play: () => Promise<void>
   pause: () => void
   paused: () => boolean
-} | null = null
+  /** Players without it follow `currentTime` instead */
+  seek?: (seconds: number) => void
+}
+let externalPlayerController: ExternalPlayer | null = null
+
+/** Videos play in their own player, not the audio elements */
+function isExternal(media: Playable | null | undefined): boolean {
+  return media?.type === 'video' || media?.type === 'youtube'
+}
 
 const currentMedia = computed(() =>
   currentIndex.value >= 0 ? (queue.value[currentIndex.value] ?? null) : null,
@@ -146,6 +154,7 @@ function trackAction(media: Playable, action: 'play' | 'pause' | 'complete' | 'r
     track: undefined,
     radio: undefined,
     video: undefined,
+    youtube: undefined,
     audiobook: undefined,
   }
 
@@ -211,6 +220,7 @@ async function getStartPosition(media: Playable): Promise<number> {
     track: undefined,
     radio: undefined,
     video: undefined,
+    youtube: undefined,
     audiobook: undefined,
   }
   if (!endpoints[media.type]) return 0
@@ -297,8 +307,10 @@ async function playMedia(media: Playable) {
     currentIndex.value = queue.value.length - 1
   }
 
-  // Videos are managed by video.js, not the audio element
-  if (media.type === 'video') {
+  // Videos play in their own player, which follows the queue
+  if (isExternal(media)) {
+    if (media.type === 'youtube') audio.pause()
+    currentTime.value = 0
     duration.value = typeof media.duration === 'number' ? media.duration : 0
     return
   }
@@ -500,15 +512,16 @@ function next() {
 }
 
 function prev() {
-  if (audio.currentTime < 2 && currentIndex.value > 0) {
+  const elapsed = isExternal(currentMedia.value) ? currentTime.value : audio.currentTime
+  if (elapsed < 2 && currentIndex.value > 0) {
     playIndex(currentIndex.value - 1)
   } else {
-    audio.currentTime = 0
+    setSeek(0)
   }
 }
 
 function pause() {
-  if (currentMedia.value?.type === 'video' && externalPlayerController) {
+  if (isExternal(currentMedia.value) && externalPlayerController) {
     externalPlayerController.pause()
   } else {
     pausedByListener = true
@@ -519,7 +532,7 @@ function pause() {
 }
 
 function togglePlay() {
-  if (currentMedia.value?.type === 'video' && externalPlayerController) {
+  if (isExternal(currentMedia.value) && externalPlayerController) {
     if (externalPlayerController.paused()) {
       externalPlayerController.play().catch((err) => console.error('Toggle play failed:', err))
     } else {
@@ -541,11 +554,7 @@ function togglePlay() {
   }
 }
 
-function registerExternalPlayer(controller: {
-  play: () => Promise<void>
-  pause: () => void
-  paused: () => boolean
-}) {
+function registerExternalPlayer(controller: ExternalPlayer) {
   externalPlayerController = controller
   // Update isPlaying state to match the external player's current state
   if (controller && !controller.paused()) {
@@ -555,6 +564,12 @@ function registerExternalPlayer(controller: {
 
 function updatePlayingState(playing: boolean) {
   isPlaying.value = playing
+}
+
+/** An external player that has no time events reports where it is */
+function reportExternalTime(time: number, length: number) {
+  currentTime.value = time
+  if (length > 0) duration.value = length
 }
 
 function unregisterExternalPlayer() {
@@ -631,15 +646,13 @@ function playFromQueue(media: Playable) {
 }
 
 function setSeek(newTime: number) {
-  // console.log('[setSeek] Seeking to:', newTime, { currentTime: audio.currentTime, duration: audio.duration });
-  seekInProgress = true
-
-  if (currentMedia.value?.type === 'video' && externalPlayerController) {
-    // For video, we need to seek through the video.js player
-    // Video.js doesn't have a direct currentTime setter in the controller interface
-    // so we'll update currentTime ref and let VideoView handle it
+  if (isExternal(currentMedia.value) && externalPlayerController) {
+    // video.js follows currentTime through VideoView; YouTube's player seeks itself
     currentTime.value = newTime
+    externalPlayerController.seek?.(newTime)
   } else {
+    // The audio element's seeked event clears it
+    seekInProgress = true
     audio.currentTime = newTime
   }
 
@@ -806,8 +819,8 @@ onActive('loadedmetadata', applySpeed)
 function seekBy(seconds: number) {
   const media = currentMedia.value
   if (!media || media.type === 'radio') return
-  // A video plays in video.js, which follows the shared position
-  if (media.type === 'video') {
+  // A video plays in its own player, which follows the shared position
+  if (isExternal(media)) {
     setSeek(Math.max(0, currentTime.value + seconds))
     return
   }
@@ -903,6 +916,7 @@ function usePlayback() {
     registerExternalPlayer,
     unregisterExternalPlayer,
     updatePlayingState,
+    reportExternalTime,
   }
 }
 

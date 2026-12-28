@@ -93,6 +93,20 @@ namespace OCA\Jukebox;
  *   downloaded: bool,
  *   podcast_title: ?string,
  * }
+ *
+ * @psalm-type JukeboxYouTubeVideo = array{
+ *   id: int,
+ *   videoId: string,
+ *   title: ?string,
+ *   channelName: ?string,
+ *   channelUrl: ?string,
+ *   thumbnail: ?string,
+ *   duration: ?int,
+ *   added: int,
+ *   position: ?int,
+ *   watchedAt: ?int,
+ *   url: string,
+ * }
  */
 class ResponseDefinitions {
 }

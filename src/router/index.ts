@@ -49,6 +49,12 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/VideoView.vue'),
     meta: { parent: '/videos' },
   },
+  { path: '/youtube', component: () => import('@/views/YouTubeView.vue') },
+  {
+    path: '/youtube/:id',
+    component: () => import('@/views/YouTubeVideoView.vue'),
+    meta: { parent: '/youtube' },
+  },
   { path: '/genres', component: () => import('@/views/GenresView.vue') },
   {
     path: '/genres/:id',

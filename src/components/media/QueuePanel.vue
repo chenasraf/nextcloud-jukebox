@@ -143,6 +143,47 @@
               </template>
             </VideoListItem>
             <NcListItem
+              v-else-if="media.type == 'youtube'"
+              :name="String(media.title || t('jukebox', 'Untitled'))"
+              :active="index === currentIndex"
+              :bold="false"
+              @click.prevent="onPlay(index)">
+              <template #icon>
+                <img
+                  v-if="media.thumbnail"
+                  :src="String(media.thumbnail)"
+                  alt=""
+                  loading="lazy"
+                  class="queue-thumbnail"
+                  width="44"
+                  height="44" />
+                <Youtube v-else :size="44" />
+              </template>
+              <template #subname>{{ media.channelName || '' }}</template>
+              <template #actions>
+                <NcActionButton :disabled="index === 0" @click.stop="move(index, index - 1)">
+                  <template #icon>
+                    <ArrowUp :size="20" />
+                  </template>
+                  {{ t('jukebox', 'Move up') }}
+                </NcActionButton>
+                <NcActionButton
+                  :disabled="index === queue.length - 1"
+                  @click.stop="move(index, index + 1)">
+                  <template #icon>
+                    <ArrowDown :size="20" />
+                  </template>
+                  {{ t('jukebox', 'Move down') }}
+                </NcActionButton>
+                <NcActionButton @click.stop="onRemove(index)">
+                  <template #icon>
+                    <Delete :size="20" />
+                  </template>
+                  {{ t('jukebox', 'Remove from queue') }}
+                </NcActionButton>
+              </template>
+            </NcListItem>
+            <NcListItem
               v-else-if="media.type == 'audiobook'"
               :name="String(media.title)"
               :bold="false"
@@ -198,6 +239,7 @@
   import ArrowDown from '@icons/ArrowDown.vue'
   import DragVertical from '@icons/DragVertical.vue'
   import BookOpenVariant from '@icons/BookOpenVariant.vue'
+  import Youtube from '@icons/Youtube.vue'
   import playback from '@/composables/usePlayback'
   import type { Track, PodcastEpisode, RadioStation, Video } from '@/models/media'
 
@@ -211,6 +253,7 @@
       NcActionButton,
       NcListItem,
       BookOpenVariant,
+      Youtube,
       Delete,
       ArrowUp,
       ArrowDown,
@@ -274,6 +317,11 @@
 </script>
 
 <style scoped lang="scss">
+  .queue-thumbnail {
+    object-fit: cover;
+    border-radius: var(--border-radius);
+  }
+
   .queue-list ol,
   .queue-item {
     padding: 0;

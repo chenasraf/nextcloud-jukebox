@@ -40,6 +40,7 @@
   import { getAlbumPath, getArtistPath } from '@/utils/routing'
   import BookOpenVariant from '@icons/BookOpenVariant.vue'
   import Filmstrip from '@icons/Filmstrip.vue'
+  import Youtube from '@icons/Youtube.vue'
   import Music from '@icons/Music.vue'
   import Podcast from '@icons/Podcast.vue'
   import RadioTower from '@icons/RadioTower.vue'
@@ -58,6 +59,7 @@
     audiobook: markRaw(BookOpenVariant),
     radio: markRaw(RadioTower),
     video: markRaw(Filmstrip),
+    youtube: markRaw(Youtube),
   }
 
   export default defineComponent({
@@ -84,6 +86,7 @@
           case 'radio':
             return text(item.favicon)
           case 'video':
+          case 'youtube':
             return text(item.thumbnail)
         }
         return null
@@ -121,6 +124,10 @@
           if (playback.reconnecting.value) return [{ text: t('jukebox', 'Reconnecting…') }]
           const song = radio.title.value ?? text(item.country)
           return song ? [{ text: song }] : []
+        }
+        if (item.type === 'youtube') {
+          const channel = text(item.channelName)
+          return channel ? [{ text: channel, to: `/youtube/${item.id}` }] : []
         }
         if (item.type === 'video') {
           return typeof item.year === 'number' && item.year > 0 ? [{ text: String(item.year) }] : []

@@ -227,3 +227,21 @@ export interface Video {
   position: number | null
   watchedAt: number | null
 }
+
+/** A YouTube video the listener added; it plays in YouTube's embedded player */
+export interface YouTubeVideo {
+  id: number
+  videoId: string
+  title: string | null
+  channelName: string | null
+  channelUrl: string | null
+  thumbnail: string | null
+  /** Seconds, known once the video has played */
+  duration: number | null
+  added: number
+  /** Where the viewer stopped, in seconds; null if not started or watched to the end */
+  position: number | null
+  watchedAt: number | null
+  /** The video's page on YouTube */
+  url: string
+}

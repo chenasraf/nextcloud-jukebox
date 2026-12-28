@@ -10,6 +10,7 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\IRequest;
 use Psr\Log\LoggerInterface;
@@ -36,10 +37,19 @@ class PageController extends Controller {
 	#[FrontpageRoute(verb: 'GET', url: '/')]
 	public function index(): TemplateResponse {
 		$this->logger->info('Jukebox main page loaded');
-		return new TemplateResponse(Application::APP_ID, 'app', [
+		$response = new TemplateResponse(Application::APP_ID, 'app', [
 			'script' => Application::getViteEntryScript('main.ts'),
 			'style' => Application::getViteEntryScript('style.css'),
 		]);
+		// YouTube videos play in YouTube's embedded player, which loads its
+		// script from youtube.com, and their thumbnails come from YouTube too
+		$policy = new ContentSecurityPolicy();
+		$policy->addAllowedScriptDomain('https://www.youtube.com');
+		$policy->addAllowedFrameDomain('https://www.youtube-nocookie.com');
+		$policy->addAllowedFrameDomain('https://www.youtube.com');
+		$policy->addAllowedImageDomain('https://i.ytimg.com');
+		$response->setContentSecurityPolicy($policy);
+		return $response;
 	}
 
 	/**

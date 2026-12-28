@@ -215,7 +215,7 @@
         if (item.type === 'podcast') return text(item.image) ?? podcast.value?.image ?? null
         if (item.type === 'audiobook') return book.value ? audiobookCoverUrl(book.value.book) : null
         if (item.type === 'radio') return text(item.favicon)
-        if (item.type === 'video') return text(item.thumbnail)
+        if (item.type === 'video' || item.type === 'youtube') return text(item.thumbnail)
         return null
       })
 
@@ -396,6 +396,23 @@
               },
           ])
         }
+        if (item.type === 'youtube') {
+          const channel = text(item.channelName)
+          const channelUrl = text(item.channelUrl)
+          const url = text(item.url)
+          return rowsOf([
+            channel && {
+              label: t('jukebox', 'Channel'),
+              value: channel,
+              href: channelUrl && /^https?:\/\//.test(channelUrl) ? channelUrl : undefined,
+            },
+            number(item.duration) && {
+              label: t('jukebox', 'Length'),
+              value: formatDuration(Number(item.duration)),
+            },
+            url && { label: t('jukebox', 'YouTube'), value: displayUrl(url), href: url },
+          ])
+        }
         if (item.type === 'video') {
           const genre = text(item.genre)
           const width = number(item.width)
@@ -436,6 +453,8 @@
         const item = media.value
         if (item?.type === 'video')
           return { to: `/videos/${item.id}`, label: t('jukebox', 'Open video page') }
+        if (item?.type === 'youtube')
+          return { to: `/youtube/${item.id}`, label: t('jukebox', 'Open video page') }
         if (item?.type === 'audiobook')
           return { to: `/audiobooks/${item.bookId}`, label: t('jukebox', 'Open book') }
         if (item?.type === 'podcast' && podcast.value)

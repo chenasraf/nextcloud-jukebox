@@ -199,6 +199,7 @@
   import InformationOutline from '@icons/InformationOutline.vue'
   import { useSidebar } from '@/composables/useSidebar'
   import { useVideoPlayer } from '@/composables/useVideoPlayer'
+  import { useYouTubePlayer } from '@/composables/useYouTubePlayer'
   import Fullscreen from '@icons/Fullscreen.vue'
   import FullscreenExit from '@icons/FullscreenExit.vue'
   import NcActions from '@nextcloud/vue/components/NcActions'
@@ -324,8 +325,12 @@
 
       const sidebar = useSidebar()
       const videoPlayer = useVideoPlayer()
+      const youTube = useYouTubePlayer()
+      const isYouTube = computed(() => rawPlayback.currentMedia.value?.type === 'youtube')
       const showFullscreen = computed(
-        () => rawPlayback.currentMedia.value?.type === 'video' && videoPlayer.isInitialized.value,
+        () =>
+          isYouTube.value ||
+          (rawPlayback.currentMedia.value?.type === 'video' && videoPlayer.isInitialized.value),
       )
       // Podcasts and audiobooks get speed and skip controls; songs, radio and video don't
       const spoken = computed(() => {
@@ -375,9 +380,12 @@
       return {
         showFullscreen,
 
-        isFullscreen: videoPlayer.isFullscreen,
+        isFullscreen: computed(() =>
+          isYouTube.value ? youTube.isFullscreen.value : videoPlayer.isFullscreen.value,
+        ),
 
-        toggleFullscreen: videoPlayer.toggleFullscreen,
+        toggleFullscreen: () =>
+          isYouTube.value ? youTube.toggleFullscreen() : videoPlayer.toggleFullscreen(),
         barRef,
         rawPlayback,
         spoken,
