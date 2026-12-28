@@ -62,6 +62,23 @@ class VideoMapper extends QBMapper {
 	}
 
 	/**
+	 * Videos started and not finished, the most recently watched first
+	 *
+	 * @return list<Video>
+	 */
+	public function findInProgress(string $userId, int $limit): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->isNotNull('position'))
+			->andWhere($qb->expr()->gt('position', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
+			->orderBy('watched_at', 'DESC')
+			->setMaxResults($limit);
+		return array_values($this->findEntities($qb));
+	}
+
+	/**
 	 * A show's episodes, in season and episode order
 	 *
 	 * @return list<Video>

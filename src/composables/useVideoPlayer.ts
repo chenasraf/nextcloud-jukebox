@@ -46,6 +46,54 @@ async function addSubtitles(target: Player, video: Video) {
   }
 }
 
+const PROGRESS_SAVE_MS = 15_000
+
+/**
+ * Picks the video up where the viewer left it, and remembers where they are:
+ * every 15 seconds while it plays, on pause, at the end, and when the page closes
+ */
+function trackProgress(target: Player, video: Video) {
+  const url = `${axios.defaults.baseURL}/video/${video.id}/progress`
+  let lastSaved = 0
+  const save = (keepalive = false) => {
+    if ((player.value as Player | null) !== target) return
+    const position = Math.floor(target.currentTime() ?? 0)
+    lastSaved = Date.now()
+    if (keepalive) {
+      // axios can't outlive the page; fetch can
+      fetch(url, {
+        method: 'PUT',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          'OCS-APIRequest': 'true',
+          requesttoken: document.head.dataset.requesttoken ?? '',
+        },
+        body: JSON.stringify({ position }),
+      }).catch(() => {})
+      return
+    }
+    axios
+      .put(url, { position })
+      .catch((err) => console.warn('Saving the video position failed:', err))
+  }
+
+  const resumeAt = video.position ?? 0
+  if (resumeAt > 0) {
+    target.one('loadedmetadata', () => target.currentTime(resumeAt))
+  }
+  target.on('timeupdate', () => {
+    if (!target.paused() && Date.now() - lastSaved >= PROGRESS_SAVE_MS) save()
+  })
+  target.on('pause', () => save())
+  target.on('ended', () => save())
+  const onPageHide = () => {
+    if (!target.paused()) save(true)
+  }
+  window.addEventListener('pagehide', onPageHide)
+  target.on('dispose', () => window.removeEventListener('pagehide', onPageHide))
+}
+
 export function useVideoPlayer() {
   const initializePlayer = (
     element: HTMLVideoElement,
@@ -86,6 +134,7 @@ export function useVideoPlayer() {
     })
     // The ref unwraps Player's type; it's the same object
     addSubtitles(player.value as Player, video)
+    trackProgress(player.value as Player, video)
 
     return player.value
   }

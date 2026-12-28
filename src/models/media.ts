@@ -191,4 +191,7 @@ export interface Video {
   season: number | null
   episode: number | null
   episodeTitle: string | null
+  /** Where the viewer stopped, in seconds; null if not started or watched to the end */
+  position: number | null
+  watchedAt: number | null
 }

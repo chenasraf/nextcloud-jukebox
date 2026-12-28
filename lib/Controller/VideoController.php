@@ -36,6 +36,9 @@ use Psr\Log\LoggerInterface;
  * @psalm-api The router calls the actions
  */
 class VideoController extends OCSController {
+	/** Watched this far, a video counts as finished: the credits needn't play out */
+	private const WATCHED_AT = 0.92;
+
 	/**
 	 * Browsers decide playability from the MIME type, and Nextcloud's detection
 	 * is too generic for some containers.
@@ -185,6 +188,59 @@ class VideoController extends OCSController {
 		// The address carries the file's modification time
 		$response->cacheFor(7 * 24 * 3600, false, true);
 		return $response;
+	}
+
+	/**
+	 * Remember where the viewer is in a video
+	 *
+	 * A position near the end counts as watched: the video leaves "Continue
+	 * watching" and starts from the beginning next time.
+	 *
+	 * @param int $id Video ID
+	 * @param int $position Seconds into the video; 0 to start over
+	 * @return JSONResponse<Http::STATUS_OK, array{position: ?int}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: Saved; position is null when the video counts as watched
+	 * 401: Not signed in
+	 * 404: Video not found
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'PUT', url: '/api/video/{id}/progress')]
+	public function saveProgress(int $id, int $position): JSONResponse {
+		$user = $this->userSession->getUser();
+		if (!$user) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			$video = $this->videoMapper->find($user->getUID(), (string)$id);
+		} catch (DoesNotExistException) {
+			return new JSONResponse(['message' => 'Video not found'], Http::STATUS_NOT_FOUND);
+		}
+		$duration = (int)$video->getDuration();
+		$finished = $position <= 0 || ($duration > 0 && (float)$position >= (float)$duration * self::WATCHED_AT);
+		$video->setPosition($finished ? null : $position);
+		$video->setWatchedAt(time());
+		$this->videoMapper->update($video);
+		return new JSONResponse(['position' => $video->getPosition()]);
+	}
+
+	/**
+	 * Videos started and not finished, the most recently watched first
+	 *
+	 * @return JSONResponse<Http::STATUS_OK, array{videos: list<array<string, mixed>>}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
+	 *
+	 * 200: Up to 12 videos to pick up again
+	 * 401: Not signed in
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/video/continue')]
+	public function continueWatching(): JSONResponse {
+		$user = $this->userSession->getUser();
+		if (!$user) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		$videos = $this->videoMapper->findInProgress($user->getUID(), 12);
+		return new JSONResponse(['videos' => array_map(fn (Video $v) => $this->videoJson($v), $videos)]);
 	}
 
 	/**

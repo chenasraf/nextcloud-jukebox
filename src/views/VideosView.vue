@@ -2,6 +2,16 @@
   <Page placeholder="video" :loader="loader" :error-message="errorMessage">
     <template #title> Videos </template>
 
+    <template v-if="inProgress.length">
+      <h4>{{ t('jukebox', 'Continue watching') }}</h4>
+      <div class="video-gallery">
+        <VideoGalleryItem
+          v-for="video in inProgress"
+          :key="'continue-' + video.id"
+          :video="video" />
+      </div>
+    </template>
+
     <template v-if="shows.length">
       <h4>{{ t('jukebox', 'Shows') }}</h4>
       <div class="video-gallery">
@@ -78,7 +88,17 @@
       })
       const otherVideos = computed(() => videos.value.filter((v) => !v.series))
 
+      // Started and not finished, the most recently watched first; the list
+      // above already has every video, so no second request
+      const inProgress = computed(() =>
+        videos.value
+          .filter((v) => (v.position ?? 0) > 0)
+          .sort((a, b) => (b.watchedAt ?? 0) - (a.watchedAt ?? 0))
+          .slice(0, 12),
+      )
+
       return {
+        inProgress,
         shows,
         otherVideos,
         t,

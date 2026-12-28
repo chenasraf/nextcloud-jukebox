@@ -9,6 +9,16 @@
         class="thumbnail"
         @error="posterFailed = true" />
       <VideoIcon v-else :size="96" class="placeholder-icon" />
+      <div
+        v-if="watched !== null"
+        class="watched-bar"
+        role="progressbar"
+        :aria-valuenow="Math.round(watched * 100)"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        :aria-label="t('jukebox', 'Watched')">
+        <div class="watched-fill" :style="{ width: `${watched * 100}%` }" />
+      </div>
       <div class="duration-overlay" v-if="video.duration">
         {{ formatDuration(video.duration) }}
       </div>
@@ -55,7 +65,7 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, ref, type PropType } from 'vue'
+  import { computed, defineComponent, ref, type PropType } from 'vue'
   import { useRouter } from 'vue-router'
   import { t } from '@nextcloud/l10n'
   import type { Video } from '@/models/media'
@@ -122,8 +132,16 @@
         playback.addToQueue({ type: 'video', ...props.video })
       }
 
+      // How much of it the viewer has watched, for a video they're partway through
+      const watched = computed(() =>
+        props.video.position && props.video.duration
+          ? Math.min(1, props.video.position / props.video.duration)
+          : null,
+      )
+
       return {
         t,
+        watched,
         posterFailed,
         formatDuration,
         handleClick,
@@ -230,5 +248,19 @@
         }
       }
     }
+  }
+
+  .watched-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 4px;
+    background: rgba(0, 0, 0, 0.5);
+  }
+
+  .watched-fill {
+    height: 100%;
+    background: var(--color-primary-element);
   }
 </style>

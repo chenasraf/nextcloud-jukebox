@@ -27,6 +27,10 @@ use OCP\AppFramework\Db\Entity;
  * @method void setYear(?int $year)
  * @method int|null getBitrate()
  * @method void setBitrate(?int $bitrate)
+ * @method int|null getPosition()
+ * @method void setPosition(?int $seconds)
+ * @method int|null getWatchedAt()
+ * @method void setWatchedAt(?int $timestamp)
  * @method string|null getSeries()
  * @method void setSeries(?string $series)
  * @method int|null getSeasonNumber()
@@ -76,6 +80,9 @@ class Video extends Entity implements JsonSerializable {
 	protected ?int $seasonNumber = null;
 	protected ?int $episodeNumber = null;
 	protected ?string $episodeTitle = null;
+	/** Where the viewer stopped, in seconds, and when; null once watched to the end */
+	protected ?int $position = null;
+	protected ?int $watchedAt = null;
 
 	public function __construct() {
 		$this->addType('title', 'string');
@@ -95,6 +102,8 @@ class Video extends Entity implements JsonSerializable {
 		$this->addType('seasonNumber', 'integer');
 		$this->addType('episodeNumber', 'integer');
 		$this->addType('episodeTitle', 'string');
+		$this->addType('position', 'integer');
+		$this->addType('watchedAt', 'integer');
 	}
 
 	public function jsonSerialize(): array {
@@ -118,6 +127,8 @@ class Video extends Entity implements JsonSerializable {
 			'season' => $this->seasonNumber,
 			'episode' => $this->episodeNumber,
 			'episodeTitle' => $this->episodeTitle,
+			'position' => $this->position,
+			'watchedAt' => $this->watchedAt,
 		];
 	}
 }
