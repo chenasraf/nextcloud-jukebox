@@ -41,6 +41,10 @@
       :active="sidebar.activeTab.value"
       @update:active="sidebar.tab.value = $event"
       @close="sidebar.open.value = false">
+      <NcAppSidebarTab id="info" :name="t('jukebox', 'Info')" :order="0">
+        <template #icon><InformationOutline :size="20" /></template>
+        <InfoPanel />
+      </NcAppSidebarTab>
       <NcAppSidebarTab id="queue" :name="t('jukebox', 'Queue')" :order="1">
         <template #icon><PlaylistMusic :size="20" /></template>
         <QueuePanel />
@@ -82,6 +86,8 @@
   import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
   import NcAppSidebarTab from '@nextcloud/vue/components/NcAppSidebarTab'
   import QueuePanel from '@/components/media/QueuePanel.vue'
+  import InfoPanel from '@/components/media/InfoPanel.vue'
+  import InformationOutline from '@icons/InformationOutline.vue'
   import LyricsPanel from '@/components/media/LyricsPanel.vue'
   import TextBoxOutline from '@icons/TextBoxOutline.vue'
   import { useSidebar } from '@/composables/useSidebar'
@@ -120,6 +126,8 @@
       NcAppSidebar,
       NcAppSidebarTab,
       QueuePanel,
+      InfoPanel,
+      InformationOutline,
       LyricsPanel,
       TextBoxOutline,
       NcButton,

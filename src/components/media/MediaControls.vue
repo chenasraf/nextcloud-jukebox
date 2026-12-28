@@ -40,6 +40,18 @@
       <NcButton
         variant="tertiary"
         size="normal"
+        :pressed="sidebar.isShowing('info')"
+        :aria-label="t('jukebox', 'Info')"
+        :title="t('jukebox', 'Info')"
+        @click="sidebar.toggle('info')">
+        <template #icon>
+          <InformationOutline :size="20" />
+        </template>
+      </NcButton>
+
+      <NcButton
+        variant="tertiary"
+        size="normal"
         :pressed="sidebar.isShowing('queue')"
         :aria-label="t('jukebox', 'Queue')"
         :title="t('jukebox', 'Queue')"
@@ -114,6 +126,7 @@
   import PlaylistMusic from '@icons/PlaylistMusic.vue'
   import VolumeHigh from '@icons/VolumeHigh.vue'
   import TextBoxOutline from '@icons/TextBoxOutline.vue'
+  import InformationOutline from '@icons/InformationOutline.vue'
   import { useSidebar } from '@/composables/useSidebar'
   import VolumeMedium from '@icons/VolumeMedium.vue'
   import VolumeLow from '@icons/VolumeLow.vue'
@@ -132,6 +145,7 @@
       PlaylistMusic,
       VolumeHigh,
       TextBoxOutline,
+      InformationOutline,
       VolumeMedium,
       VolumeLow,
       VolumeOff,

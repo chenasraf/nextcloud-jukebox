@@ -1,7 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import playback from '@/composables/usePlayback'
 
-export type SidebarTab = 'queue' | 'lyrics'
+export type SidebarTab = 'info' | 'queue' | 'lyrics'
 
 /** Open state and tab are kept across reloads */
 const STORAGE_KEY = 'jukebox.sidebar'
@@ -9,9 +9,10 @@ const STORAGE_KEY = 'jukebox.sidebar'
 function load(): { open: boolean; tab: SidebarTab } {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
-    return { open: saved.open === true, tab: saved.tab === 'lyrics' ? 'lyrics' : 'queue' }
+    const tab: SidebarTab = ['info', 'queue', 'lyrics'].includes(saved.tab) ? saved.tab : 'info'
+    return { open: saved.open === true, tab }
   } catch {
-    return { open: false, tab: 'queue' }
+    return { open: false, tab: 'info' }
   }
 }
 
