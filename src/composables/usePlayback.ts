@@ -584,6 +584,28 @@ function removeFromQueue(media: Playable) {
   }
 }
 
+/** Remove the queued item at a place; the same item can be queued twice */
+function removeAt(index: number) {
+  if (!queue.value[index]) return
+  queue.value.splice(index, 1)
+  if (currentIndex.value >= index) {
+    currentIndex.value = Math.max(currentIndex.value - 1, -1)
+  }
+}
+
+/** Move a queued item to another place, keeping the playing one playing */
+function moveInQueue(from: number, to: number) {
+  const items = queue.value
+  if (from === to || to < 0 || to >= items.length) return
+  const [item] = items.splice(from, 1)
+  if (!item) return
+  items.splice(to, 0, item)
+  const current = currentIndex.value
+  if (current === from) currentIndex.value = to
+  else if (from < current && to >= current) currentIndex.value = current - 1
+  else if (from > current && to <= current) currentIndex.value = current + 1
+}
+
 function clearQueue() {
   finishFade()
   releaseStandby()
@@ -866,6 +888,8 @@ function usePlayback() {
     addToQueue,
     addAsNext,
     removeFromQueue,
+    removeAt,
+    moveInQueue,
     playFromQueue,
     overwriteQueue,
     clearQueue,
