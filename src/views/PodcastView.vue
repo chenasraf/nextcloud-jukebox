@@ -11,7 +11,7 @@
       <div class="meta">
         <h2>{{ podcast.title }}</h2>
         <p v-if="podcast.author">By {{ podcast.author }}</p>
-        <p v-if="podcast.description" class="description">{{ podcast.description }}</p>
+        <p v-if="podcast.description" class="description">{{ htmlToText(podcast.description) }}</p>
       </div>
     </div>
 
@@ -35,6 +35,7 @@
   import Podcast from '@icons/Podcast.vue'
   import playback, { podcastEpisodeToPlayable } from '@/composables/usePlayback'
   import type { PodcastSubscription, PodcastEpisode } from '@/models/media'
+  import { htmlToText } from '@/utils/text'
 
   export default defineComponent({
     name: 'PodcastView',
@@ -82,6 +83,7 @@
         episodes,
         isLoading,
         handlePlay,
+        htmlToText,
       }
     },
   })
@@ -89,31 +91,31 @@
 
 <style scoped lang="scss">
   .podcast-info {
-  display: flex;
-  align-items: center;
-  margin-bottom: 1em;
+    display: flex;
+    align-items: center;
+    margin-bottom: 1em;
 
-  .cover {
-    width: 100px;
-    height: 100px;
-    object-fit: cover;
-    margin-right: 1em;
+    .cover {
+      width: 100px;
+      height: 100px;
+      object-fit: cover;
+      margin-right: 1em;
+    }
+
+    .meta {
+      h2 {
+        margin: 0;
+        font-size: 1.5em;
+      }
+
+      p {
+        margin: 0.25em 0;
+      }
+
+      .description {
+        opacity: 0.7;
+        font-style: italic;
+      }
+    }
   }
-
-  .meta {
-    h2 {
-      margin: 0;
-      font-size: 1.5em;
-    }
-
-    p {
-      margin: 0.25em 0;
-    }
-
-    .description {
-      opacity: 0.7;
-      font-style: italic;
-    }
-  }
-}
 </style>

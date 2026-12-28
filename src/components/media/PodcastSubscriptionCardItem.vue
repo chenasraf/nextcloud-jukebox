@@ -13,9 +13,9 @@
       <div class="metadata">
         <div class="title">{{ subscription.title || 'Untitled Podcast' }}</div>
         <div class="author" v-if="subscription.author">{{ subscription.author }}</div>
-        <div class="description" v-if="subscription.description">{{
-          subscription.description
-        }}</div>
+        <div class="description" v-if="subscription.description">
+          {{ htmlToText(subscription.description) }}
+        </div>
         <!-- Optional: show feed URL -->
         <!-- <div class="url" v-if="subscription.url">{{ subscription.url }}</div> -->
       </div>
@@ -35,6 +35,7 @@
   import Podcast from '@icons/Podcast.vue'
   import Delete from '@icons/Delete.vue'
   import type { PodcastSubscription } from '@/models/media'
+  import { htmlToText } from '@/utils/text'
 
   export default defineComponent({
     name: 'PodcastSubCardItem',
@@ -58,86 +59,86 @@
       const onClick = () => emit('click')
       const remove = (sub: PodcastSubscription) => emit('remove', sub)
 
-      return { onClick, remove }
+      return { onClick, remove, htmlToText }
     },
   })
 </script>
 
 <style scoped lang="scss">
   .podcast-card {
-  padding: 0.75rem;
-  border-radius: var(--border-radius-element);
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  transition: background 0.15s;
-  position: relative;
-
-  &,
-  & * {
-    cursor: pointer;
-  }
-
-  &:hover {
-    background-color: var(--color-background-hover);
-  }
-
-  .cover {
-    border-radius: 8px;
-    object-fit: cover;
-  }
-
-  .metadata-container {
+    padding: 0.75rem;
+    border-radius: var(--border-radius-element);
     display: flex;
-    width: 100%;
-    gap: 0.5rem;
-  }
+    flex-direction: column;
+    align-items: start;
+    transition: background 0.15s;
+    position: relative;
 
-  .metadata {
-    margin-top: 0.5rem;
-    flex: 1;
-    overflow: hidden;
+    &,
+    & * {
+      cursor: pointer;
+    }
 
-    .title {
-      font-weight: bold;
-      font-size: 1.1rem;
-      white-space: nowrap;
+    &:hover {
+      background-color: var(--color-background-hover);
+    }
+
+    .cover {
+      border-radius: 8px;
+      object-fit: cover;
+    }
+
+    .metadata-container {
+      display: flex;
+      width: 100%;
+      gap: 0.5rem;
+    }
+
+    .metadata {
+      margin-top: 0.5rem;
+      flex: 1;
       overflow: hidden;
-      text-overflow: ellipsis;
+
+      .title {
+        font-weight: bold;
+        font-size: 1.1rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .author {
+        font-size: 0.95rem;
+        color: var(--color-text-maxcontrast);
+      }
+
+      .description {
+        font-size: 0.85rem;
+        color: var(--color-text-maxcontrast);
+        margin-top: 0.25rem;
+        max-height: 3.6em;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .url {
+        font-size: 0.75rem;
+        word-break: break-word;
+        color: var(--color-text-lighter);
+        margin-top: 0.25rem;
+      }
     }
 
-    .author {
-      font-size: 0.95rem;
-      color: var(--color-text-maxcontrast);
+    .remove-button {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      transition: opacity 0.3s ease-in-out;
+      opacity: 0;
     }
 
-    .description {
-      font-size: 0.85rem;
-      color: var(--color-text-maxcontrast);
-      margin-top: 0.25rem;
-      max-height: 3.6em;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .url {
-      font-size: 0.75rem;
-      word-break: break-word;
-      color: var(--color-text-lighter);
-      margin-top: 0.25rem;
+    &:hover .remove-button {
+      opacity: 1;
     }
   }
-
-  .remove-button {
-    position: absolute;
-    top: 0.5rem;
-    right: 0.5rem;
-    transition: opacity 0.3s ease-in-out;
-    opacity: 0;
-  }
-
-  &:hover .remove-button {
-    opacity: 1;
-  }
-}
 </style>

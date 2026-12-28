@@ -11,7 +11,9 @@
         <div class="duration" v-if="episode.duration !== null">
           {{ formatDuration(episode.duration) }}
         </div>
-        <div class="description" v-if="episode.description">{{ episode.description }}</div>
+        <div class="description" v-if="episode.description">
+          {{ htmlToText(episode.description) }}
+        </div>
       </div>
 
       <NcButton class="remove-button" @click.stop="remove(episode)">
@@ -30,6 +32,7 @@
   import Delete from '@icons/Delete.vue'
   import type { PodcastEpisode } from '@/models/media'
   import { formatDuration, formatDate } from '@/utils/time'
+  import { htmlToText } from '@/utils/text'
 
   export default defineComponent({
     name: 'PodcastEpCardItem',
@@ -58,6 +61,7 @@
         remove,
         formatDate,
         formatDuration,
+        htmlToText,
       }
     },
   })
@@ -65,73 +69,73 @@
 
 <style scoped lang="scss">
   .episode-card {
-  padding: 0.75rem;
-  border-radius: var(--border-radius-element);
-  display: flex;
-  align-items: start;
-  transition: background 0.15s;
-  position: relative;
-  gap: 1rem;
-
-  &,
-  & * {
-    cursor: pointer;
-  }
-
-  &:hover {
-    background-color: var(--color-background-hover);
-  }
-
-  .cover {
-    flex-shrink: 0;
-    border-radius: 8px;
-  }
-
-  .metadata-container {
+    padding: 0.75rem;
+    border-radius: var(--border-radius-element);
     display: flex;
-    width: 100%;
-    gap: 0.5rem;
-  }
+    align-items: start;
+    transition: background 0.15s;
+    position: relative;
+    gap: 1rem;
 
-  .metadata {
-    flex: 1;
-    overflow: hidden;
+    &,
+    & * {
+      cursor: pointer;
+    }
 
-    .title {
-      font-weight: bold;
-      font-size: 1.1rem;
-      white-space: nowrap;
+    &:hover {
+      background-color: var(--color-background-hover);
+    }
+
+    .cover {
+      flex-shrink: 0;
+      border-radius: 8px;
+    }
+
+    .metadata-container {
+      display: flex;
+      width: 100%;
+      gap: 0.5rem;
+    }
+
+    .metadata {
+      flex: 1;
       overflow: hidden;
-      text-overflow: ellipsis;
+
+      .title {
+        font-weight: bold;
+        font-size: 1.1rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .pubdate,
+      .duration {
+        font-size: 0.85rem;
+        color: var(--color-text-maxcontrast);
+        margin-top: 0.2rem;
+      }
+
+      .description {
+        font-size: 0.85rem;
+        color: var(--color-text-maxcontrast);
+        margin-top: 0.25rem;
+        max-height: 3.6em;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
     }
 
-    .pubdate,
-    .duration {
-      font-size: 0.85rem;
-      color: var(--color-text-maxcontrast);
-      margin-top: 0.2rem;
+    .remove-button {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      transition: opacity 0.3s ease-in-out;
+      opacity: 0;
     }
 
-    .description {
-      font-size: 0.85rem;
-      color: var(--color-text-maxcontrast);
-      margin-top: 0.25rem;
-      max-height: 3.6em;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    &:hover .remove-button {
+      opacity: 1;
     }
   }
-
-  .remove-button {
-    position: absolute;
-    top: 0.5rem;
-    right: 0.5rem;
-    transition: opacity 0.3s ease-in-out;
-    opacity: 0;
-  }
-
-  &:hover .remove-button {
-    opacity: 1;
-  }
-}
 </style>

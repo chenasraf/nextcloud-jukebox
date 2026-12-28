@@ -32,10 +32,10 @@ class PodcastFeedParserService {
 		$feed = $this->loadFeed($url);
 
 		return [
-			'title' => $feed->get_title(),
+			'title' => self::plainText($feed->get_title()),
 			'description' => $feed->get_description(),
 			'link' => $feed->get_link(),
-			'author' => $feed->get_author()?->get_name() ?? null,
+			'author' => self::plainText($feed->get_author()?->get_name()),
 			'imageUrl' => $feed->get_image_url(),
 		];
 	}
@@ -73,7 +73,7 @@ class PodcastFeedParserService {
 
 			$episodes[] = [
 				'guid' => $item->get_id(),
-				'title' => $item->get_title(),
+				'title' => self::plainText($item->get_title()),
 				'pubDate' => ($date = $item->get_date('c')) ? new \DateTimeImmutable($date) : null,
 				'duration' => $this->parseDuration($item),
 				'mediaUrl' => $enclosure?->get_link(),
@@ -91,6 +91,17 @@ class PodcastFeedParserService {
 	 * @return SimplePie The initialized feed object.
 	 * @throws \RuntimeException If the feed cannot be parsed.
 	 */
+	/**
+	 * SimplePie returns titles HTML-escaped ("Note 10 &amp; Note 10+"); stored
+	 * values are plain text, which the frontend escapes itself.
+	 */
+	public static function plainText(?string $value): ?string {
+		if ($value === null) {
+			return null;
+		}
+		return trim(html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+	}
+
 	private function loadFeed(string $url): SimplePie {
 		$feed = new SimplePie();
 		$feed->set_feed_url($url);
