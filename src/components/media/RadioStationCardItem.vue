@@ -16,14 +16,18 @@
         </div>
       </div>
       <div v-if="station.id != null">
-        <NcButton @click.stop="setFavorite(station, !station.favorited)">
+        <NcButton
+          :aria-label="
+            station.favorited
+              ? t('jukebox', 'Remove from favorites')
+              : t('jukebox', 'Add to favorites')
+          "
+          :disabled="busy !== null"
+          @click.stop="setFavorite(station, !station.favorited)">
           <template #icon>
-            <div v-if="station.favorited">
-              <Star :size="20" />
-            </div>
-            <div v-else>
-              <StarOutline :size="20" />
-            </div>
+            <NcLoadingIcon v-if="busy === 'favorite'" :size="20" />
+            <Star v-else-if="station.favorited" :size="20" />
+            <StarOutline v-else :size="20" />
           </template>
         </NcButton>
 
@@ -51,9 +55,13 @@
             Add to Queue
           </NcActionButton>
 
-          <NcActionButton v-if="!disableDelete" @click.stop="remove(station)">
+          <NcActionButton
+            v-if="!disableDelete"
+            :disabled="busy !== null"
+            @click.stop="remove(station)">
             <template #icon>
-              <Delete :size="20" />
+              <NcLoadingIcon v-if="busy === 'remove'" :size="20" />
+              <Delete v-else :size="20" />
             </template>
             Remove
           </NcActionButton>
@@ -62,9 +70,13 @@
         </NcActions>
       </div>
       <div v-else>
-        <NcButton @click.stop="addStation(station)">
+        <NcButton
+          :aria-label="t('jukebox', 'Add station')"
+          :disabled="busy !== null"
+          @click.stop="addStation(station)">
           <template #icon>
-            <Plus :size="20" />
+            <NcLoadingIcon v-if="busy === 'add'" :size="20" />
+            <Plus v-else :size="20" />
           </template>
         </NcButton>
       </div>
@@ -73,9 +85,12 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, type PropType } from 'vue'
+  import { defineComponent, ref, type PropType } from 'vue'
+  import { showError } from '@nextcloud/dialogs'
+  import { t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
   import NcButton from '@nextcloud/vue/components/NcButton'
+  import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
   import NcActions from '@nextcloud/vue/components/NcActions'
   import NcActionButton from '@nextcloud/vue/components/NcActionButton'
   import RadioTower from '@icons/RadioTower.vue'
@@ -129,100 +144,128 @@
       Delete,
       NcActions,
       NcActionButton,
+      NcLoadingIcon,
     },
     setup(props, { emit }) {
       const onPlay = () => emit('click')
       const onPlayNext = () => emit('play-next', props.station)
       const onAddToQueue = () => emit('add-to-queue', props.station)
 
+      // One request at a time per card, so a double click can't send twice
+      const busy = ref<'add' | 'favorite' | 'remove' | null>(null)
+      const nameOf = (station: RadioStation) => station.name || t('jukebox', 'this station')
+
       const addStation = async (station: RadioStation) => {
+        if (busy.value) return
+        busy.value = 'add'
         try {
           const res = await axios.post('/radio/stations', { station })
           emit('add', res.data.station)
         } catch (err) {
           console.error('Failed to add radio station:', err)
+          showError(t('jukebox', 'Couldn’t add {name}', { name: nameOf(station) }))
+        } finally {
+          busy.value = null
         }
       }
 
+      // The star flips straight away and flips back if the server says no
       const setFavorite = async (station: RadioStation, favorited: boolean) => {
+        if (busy.value) return
+        busy.value = 'favorite'
+        station.favorited = favorited
         try {
           await axios.put(`/radio/stations/${station.remoteUuid}`, { station: { favorited } })
-          station.favorited = favorited
           emit(favorited ? 'favorite' : 'unfavorite', station)
         } catch (err) {
           console.error('Failed to favorite radio station:', err)
+          station.favorited = !favorited
+          showError(
+            favorited
+              ? t('jukebox', 'Couldn’t add {name} to your favorites', { name: nameOf(station) })
+              : t('jukebox', 'Couldn’t remove {name} from your favorites', {
+                  name: nameOf(station),
+                }),
+          )
+        } finally {
+          busy.value = null
         }
       }
 
       const remove = async (station: RadioStation) => {
+        if (busy.value) return
+        busy.value = 'remove'
         try {
           await axios.delete(`/radio/stations/${station.remoteUuid}`)
           emit('remove', station)
         } catch (err) {
           console.error('Failed to remove radio station:', err)
+          showError(t('jukebox', 'Couldn’t remove {name}', { name: nameOf(station) }))
+        } finally {
+          busy.value = null
         }
       }
 
-      return { onPlay, onPlayNext, onAddToQueue, addStation, setFavorite, remove }
+      return { busy, onPlay, onPlayNext, onAddToQueue, addStation, setFavorite, remove, t }
     },
   })
 </script>
 
 <style scoped lang="scss">
   .radio-card {
-  padding: 0.75rem;
-  border-radius: var(--border-radius-element);
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  transition: background 0.15s;
-  position: relative;
-
-  &,
-  & * {
-    cursor: pointer;
-  }
-
-  &:hover {
-    background-color: var(--color-background-hover);
-  }
-
-  .cover {
-    border-radius: 8px;
-    object-fit: cover;
-  }
-
-  .metadata {
-    margin-top: 0.5rem;
-    flex: 1;
-
-    .title {
-      font-weight: bold;
-      font-size: 1.1rem;
-    }
-
-    .meta {
-      font-size: 0.85rem;
-      color: var(--color-text-maxcontrast);
-    }
-  }
-
-  .metadata-container {
+    padding: 0.75rem;
+    border-radius: var(--border-radius-element);
     display: flex;
-    width: 100%;
-    gap: 0.5rem;
-  }
+    flex-direction: column;
+    align-items: start;
+    transition: background 0.15s;
+    position: relative;
 
-  .actions-button {
-    position: absolute;
-    top: 0.5rem;
-    right: 0.5rem;
-    transition: opacity 0.3s ease-in-out;
-    opacity: 0;
-  }
+    &,
+    & * {
+      cursor: pointer;
+    }
 
-  &:hover .actions-button {
-    opacity: 1;
+    &:hover {
+      background-color: var(--color-background-hover);
+    }
+
+    .cover {
+      border-radius: 8px;
+      object-fit: cover;
+    }
+
+    .metadata {
+      margin-top: 0.5rem;
+      flex: 1;
+
+      .title {
+        font-weight: bold;
+        font-size: 1.1rem;
+      }
+
+      .meta {
+        font-size: 0.85rem;
+        color: var(--color-text-maxcontrast);
+      }
+    }
+
+    .metadata-container {
+      display: flex;
+      width: 100%;
+      gap: 0.5rem;
+    }
+
+    .actions-button {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      transition: opacity 0.3s ease-in-out;
+      opacity: 0;
+    }
+
+    &:hover .actions-button {
+      opacity: 1;
+    }
   }
-}
 </style>

@@ -1,7 +1,7 @@
 <template>
   <div id="jukebox-user-settings">
     <form @submit.prevent="save">
-      <fieldset :disabled="loading">
+      <fieldset :disabled="loading || saving">
         <NcSettingsSection :name="strings.musicLibrarySettings" id="jukebox-music-library-settings">
           <div class="sections">
             <div class="folder-select-wrapper">
@@ -101,7 +101,10 @@
         </NcSettingsSection>
 
         <div class="submit-buttons">
-          <NcButton type="submit" :disabled="loading">{{ strings.save }}</NcButton>
+          <NcButton type="submit" variant="primary" :disabled="loading || saving">
+            <template v-if="saving" #icon><NcLoadingIcon :size="20" /></template>
+            {{ strings.save }}
+          </NcButton>
         </div>
       </fieldset>
     </form>
@@ -113,9 +116,10 @@
   import NcTextField from '@nextcloud/vue/components/NcTextField'
   import NcButton from '@nextcloud/vue/components/NcButton'
   import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
+  import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
   import { axios } from './axios'
   import { t } from '@nextcloud/l10n'
-  import { getFilePickerBuilder } from '@nextcloud/dialogs'
+  import { getFilePickerBuilder, showError, showSuccess } from '@nextcloud/dialogs'
 
   export default {
     name: 'JukeboxUserSettings',
@@ -124,10 +128,12 @@
       NcTextField,
       NcButton,
       NcCheckboxRadioSwitch,
+      NcLoadingIcon,
     },
     data() {
       return {
         loading: false,
+        saving: false,
         musicFolder: '',
         podcastFolder: '',
         downloadPodcasts: false,
@@ -168,12 +174,14 @@
           this.videosFolder = data.videos_folder_path || 'Videos'
         } catch (e) {
           console.error('Failed to fetch settings:', e)
+          showError(t('jukebox', 'Couldn’t load your Jukebox settings'))
         } finally {
           this.loading = false
         }
       },
       async save() {
-        this.loading = true
+        if (this.saving) return
+        this.saving = true
         try {
           this.musicFolder = this.cleanPath(this.musicFolder)
           this.podcastFolder = this.cleanPath(this.podcastFolder)
@@ -187,10 +195,12 @@
             videos_folder_path: this.videosFolder,
           }
           await axios.put('/settings', { data })
+          showSuccess(t('jukebox', 'Settings saved'))
         } catch (e) {
           console.error('Failed to save settings:', e)
+          showError(t('jukebox', 'Couldn’t save your settings. Try again in a moment.'))
         } finally {
-          this.loading = false
+          this.saving = false
         }
       },
       async openFolderPicker(folderType: string) {
