@@ -657,6 +657,11 @@ onActive('ended', () => {
   isPlaying.value = false
   trackAction(currentMedia.value!, 'complete')
   saveAudiobookProgress(currentMedia.value)
+  // The whole playlist played through: next time it starts from the top
+  const finished = currentMedia.value
+  if (typeof finished?.playlistId === 'number' && currentIndex.value + 1 >= queue.value.length) {
+    savePlaylistPosition(finished.playlistId, 0)
+  }
   next()
 })
 window.addEventListener('pagehide', () => {
@@ -740,6 +745,18 @@ onActive('error', () => {
 watch(currentMedia, (_newMedia, oldMedia) => {
   if (oldMedia && oldMedia.type === 'podcast') {
     trackAction(oldMedia, 'pause')
+  }
+})
+
+/** A playlist remembers the item playing, so it can carry on from there next time */
+function savePlaylistPosition(playlistId: number, index: number) {
+  axios
+    .put(`/playlists/${playlistId}`, { lastIndex: index })
+    .catch((err) => console.warn('Saving the playlist position failed:', err))
+}
+watch(currentMedia, (media) => {
+  if (typeof media?.playlistId === 'number' && typeof media.playlistIndex === 'number') {
+    savePlaylistPosition(media.playlistId, media.playlistIndex)
   }
 })
 

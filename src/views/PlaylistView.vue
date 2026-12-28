@@ -186,8 +186,9 @@
         { label: 'playlist' },
       )
 
-      const toPlayable = (entry: PlaylistEntry): Playable =>
-        ({ ...entry.media, type: entry.type, playlistId: id }) as Playable
+      // Each queue item knows its playlist and place in it, so the player can save where you got to
+      const toPlayable = (entry: PlaylistEntry, index: number): Playable =>
+        ({ ...entry.media, type: entry.type, playlistId: id, playlistIndex: index }) as Playable
 
       const playFrom = (index: number) => {
         if (!entries.value.length) return
