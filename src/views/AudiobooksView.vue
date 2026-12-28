@@ -1,0 +1,136 @@
+<template>
+  <Page :loading="isLoading">
+    <template #title>{{ t('jukebox', 'Audiobooks') }}</template>
+
+    <div v-if="books.length" class="book-grid">
+      <button
+        v-for="book in books"
+        :key="book.id"
+        type="button"
+        class="book-card"
+        @click="openBook(book)">
+        <img v-if="coverUrl(book)" :src="coverUrl(book)!" alt="" class="cover" loading="lazy" />
+        <div v-else class="cover cover--empty">
+          <BookOpenVariant :size="64" />
+        </div>
+        <div class="title">{{ book.title }}</div>
+        <div v-if="book.author" class="byline">{{ book.author }}</div>
+        <div v-if="book.series" class="byline">
+          {{ book.seriesIndex ? `${book.series} #${book.seriesIndex}` : book.series }}
+        </div>
+      </button>
+    </div>
+
+    <p v-else-if="!isLoading" class="empty-state">
+      {{
+        t(
+          'jukebox',
+          'No audiobooks yet. Put .m4b files, or folders of audio files, in your audiobooks folder.',
+        )
+      }}
+    </p>
+  </Page>
+</template>
+
+<script lang="ts">
+  import { defineComponent, onMounted, ref } from 'vue'
+  import { useRouter } from 'vue-router'
+  import { t } from '@nextcloud/l10n'
+  import { axios } from '@/axios'
+  import type { AudiobookSummary } from '@/models/media'
+  import { audiobookCoverUrl } from '@/utils/audiobooks'
+
+  import Page from '@/components/Page.vue'
+  import BookOpenVariant from '@icons/BookOpenVariant.vue'
+
+  export default defineComponent({
+    name: 'AudiobooksView',
+    components: { Page, BookOpenVariant },
+    setup() {
+      const router = useRouter()
+      const books = ref<AudiobookSummary[]>([])
+      const isLoading = ref(true)
+
+      onMounted(async () => {
+        try {
+          const res = await axios.get('/audiobooks')
+          books.value = res.data.books
+        } catch (err) {
+          console.error('Failed to load audiobooks:', err)
+        } finally {
+          isLoading.value = false
+        }
+      })
+
+      const openBook = (book: AudiobookSummary) => router.push(`/audiobooks/${book.id}`)
+
+      return { books, isLoading, openBook, coverUrl: audiobookCoverUrl, t }
+    },
+  })
+</script>
+
+<style scoped lang="scss">
+  .book-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 1.25rem;
+    padding: 0.5rem 0;
+  }
+
+  .book-card {
+    all: unset;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.5rem;
+    border-radius: var(--border-radius-element);
+
+    &:hover,
+    &:focus-visible {
+      background-color: var(--color-background-hover);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-primary-element);
+    }
+  }
+
+  .cover {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 8px;
+  }
+
+  .cover--empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--color-background-dark);
+    color: var(--color-text-maxcontrast);
+  }
+
+  .title {
+    font-weight: bold;
+    margin-top: 0.25rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .byline {
+    font-size: 0.9rem;
+    color: var(--color-text-maxcontrast);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .empty-state {
+    color: var(--color-text-maxcontrast);
+    padding: 1rem;
+  }
+</style>

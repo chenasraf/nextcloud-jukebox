@@ -2,7 +2,7 @@ import { ref, computed, watch } from 'vue'
 import { axios } from '@/axios'
 import type { Track, PodcastEpisode, RadioStation } from '@/models/media'
 
-type MediaType = 'track' | 'podcast' | 'radio' | 'video'
+type MediaType = 'track' | 'podcast' | 'radio' | 'video' | 'audiobook'
 
 // Base media type
 export interface Playable {
@@ -57,7 +57,7 @@ let externalPlayerController: {
 } | null = null
 
 const currentMedia = computed(() =>
-  currentIndex.value >= 0 ? queue.value[currentIndex.value] ?? null : null,
+  currentIndex.value >= 0 ? (queue.value[currentIndex.value] ?? null) : null,
 )
 
 const streamPaths: Record<string, (_media: Playable) => string> = {
@@ -65,6 +65,7 @@ const streamPaths: Record<string, (_media: Playable) => string> = {
   podcast: (media) => `/podcasts/episodes/${media.id}/stream`,
   radio: (media) => `/radio/${media.remoteUuid}/stream`,
   video: (media) => `/video/${media.id}/stream`,
+  audiobook: (media) => `/audiobooks/${media.bookId}/files/${media.fileIndex}/stream`,
 }
 
 function getStreamUrl(media: Playable): string {
@@ -103,6 +104,7 @@ function trackAction(media: Playable, action: 'play' | 'pause' | 'complete' | 'r
     track: undefined,
     radio: undefined,
     video: undefined,
+    audiobook: undefined,
   }
 
   if (!endpoints[media.type]) return 0
@@ -114,12 +116,24 @@ function trackAction(media: Playable, action: 'play' | 'pause' | 'complete' | 'r
     .catch((err) => console.warn('Tracking failed:', err))
 }
 
+/** Where an item asked to start, e.g. a chapter inside an audiobook file */
+function requestedStart(media: Playable): number {
+  return typeof media.startAt === 'number' && media.startAt > 0 ? media.startAt : 0
+}
+
 async function getStartPosition(media: Playable): Promise<number> {
+  const requested = requestedStart(media)
+  if (requested > 0) {
+    awaitingSeekResume.value = true
+    return requested
+  }
+
   const endpoints: Record<MediaType, ((_media: Playable) => string) | undefined> = {
     podcast: (media) => `/podcasts/episodes/${media.id}/position`,
     track: undefined,
     radio: undefined,
     video: undefined,
+    audiobook: undefined,
   }
   if (!endpoints[media.type]) return 0
   const endpoint = endpoints[media.type]!(media)
@@ -164,6 +178,13 @@ async function playMedia(media: Playable) {
   } else {
     resumePosition.value = 0
     awaitingSeekResume.value = false
+    // Same file already loaded (another chapter of it): jump without reloading
+    const requested = requestedStart(media)
+    if (requested > 0) {
+      audio.currentTime = requested
+      currentTime.value = requested
+      audio.play().catch((err) => console.warn('Playback failed:', err))
+    }
   }
 
   duration.value = typeof media.duration === 'number' ? media.duration : 0

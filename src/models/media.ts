@@ -77,6 +77,31 @@ export interface Album {
   tracks: Track[]
 }
 
+export interface AudiobookSummary {
+  id: number
+  title: string
+  author: string | null
+  narrator: string | null
+  series: string | null
+  seriesIndex: string | null
+  duration: number
+  hasCover: boolean
+}
+
+export interface AudiobookChapter {
+  position: number
+  title: string | null
+  fileIndex: number
+  startMs: number
+  durationMs: number
+}
+
+export interface AudiobookDetails {
+  book: AudiobookSummary
+  files: { index: number; name: string }[]
+  chapters: AudiobookChapter[]
+}
+
 export interface Genre {
   name: string
   trackCount: number

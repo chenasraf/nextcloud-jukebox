@@ -21,7 +21,7 @@ use OCP\Files\File;
  * Extends StreamResponse so controllers can declare a server type the OpenAPI
  * extractor understands; the streaming itself is done in callback().
  *
- * @template-extends StreamResponse<Http::STATUS_OK|Http::STATUS_PARTIAL_CONTENT|Http::STATUS_REQUEST_RANGE_NOT_SATISFIABLE, array<string, mixed>>
+ * @template-extends StreamResponse<Http::STATUS_OK|Http::STATUS_PARTIAL_CONTENT|Http::STATUS_REQUEST_RANGE_NOT_SATISFIABLE, array{}>
  */
 class RangedFileResponse extends StreamResponse {
 	private const CHUNK_SIZE = 1024 * 1024;

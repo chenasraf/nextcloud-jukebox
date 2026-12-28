@@ -1,0 +1,240 @@
+<?php
+
+declare(strict_types=1);
+
+// SPDX-FileCopyrightText: Chen Asraf <contact@casraf.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+namespace OCA\Jukebox\Controller;
+
+use OCA\Jukebox\Db\Book;
+use OCA\Jukebox\Db\BookChapterMapper;
+use OCA\Jukebox\Db\BookMapper;
+use OCA\Jukebox\Db\JukeboxEntity;
+use OCA\Jukebox\Db\JukeboxEntityMapper;
+use OCA\Jukebox\Http\RangedFileResponse;
+use OCA\Jukebox\ResponseDefinitions;
+use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\ApiRoute;
+use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\DataDisplayResponse;
+use OCP\AppFramework\Http\JSONResponse;
+use OCP\AppFramework\Http\StreamResponse;
+use OCP\AppFramework\OCSController;
+use OCP\Files\File;
+use OCP\Files\IRootFolder;
+use OCP\Files\NotFoundException;
+use OCP\IRequest;
+use OCP\IUserSession;
+
+/**
+ * @psalm-import-type JukeboxBookSummary from ResponseDefinitions
+ */
+class AudiobookController extends OCSController {
+	public function __construct(
+		string $appName,
+		IRequest $request,
+		private IUserSession $userSession,
+		private BookMapper $books,
+		private BookChapterMapper $chapters,
+		private JukeboxEntityMapper $entities,
+		private IRootFolder $rootFolder,
+	) {
+		parent::__construct($appName, $request);
+	}
+
+	/**
+	 * List the current user's audiobooks
+	 *
+	 * @return JSONResponse<Http::STATUS_OK, array{books: list<JukeboxBookSummary>}, array{}>
+	 *                                                                                        |JSONResponse<Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
+	 *
+	 * 200: The user's audiobooks
+	 * 401: Not signed in
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/audiobooks')]
+	public function index(): JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+
+		$books = $this->books->findByUserId($user->getUID());
+		$people = $this->entitiesFor($books);
+		return new JSONResponse(['books' => array_map(fn (Book $book) => $this->summary($book, $people), $books)]);
+	}
+
+	/**
+	 * Get one audiobook with its files and chapters
+	 *
+	 * @param int $id Book ID
+	 * @return JSONResponse<Http::STATUS_OK, array{
+	 *   book: JukeboxBookSummary,
+	 *   files: list<array{index: int, name: string}>,
+	 *   chapters: list<array{position: int, title: string|null, fileIndex: int, startMs: int, durationMs: int}>,
+	 * }, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: The book
+	 * 401: Not signed in
+	 * 404: No such book for this user
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/audiobooks/{id}')]
+	public function show(int $id): JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		$book = $this->findBook($user->getUID(), $id);
+		if ($book === null) {
+			return new JSONResponse(['message' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+
+		$files = [];
+		$chapters = [];
+		foreach ($this->chapters->findByBookId($book->getId()) as $chapter) {
+			$path = $chapter->getPath();
+			if (!isset($files[$path])) {
+				$files[$path] = count($files);
+			}
+			$chapters[] = [
+				'position' => $chapter->getPosition(),
+				'title' => $chapter->getTitle(),
+				'fileIndex' => $files[$path],
+				'startMs' => $chapter->getStartMs(),
+				'durationMs' => $chapter->getDurationMs(),
+			];
+		}
+
+		return new JSONResponse([
+			'book' => $this->summary($book, $this->entitiesFor([$book])),
+			'files' => array_map(fn (string $path, int $index) => ['index' => $index, 'name' => basename($path)], array_keys($files), array_values($files)),
+			'chapters' => $chapters,
+		]);
+	}
+
+	/**
+	 * Stream one of a book's files
+	 *
+	 * @param int $id Book ID
+	 * @param int $index File index, as listed by the book endpoint
+	 * @return StreamResponse<Http::STATUS_OK|Http::STATUS_PARTIAL_CONTENT|Http::STATUS_REQUEST_RANGE_NOT_SATISFIABLE, array{}>
+	 *                                                                                                                          |JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: Whole file returned
+	 * 206: Requested byte range returned
+	 * 401: Not signed in
+	 * 404: No such book or file
+	 * 416: Requested byte range is outside the file
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/audiobooks/{id}/files/{index}/stream')]
+	public function streamFile(int $id, int $index): StreamResponse|JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		$book = $this->findBook($user->getUID(), $id);
+		if ($book === null) {
+			return new JSONResponse(['message' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+
+		$paths = [];
+		foreach ($this->chapters->findByBookId($book->getId()) as $chapter) {
+			$paths[$chapter->getPath()] = true;
+		}
+		$path = array_keys($paths)[$index] ?? null;
+		if ($path === null) {
+			return new JSONResponse(['message' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+
+		try {
+			$file = $this->rootFolder->get($path);
+		} catch (NotFoundException) {
+			return new JSONResponse(['message' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+		if (!($file instanceof File)) {
+			return new JSONResponse(['message' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+
+		// Browsers decide playability from the type, and .m4b is not one they know
+		$mimeType = str_ends_with(strtolower($file->getName()), '.m4b') ? 'audio/mp4' : null;
+		return new RangedFileResponse($file, $this->request->getHeader('range'), $mimeType);
+	}
+
+	/**
+	 * Get a book's cover image
+	 *
+	 * @param int $id Book ID
+	 * @return DataDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: The cover image
+	 * 401: Not signed in
+	 * 404: No such book, or it has no cover
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/audiobooks/{id}/cover')]
+	public function cover(int $id): DataDisplayResponse|JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		$book = $this->findBook($user->getUID(), $id);
+		$cover = $book?->getCover();
+		if ($cover === null || $cover === '') {
+			return new JSONResponse(['message' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+
+		$mime = str_starts_with($cover, "\x89PNG") ? 'image/png' : 'image/jpeg';
+		$response = new DataDisplayResponse($cover, Http::STATUS_OK, ['Content-Type' => $mime]);
+		$response->cacheFor(3600, false, true);
+		return $response;
+	}
+
+	private function findBook(string $userId, int $id): ?Book {
+		try {
+			return $this->books->find($userId, $id);
+		} catch (DoesNotExistException) {
+			return null;
+		}
+	}
+
+	/**
+	 * @param list<Book> $books
+	 * @return array<int, JukeboxEntity>
+	 */
+	private function entitiesFor(array $books): array {
+		$ids = [];
+		foreach ($books as $book) {
+			foreach ([$book->getAuthorId(), $book->getNarratorId(), $book->getSeriesId()] as $id) {
+				if ($id !== null) {
+					$ids[] = $id;
+				}
+			}
+		}
+		return $this->entities->findByIds($ids);
+	}
+
+	/**
+	 * @param array<int, JukeboxEntity> $people
+	 * @return JukeboxBookSummary
+	 */
+	private function summary(Book $book, array $people): array {
+		$name = fn (?int $id): ?string => $id === null ? null : ($people[$id] ?? null)?->getName();
+		return [
+			'id' => $book->getId(),
+			'title' => $book->getTitle(),
+			'author' => $name($book->getAuthorId()),
+			'narrator' => $name($book->getNarratorId()),
+			'series' => $name($book->getSeriesId()),
+			'seriesIndex' => $book->getSeriesIndex(),
+			'duration' => $book->getDuration(),
+			'hasCover' => $book->getCover() !== null && $book->getCover() !== '',
+		];
+	}
+}

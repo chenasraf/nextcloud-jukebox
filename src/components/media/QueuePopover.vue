@@ -81,6 +81,25 @@
                 </NcActionButton>
               </template>
             </VideoListItem>
+            <NcListItem
+              v-else-if="media.type == 'audiobook'"
+              :key="'audiobook-' + media.id"
+              :name="String(media.title)"
+              :bold="false"
+              @click.prevent="onPlay(media)">
+              <template #icon>
+                <BookOpenVariant :size="44" />
+              </template>
+              <template #subname>{{ media.artist || '' }}</template>
+              <template #actions>
+                <NcActionButton @click.stop="onRemove(media)">
+                  <template #icon>
+                    <Delete :size="20" />
+                  </template>
+                  Remove from Queue
+                </NcActionButton>
+              </template>
+            </NcListItem>
           </ul>
         </div>
         <p v-else class="empty-message">The queue is empty.</p>
@@ -97,7 +116,9 @@
   import RadioStationListItem from '@/components/media/RadioStationListItem.vue'
   import VideoListItem from '@/components/media/VideoListItem.vue'
   import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+  import NcListItem from '@nextcloud/vue/components/NcListItem'
   import Delete from '@icons/Delete.vue'
+  import BookOpenVariant from '@icons/BookOpenVariant.vue'
   import playback, { toPlayable, type Playable } from '@/composables/usePlayback'
   import type { Track, PodcastEpisode, RadioStation, Video } from '@/models/media'
 
@@ -110,6 +131,8 @@
       RadioStationListItem,
       VideoListItem,
       NcActionButton,
+      NcListItem,
+      BookOpenVariant,
       Delete,
     },
     props: {
@@ -168,30 +191,30 @@
 
 <style scoped>
   .queue-container {
-  width: 500px;
-  max-height: 70vh;
-  overflow-y: auto;
-  padding: 1em;
-}
+    width: 500px;
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: 1em;
+  }
 
-h2 {
-  margin-top: 0;
-}
+  h2 {
+    margin-top: 0;
+  }
 
-.popover-title {
-  font-size: 1.2em;
-  margin-bottom: 0.5em;
-}
+  .popover-title {
+    font-size: 1.2em;
+    margin-bottom: 0.5em;
+  }
 
-.queue-list {
-  max-height: 60vh;
-  overflow-y: auto;
-}
+  .queue-list {
+    max-height: 60vh;
+    overflow-y: auto;
+  }
 
-.empty-message {
-  color: var(--color-text-light);
-  font-style: italic;
-  padding: 1em 0;
-  text-align: center;
-}
+  .empty-message {
+    color: var(--color-text-light);
+    font-style: italic;
+    padding: 1em 0;
+    text-align: center;
+  }
 </style>
