@@ -21,6 +21,14 @@
         <Check :size="14" />
         {{ t('jukebox', 'Played') }} ·
       </span>
+      <span v-if="downloading" class="played-badge">
+        <NcLoadingIcon :size="14" />
+        {{ t('jukebox', 'Downloading…') }} ·
+      </span>
+      <span v-else-if="episode.downloaded" class="played-badge">
+        <Download :size="14" />
+        {{ t('jukebox', 'Downloaded') }} ·
+      </span>
       {{ durationFormatted }} — {{ pubDateFormatted }}
     </template>
 
@@ -61,6 +69,18 @@
           <template #icon><Undo :size="20" /></template>
           {{ t('jukebox', 'Mark as unplayed') }}
         </NcActionButton>
+        <NcActionButton
+          v-if="!episode.downloaded"
+          :disabled="downloading"
+          close-after-click
+          @click.stop="$emit('download', episode, true)">
+          <template #icon><DownloadOutline :size="20" /></template>
+          {{ t('jukebox', 'Download') }}
+        </NcActionButton>
+        <NcActionButton v-else close-after-click @click.stop="$emit('download', episode, false)">
+          <template #icon><DownloadOffOutline :size="20" /></template>
+          {{ t('jukebox', 'Remove download') }}
+        </NcActionButton>
       </template>
 
       <slot name="actions-end" />
@@ -77,6 +97,10 @@
 
   import NcListItem from '@nextcloud/vue/components/NcListItem'
   import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+  import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+  import Download from '@icons/Download.vue'
+  import DownloadOutline from '@icons/DownloadOutline.vue'
+  import DownloadOffOutline from '@icons/DownloadOffOutline.vue'
 
   import Podcast from '@icons/Podcast.vue'
   import Play from '@icons/Play.vue'
@@ -105,7 +129,9 @@
         type: Boolean,
         default: false,
       },
-      /** Offer the played / unplayed actions; the parent handles `mark` */
+      /** The episode is being downloaded */
+      downloading: { type: Boolean, default: false },
+      /** Offer the played / unplayed and download actions; the parent handles `mark` and `download` */
       markable: {
         type: Boolean,
         default: false,
@@ -121,8 +147,13 @@
       Check,
       CheckAll,
       Undo,
+      NcLoadingIcon,
+      Download,
+      DownloadOutline,
+      DownloadOffOutline,
     },
     emits: {
+      download: (_episode: PodcastEpisode, _keep: boolean) => true,
       play: (_episode: PodcastEpisode) => true,
       mark: (_episode: PodcastEpisode, _played: boolean, _upToHere: boolean) => true,
     },

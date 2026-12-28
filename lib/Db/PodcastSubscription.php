@@ -8,6 +8,12 @@ use JsonSerializable;
 use OCP\AppFramework\Db\Entity;
 
 /**
+ * @method int|null getAutoDownloadSince()
+ * @method void setAutoDownloadSince(?int $since)
+ * @method int getKeepLatest()
+ * @method void setKeepLatest(int $count)
+ * @method int getSkipIntro()
+ * @method void setSkipIntro(int $seconds)
  * @method int|null getSubscriptionId()
  * @method void setSubscriptionId(?int $id)
  * @method string|null getTitle()
@@ -63,6 +69,12 @@ class PodcastSubscription extends Entity implements JsonSerializable {
 	/** Why the last check failed; null after a good one */
 	protected ?string $lastFetchError = null;
 	protected ?\DateTimeInterface $updated = null;
+	/** New episodes published from then on download by themselves; null when off */
+	protected ?int $autoDownloadSince = null;
+	/** Played downloads past the newest this many are removed; 0 keeps them all */
+	protected int $keepLatest = 0;
+	/** Seconds into an episode it starts at, the first time it plays */
+	protected int $skipIntro = 0;
 
 	public function __construct() {
 		$this->addType('subscriptionId', 'integer');
@@ -80,6 +92,9 @@ class PodcastSubscription extends Entity implements JsonSerializable {
 		$this->addType('etag', 'string');
 		$this->addType('lastModified', 'string');
 		$this->addType('lastFetchError', 'string');
+		$this->addType('autoDownloadSince', 'integer');
+		$this->addType('keepLatest', 'integer');
+		$this->addType('skipIntro', 'integer');
 	}
 
 	public function jsonSerialize(): array {

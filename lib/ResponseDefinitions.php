@@ -58,6 +58,9 @@ namespace OCA\Jukebox;
  *   episode_order: string,
  *   last_fetched_at: ?int,
  *   last_fetch_error: ?string,
+ *   auto_download: bool,
+ *   keep_latest: int,
+ *   skip_intro: int,
  * }
  *
  * @psalm-type JukeboxPodcastEpisode = array{
@@ -75,6 +78,7 @@ namespace OCA\Jukebox;
  *   played: bool,
  *   position: ?int,
  *   last_played_at: ?int,
+ *   downloaded: bool,
  * }
  */
 class ResponseDefinitions {

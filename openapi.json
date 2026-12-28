@@ -183,7 +183,8 @@
                     "image",
                     "played",
                     "position",
-                    "last_played_at"
+                    "last_played_at",
+                    "downloaded"
                 ],
                 "properties": {
                     "id": {
@@ -245,6 +246,9 @@
                         "type": "integer",
                         "format": "int64",
                         "nullable": true
+                    },
+                    "downloaded": {
+                        "type": "boolean"
                     }
                 }
             },
@@ -263,7 +267,10 @@
                     "updated",
                     "episode_order",
                     "last_fetched_at",
-                    "last_fetch_error"
+                    "last_fetch_error",
+                    "auto_download",
+                    "keep_latest",
+                    "skip_intro"
                 ],
                 "properties": {
                     "id": {
@@ -317,6 +324,17 @@
                     "last_fetch_error": {
                         "type": "string",
                         "nullable": true
+                    },
+                    "auto_download": {
+                        "type": "boolean"
+                    },
+                    "keep_latest": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "skip_intro": {
+                        "type": "integer",
+                        "format": "int64"
                     }
                 }
             },
@@ -3044,7 +3062,7 @@
             },
             "put": {
                 "operationId": "podcast-update-subscription",
-                "summary": "Set the order a podcast's episodes are listed and played in",
+                "summary": "Change a podcast's settings; only the ones given change",
                 "tags": [
                     "podcast"
                 ],
@@ -3057,18 +3075,37 @@
                     }
                 ],
                 "requestBody": {
-                    "required": true,
+                    "required": false,
                     "content": {
                         "application/json": {
                             "schema": {
                                 "type": "object",
-                                "required": [
-                                    "episodeOrder"
-                                ],
                                 "properties": {
                                     "episodeOrder": {
                                         "type": "string",
+                                        "nullable": true,
+                                        "default": null,
                                         "description": "`newest` (newest first) or `oldest` (oldest first)"
+                                    },
+                                    "autoDownload": {
+                                        "type": "boolean",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Download episodes published from now on by themselves"
+                                    },
+                                    "keepLatest": {
+                                        "type": "integer",
+                                        "format": "int64",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Remove played downloads past the newest this many: 1, 3, 5 or 10; 0 keeps all"
+                                    },
+                                    "skipIntro": {
+                                        "type": "integer",
+                                        "format": "int64",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Seconds an episode starts at the first time it plays, up to 600"
                                     }
                                 }
                             }
@@ -3099,25 +3136,17 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Order saved",
+                        "description": "Settings saved; the podcast as it is now",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "required": [
-                                        "episode_order"
-                                    ],
-                                    "properties": {
-                                        "episode_order": {
-                                            "type": "string"
-                                        }
-                                    }
+                                    "$ref": "#/components/schemas/PodcastSubscription"
                                 }
                             }
                         }
                     },
                     "400": {
-                        "description": "Unknown order",
+                        "description": "A setting has a value it can't take",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3297,6 +3326,262 @@
                     },
                     "404": {
                         "description": "Subscription not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "error"
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/jukebox/api/podcasts/episodes/{id}/download": {
+            "post": {
+                "operationId": "podcast-download-episode",
+                "summary": "Download an episode into your podcast folder, to play it from your own files",
+                "tags": [
+                    "podcast"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "Episode ID",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Downloaded",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "downloaded"
+                                    ],
+                                    "properties": {
+                                        "downloaded": {
+                                            "type": "boolean"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not signed in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "error"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {}
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such episode for this user",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "error"
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "The episode couldn't be downloaded",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "error"
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "podcast-remove-episode-download",
+                "summary": "Delete an episode's downloaded copy; it streams from the podcast again",
+                "tags": [
+                    "podcast"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "Episode ID",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Removed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "downloaded"
+                                    ],
+                                    "properties": {
+                                        "downloaded": {
+                                            "type": "boolean"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not signed in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "error"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {}
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such episode for this user",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4188,6 +4473,13 @@
                             "type": "string",
                             "nullable": true,
                             "default": null
+                        }
+                    },
+                    {
+                        "name": "range",
+                        "in": "header",
+                        "schema": {
+                            "type": "string"
                         }
                     },
                     {

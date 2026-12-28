@@ -37,6 +37,10 @@
             </template>
             {{ t('jukebox', 'Refresh') }}
           </NcButton>
+          <NcButton variant="tertiary" @click="settingsOpen = true">
+            <template #icon><CogOutline :size="20" /></template>
+            {{ t('jukebox', 'Settings') }}
+          </NcButton>
         </div>
       </div>
     </div>
@@ -84,9 +88,61 @@
         :episode="ep"
         :cover="podcast?.image ?? undefined"
         markable
+        :downloading="downloading.has(ep.id)"
         @play="handlePlay(ep)"
-        @mark="markPlayed" />
+        @mark="markPlayed"
+        @download="setDownloaded" />
     </div>
+
+    <NcDialog
+      v-if="podcast"
+      v-model:open="settingsOpen"
+      :name="
+        t('jukebox', 'Settings for {podcast}', { podcast: podcast.title ?? '' }, { escape: false })
+      "
+      size="normal">
+      <div class="podcast-settings">
+        <NcCheckboxRadioSwitch
+          type="switch"
+          :model-value="podcast.auto_download"
+          @update:model-value="saveSetting({ autoDownload: $event })">
+          {{ t('jukebox', 'Download new episodes automatically') }}
+        </NcCheckboxRadioSwitch>
+        <p class="hint">
+          {{
+            t(
+              'jukebox',
+              'Episodes published from now on are saved to your podcast folder as they come out.',
+            )
+          }}
+        </p>
+
+        <NcSelect
+          :model-value="keepOptions.find((o) => o.value === podcast!.keep_latest)"
+          :options="keepOptions"
+          :input-label="t('jukebox', 'Keep downloads')"
+          :clearable="false"
+          @update:model-value="saveSetting({ keepLatest: $event.value })" />
+        <p class="hint">
+          {{
+            t(
+              'jukebox',
+              'Played episodes past the newest ones you keep are removed from your files.',
+            )
+          }}
+        </p>
+
+        <NcSelect
+          :model-value="skipOptions.find((o) => o.value === podcast!.skip_intro) ?? skipOptions[0]"
+          :options="skipOptions"
+          :input-label="t('jukebox', 'Skip the intro')"
+          :clearable="false"
+          @update:model-value="saveSetting({ skipIntro: $event.value })" />
+        <p class="hint">
+          {{ t('jukebox', 'Episodes you haven’t started begin this far in.') }}
+        </p>
+      </div>
+    </NcDialog>
 
     <NcEmptyContent
       v-else-if="podcast"
@@ -102,7 +158,7 @@
   import { useLoader } from '@/composables/useLoader'
   import { usePodcastCache } from '@/composables/usePodcastCache'
   import { useRoute } from 'vue-router'
-  import { t } from '@nextcloud/l10n'
+  import { n, t } from '@nextcloud/l10n'
   import { showError } from '@nextcloud/dialogs'
   import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
   import { axios } from '@/axios'
@@ -112,6 +168,9 @@
   import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
   import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
   import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+  import NcDialog from '@nextcloud/vue/components/NcDialog'
+  import NcSelect from '@nextcloud/vue/components/NcSelect'
+  import CogOutline from '@icons/CogOutline.vue'
   import Refresh from '@icons/Refresh.vue'
   import PodcastEpisodeListItem from '@/components/media/PodcastEpisodeListItem.vue'
   import Podcast from '@icons/Podcast.vue'
@@ -129,6 +188,9 @@
     name: 'PodcastView',
     components: {
       NcLoadingIcon,
+      NcDialog,
+      NcSelect,
+      CogOutline,
       LoadingPlaceholder,
       NcButton,
       NcNoteCard,
@@ -238,6 +300,58 @@
         }
       }
 
+      const settingsOpen = ref(false)
+      const keepOptions = [
+        { value: 0, label: t('jukebox', 'All of them') },
+        ...[1, 3, 5, 10].map((value) => ({
+          value,
+          label: n('jukebox', 'The newest episode', 'The newest %n episodes', value),
+        })),
+      ]
+      const skipOptions = [
+        { value: 0, label: t('jukebox', 'Don’t skip') },
+        ...[10, 15, 30, 45, 60, 90, 120].map((value) => ({
+          value,
+          label: n('jukebox', 'The first %n second', 'The first %n seconds', value),
+        })),
+      ]
+      const saveSetting = async (change: {
+        autoDownload?: boolean
+        keepLatest?: number
+        skipIntro?: number
+      }) => {
+        const current = podcast.value
+        if (!current) return
+        try {
+          const res = await axios.put(`/podcasts/subscriptions/${current.id}`, change)
+          podcast.value = { ...current, ...res.data }
+        } catch (err) {
+          console.error('Failed to save podcast settings:', err)
+          showError(t('jukebox', 'Couldn’t save the setting'))
+        }
+      }
+
+      // Episodes being downloaded right now; a download can take a while
+      const downloading = ref(new Set<number>())
+      const setDownloaded = async (episode: PodcastEpisode, keep: boolean) => {
+        if (keep) downloading.value.add(episode.id)
+        try {
+          const res = keep
+            ? await axios.post(`/podcasts/episodes/${episode.id}/download`)
+            : await axios.delete(`/podcasts/episodes/${episode.id}/download`)
+          episode.downloaded = res.data.downloaded
+        } catch (err) {
+          console.error('Failed to change the download:', err)
+          showError(
+            keep
+              ? t('jukebox', 'Couldn’t download the episode')
+              : t('jukebox', 'Couldn’t remove the download'),
+          )
+        } finally {
+          downloading.value.delete(episode.id)
+        }
+      }
+
       const handlePlay = (episode: PodcastEpisode) => {
         overwriteQueue([podcastEpisodeToPlayable(episode)], 0)
       }
@@ -253,6 +367,12 @@
         setOrder,
         handlePlay,
         markPlayed,
+        settingsOpen,
+        keepOptions,
+        skipOptions,
+        saveSetting,
+        downloading,
+        setDownloaded,
         refresh,
         refreshing,
         formatRelativeTime,
@@ -273,6 +393,18 @@
 
   .muted {
     color: var(--color-text-maxcontrast);
+  }
+
+  .podcast-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding-bottom: 1rem;
+
+    .hint {
+      color: var(--color-text-maxcontrast);
+      margin-bottom: 0.75rem;
+    }
   }
 
   .episode-order {

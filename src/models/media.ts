@@ -42,6 +42,12 @@ export interface PodcastSubscription {
   last_fetched_at: number | null
   /** Why the last check failed, null after a good one */
   last_fetch_error: string | null
+  /** Episodes published from when this was turned on download by themselves */
+  auto_download: boolean
+  /** Played downloads past the newest this many are removed; 0 keeps them all */
+  keep_latest: number
+  /** Seconds an episode starts at the first time it plays */
+  skip_intro: number
 }
 
 /** The order a podcast's episodes are listed in, which also decides its next episode */
@@ -65,6 +71,8 @@ export interface PodcastEpisode {
   position: number | null
   /** When the latest play happened (Unix seconds), null if never played */
   last_played_at: number | null
+  /** Has a downloaded copy in the listener's files */
+  downloaded: boolean
 }
 
 export interface RadioStation {

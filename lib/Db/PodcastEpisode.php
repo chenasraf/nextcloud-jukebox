@@ -8,6 +8,10 @@ use JsonSerializable;
 use OCP\AppFramework\Db\Entity;
 
 /**
+ * @method int|null getDownloadFileId()
+ * @method void setDownloadFileId(?int $fileId)
+ * @method bool|null getDownloadSkipped()
+ * @method void setDownloadSkipped(?bool $skipped)
  * @method int|null getActionId()
  * @method void setActionId(?int $id)
  * @method int getSubscriptionId()
@@ -37,6 +41,10 @@ class PodcastEpisode extends Entity implements JsonSerializable {
 	protected ?string $mediaUrl = null;
 	protected ?string $description = null;
 	protected ?string $userId = null;
+	/** The downloaded copy in the user's storage */
+	protected ?int $downloadFileId = null;
+	/** Removed by the listener, or not downloadable: automatic downloads leave it alone */
+	protected ?bool $downloadSkipped = false;
 
 	public function __construct() {
 		$this->addType('actionId', 'integer');
@@ -48,6 +56,8 @@ class PodcastEpisode extends Entity implements JsonSerializable {
 		$this->addType('mediaUrl', 'string');
 		$this->addType('description', 'string');
 		$this->addType('userId', 'string');
+		$this->addType('downloadFileId', 'integer');
+		$this->addType('downloadSkipped', 'boolean');
 	}
 
 	public function jsonSerialize(): array {

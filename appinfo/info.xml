@@ -47,6 +47,7 @@
 		<job>OCA\Jukebox\Cron\AudiobookScannerJob</job>
 		<job>OCA\Jukebox\Cron\VideoScannerJob</job>
 		<job>OCA\Jukebox\Cron\GpodderSyncJob</job>
+		<job>OCA\Jukebox\Cron\PodcastDownloadJob</job>
 	</background-jobs>
 
 	<commands>

@@ -79,6 +79,22 @@ class PodcastSubscriptionMapper extends QBMapper {
 	}
 
 	/**
+	 * Subscriptions that download new episodes or clear out played ones, of every user
+	 *
+	 * @return list<PodcastSubscription>
+	 */
+	public function findWithManagedDownloads(): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from($this->getTableName())
+			->where($qb->expr()->eq('subscribed', $qb->createNamedParameter(true, IQueryBuilder::PARAM_BOOL)))
+			->andWhere($qb->expr()->orX(
+				$qb->expr()->isNotNull('auto_download_since'),
+				$qb->expr()->gt('keep_latest', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)),
+			));
+		return array_values($this->findEntities($qb));
+	}
+
+	/**
 	 * Find a podcast metadata entry by URL
 	 *
 	 * @param string $userId

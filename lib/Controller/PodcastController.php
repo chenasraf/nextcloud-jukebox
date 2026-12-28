@@ -19,6 +19,7 @@ use OCA\Jukebox\Http\RangedFileResponse;
 use OCA\Jukebox\ResponseDefinitions;
 use OCA\Jukebox\Service\GpodderSyncService;
 use OCA\Jukebox\Service\NextEpisodePicker;
+use OCA\Jukebox\Service\PodcastDownloader;
 use OCA\Jukebox\Service\PodcastFeedParserService;
 use OCA\Jukebox\Service\PodcastRefresher;
 use OCA\Jukebox\Service\SettingsService;
@@ -34,7 +35,6 @@ use OCP\BackgroundJob\IJobList;
 use OCP\Files\File;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
-use OCP\Files\NotFoundException;
 use OCP\IDBConnection;
 use OCP\IRequest;
 use OCP\IURLGenerator;
@@ -48,6 +48,9 @@ use Psr\Log\LoggerInterface;
  * @psalm-api The router calls the actions, so psalm sees no caller for them or the code they reach
  */
 class PodcastController extends OCSController {
+	/** How many downloads a podcast can keep; 0 keeps all */
+	private const KEEP_LATEST_CHOICES = [0, 1, 3, 5, 10];
+
 	/** Seconds subscribing waits for the feed before leaving it to a queued check */
 	private const SUBSCRIBE_FETCH_TIMEOUT = 8;
 
@@ -69,6 +72,7 @@ class PodcastController extends OCSController {
 		private GpodderSyncService $gpodderSync,
 		private IDBConnection $db,
 		private PodcastRefresher $refresher,
+		private PodcastDownloader $downloader,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -213,27 +217,42 @@ class PodcastController extends OCSController {
 	}
 
 	/**
-	 * Set the order a podcast's episodes are listed and played in
+	 * Change a podcast's settings; only the ones given change
 	 *
 	 * @param int $id the subscription ID
-	 * @param string $episodeOrder `newest` (newest first) or `oldest` (oldest first)
-	 * @return JSONResponse<Http::STATUS_OK, array{episode_order: string}, array{}>
-	 *                                                                              |JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
+	 * @param string|null $episodeOrder `newest` (newest first) or `oldest` (oldest first)
+	 * @param bool|null $autoDownload Download episodes published from now on by themselves
+	 * @param int|null $keepLatest Remove played downloads past the newest this many: 1, 3, 5 or 10; 0 keeps all
+	 * @param int|null $skipIntro Seconds an episode starts at the first time it plays, up to 600
+	 * @return JSONResponse<Http::STATUS_OK, JukeboxPodcastSubscription, array{}>
+	 *                                                                            |JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
 	 *
-	 * 200: Order saved
-	 * 400: Unknown order
+	 * 200: Settings saved; the podcast as it is now
+	 * 400: A setting has a value it can't take
 	 * 401: Not signed in
 	 * 404: No such subscription for this user
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'PUT', url: '/api/podcasts/subscriptions/{id}')]
-	public function updateSubscription(int $id, string $episodeOrder): JSONResponse {
+	public function updateSubscription(
+		int $id,
+		?string $episodeOrder = null,
+		?bool $autoDownload = null,
+		?int $keepLatest = null,
+		?int $skipIntro = null,
+	): JSONResponse {
 		$user = $this->userSession->getUser();
 		if ($user === null) {
 			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
 		}
-		if (!in_array($episodeOrder, PodcastSubscription::ORDERS, true)) {
+		if ($episodeOrder !== null && !in_array($episodeOrder, PodcastSubscription::ORDERS, true)) {
 			return new JSONResponse(['error' => 'Unknown order'], Http::STATUS_BAD_REQUEST);
+		}
+		if ($keepLatest !== null && !in_array($keepLatest, self::KEEP_LATEST_CHOICES, true)) {
+			return new JSONResponse(['error' => 'Keep 0, 1, 3, 5 or 10 episodes'], Http::STATUS_BAD_REQUEST);
+		}
+		if ($skipIntro !== null && ($skipIntro < 0 || $skipIntro > 600)) {
+			return new JSONResponse(['error' => 'Skip between 0 and 600 seconds'], Http::STATUS_BAD_REQUEST);
 		}
 
 		try {
@@ -242,10 +261,82 @@ class PodcastController extends OCSController {
 			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
 		}
 
-		$subscription->setEpisodeOrder($episodeOrder);
+		if ($episodeOrder !== null) {
+			$subscription->setEpisodeOrder($episodeOrder);
+		}
+		if ($autoDownload !== null && $autoDownload !== ($subscription->getAutoDownloadSince() !== null)) {
+			$subscription->setAutoDownloadSince($autoDownload ? time() : null);
+		}
+		if ($keepLatest !== null) {
+			$subscription->setKeepLatest($keepLatest);
+		}
+		if ($skipIntro !== null) {
+			$subscription->setSkipIntro($skipIntro);
+		}
 		$this->subMapper->update($subscription);
 
-		return new JSONResponse(['episode_order' => $episodeOrder], Http::STATUS_OK);
+		return new JSONResponse($this->subscriptionJson($subscription), Http::STATUS_OK);
+	}
+
+	/**
+	 * Download an episode into your podcast folder, to play it from your own files
+	 *
+	 * @param int $id Episode ID
+	 * @return JSONResponse<Http::STATUS_OK, array{downloaded: bool}, array{}>
+	 *                                                                         |JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_GATEWAY, array{error: string}, array{}>
+	 *
+	 * 200: Downloaded
+	 * 401: Not signed in
+	 * 404: No such episode for this user
+	 * 502: The episode couldn't be downloaded
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/podcasts/episodes/{id}/download')]
+	public function downloadEpisode(int $id): JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			$episode = $this->epMapper->find($user->getUID(), $id);
+			$subscription = $this->subMapper->find($user->getUID(), $episode->getSubscriptionId());
+		} catch (\OCP\AppFramework\Db\DoesNotExistException) {
+			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+		try {
+			$this->downloader->download($episode, $subscription);
+		} catch (\RuntimeException $e) {
+			$this->logger->warning('Couldn’t download a podcast episode: ' . $e->getMessage(), ['episodeId' => $id]);
+			return new JSONResponse(['error' => $e->getMessage()], Http::STATUS_BAD_GATEWAY);
+		}
+		return new JSONResponse(['downloaded' => true]);
+	}
+
+	/**
+	 * Delete an episode's downloaded copy; it streams from the podcast again
+	 *
+	 * @param int $id Episode ID
+	 * @return JSONResponse<Http::STATUS_OK, array{downloaded: bool}, array{}>
+	 *                                                                         |JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
+	 *
+	 * 200: Removed
+	 * 401: Not signed in
+	 * 404: No such episode for this user
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'DELETE', url: '/api/podcasts/episodes/{id}/download')]
+	public function removeEpisodeDownload(int $id): JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			$episode = $this->epMapper->find($user->getUID(), $id);
+		} catch (\OCP\AppFramework\Db\DoesNotExistException) {
+			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+		$this->downloader->remove($episode, true);
+		return new JSONResponse(['downloaded' => false]);
 	}
 
 	/**
@@ -636,6 +727,9 @@ class PodcastController extends OCSController {
 			'episode_order' => $sub->getEpisodeOrder(),
 			'last_fetched_at' => $sub->getLastFetchedAt(),
 			'last_fetch_error' => $sub->getLastFetchError(),
+			'auto_download' => $sub->getAutoDownloadSince() !== null,
+			'keep_latest' => $sub->getKeepLatest(),
+			'skip_intro' => $sub->getSkipIntro(),
 		];
 	}
 
@@ -658,6 +752,7 @@ class PodcastController extends OCSController {
 			'description' => $ep->getDescription(),
 			'user_id' => $ep->getUserId(),
 			'image' => $cover,
+			'downloaded' => $ep->getDownloadFileId() !== null,
 		];
 	}
 
@@ -709,8 +804,20 @@ class PodcastController extends OCSController {
 			return new \OCP\AppFramework\Http\JSONResponse(['message' => 'Episode not found'], Http::STATUS_NOT_FOUND);
 		}
 
-		if ($this->settings->getBool($user->getUID(), 'download_podcast_episodes', false)) {
-			return $this->downloadAndStreamLocal($user, $episode);
+		$local = $this->downloader->localFile($episode) ?? $this->adoptEarlierDownload($user, $episode);
+		if ($local === null && $this->settings->getBool($user->getUID(), 'download_podcast_episodes', false)) {
+			try {
+				$local = $this->downloader->download(
+					$episode,
+					$this->subMapper->find($user->getUID(), $episode->getSubscriptionId()),
+				);
+			} catch (\Throwable $e) {
+				// Still playable from the podcast itself
+				$this->logger->warning('Couldn’t download a podcast episode to play it: ' . $e->getMessage(), ['episodeId' => $id]);
+			}
+		}
+		if ($local !== null) {
+			return new RangedFileResponse($local, $this->request->getHeader('range'), $this->mimeTypeDetector->detect($local->getName()));
 		}
 
 		return $this->streamRemote($user, $episode);
@@ -778,93 +885,22 @@ class PodcastController extends OCSController {
 	}
 
 	/**
-	 * Stream a locally downloaded podcast episode.
-	 * Downloads it if not available locally.
-	 *
-	 * @param IUser $user
-	 * @param PodcastEpisode $episode
-	 *
-	 * @return RangedFileResponse|JSONResponse
+	 * A copy saved where downloads were kept by title, before episodes
+	 * remembered their copy: remember it now, so it isn't downloaded twice
 	 */
-	private function downloadAndStreamLocal(IUser $user, PodcastEpisode $episode): RangedFileResponse|JSONResponse {
+	private function adoptEarlierDownload(IUser $user, PodcastEpisode $episode): ?File {
 		try {
 			$path = $this->settings->getPodcastDownloadPath($user->getUID(), $episode->getSubscriptionId(), $episode->getId());
-			$userFolder = $this->rootFolder->getUserFolder($user->getUID());
-
-			// Check if file exists already
-			if (!$userFolder->nodeExists($path)) {
-				$mediaUrl = $episode->getMediaUrl();
-				if (!$mediaUrl || !filter_var($mediaUrl, FILTER_VALIDATE_URL)) {
-					return new JSONResponse(['message' => 'Invalid media URL'], Http::STATUS_BAD_REQUEST);
-				}
-
-				// Download to temporary stream
-				$tempStream = fopen('php://temp', 'r+');
-				$download = @fopen($mediaUrl, 'r');
-				if (!$download) {
-					return new JSONResponse(['message' => 'Failed to download episode'], Http::STATUS_BAD_GATEWAY);
-				}
-				stream_copy_to_stream($download, $tempStream);
-				fclose($download);
-				rewind($tempStream);
-
-				// Ensure intermediate folders exist
-				$segments = explode('/', $path);
-				$fileName = array_pop($segments);
-				$current = $userFolder;
-
-				foreach ($segments as $segment) {
-					if (!$current->nodeExists($segment)) {
-						$current = $current->newFolder($segment);
-					} else {
-						$current = $current->get($segment);
-					}
-				}
-
-				// Create and write the file via stream to preserve range support
-				$file = $current->newFile($fileName);
-				$streamWrapper = $file->fopen('w');
-				stream_copy_to_stream($tempStream, $streamWrapper);
-				fclose($streamWrapper);
-				fclose($tempStream);
-
-				$mimeType = $this->mimeTypeDetector->detect($file->getName());
-				$this->logger->info('Streaming local podcast episode', [
-					'filePath' => $file->getPath(),
-					'fileName' => $file->getName(),
-					'mimeType' => $mimeType,
-				]);
-				return new RangedFileResponse($file, $this->request->getHeader('range'), $mimeType);
-			}
-
-			// File already exists, stream it
-			$file = $userFolder->get($path);
-			if (!($file instanceof File)) {
-				throw new NotFoundException();
-			}
-
-			$mimeType = $this->mimeTypeDetector->detect($file->getName());
-			$this->logger->info('Streaming local podcast episode', [
-				'filePath' => $file->getPath(),
-				'fileName' => $file->getName(),
-				'mimeType' => $mimeType,
-			]);
-			return new RangedFileResponse($file, $this->request->getHeader('range'), $mimeType);
-		} catch (NotFoundException $e) {
-			$this->logger->error('Local podcast file not found', [
-				'userId' => $user->getUID(),
-				'episodeId' => $episode->getId(),
-				'exception' => $e,
-			]);
-			return new JSONResponse(['message' => 'Episode file not found'], Http::STATUS_NOT_FOUND);
-		} catch (\Throwable $e) {
-			$this->logger->error('Failed to stream or download podcast episode', [
-				'userId' => $user->getUID(),
-				'episodeId' => $episode->getId(),
-				'exception' => $e,
-			]);
-			return new JSONResponse(['message' => 'Internal server error'], Http::STATUS_INTERNAL_SERVER_ERROR);
+			$node = $this->rootFolder->getUserFolder($user->getUID())->get($path);
+		} catch (\Throwable) {
+			return null;
 		}
+		if (!($node instanceof File)) {
+			return null;
+		}
+		$episode->setDownloadFileId($node->getId());
+		$this->epMapper->update($episode);
+		return $node;
 	}
 
 	/**
@@ -890,7 +926,25 @@ class PodcastController extends OCSController {
 		}
 
 		$position = $this->playMapper->getPositionForEpisode($user->getUID(), $id);
+		if ($position === null || $position <= 0) {
+			$position = $this->introSkip($user->getUID(), $id);
+		}
 
-		return new JSONResponse(['position' => $position ?? 0]);
+		return new JSONResponse(['position' => $position]);
+	}
+
+	/**
+	 * Where an episode that hasn't been started begins: past the podcast's
+	 * intro, unless the episode is shorter than that
+	 */
+	private function introSkip(string $userId, int $episodeId): int {
+		try {
+			$episode = $this->epMapper->find($userId, $episodeId);
+			$skip = $this->subMapper->find($userId, $episode->getSubscriptionId())->getSkipIntro();
+		} catch (\OCP\AppFramework\Db\DoesNotExistException) {
+			return 0;
+		}
+		$duration = $episode->getDuration();
+		return $duration !== null && $duration > 0 && $skip >= $duration ? 0 : $skip;
 	}
 }
