@@ -5,8 +5,7 @@
     <AddPodcastModal
       v-if="isAddModalOpen"
       @add-subscription="addSubscription"
-      @close="isAddModalOpen = false"
-      :subscriptions="subscriptions" />
+      @close="isAddModalOpen = false" />
 
     <div v-if="nextEpisodes.length">
       <div class="recent-episodes">

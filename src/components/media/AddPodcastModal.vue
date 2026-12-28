@@ -1,110 +1,101 @@
 <template>
-  <div class="modal-backdrop">
-    <div class="modal">
-      <h3>Add Podcast via RSS</h3>
-
-      <NcTextField
-        v-model="rssUrl"
-        label="RSS Feed URL"
-        placeholder="https://example.com/feed.xml"
-        :autofocus="true" />
-
-      <div class="actions">
-        <NcButton :disabled="!isValid" @click="submit">
-          <template #icon>
-            <Plus :size="16" />
-          </template>
-          Add
-        </NcButton>
-        <NcButton @click="close" class="cancel"> Cancel </NcButton>
-      </div>
-    </div>
-  </div>
+  <NcDialog
+    :name="t('jukebox', 'Add podcast')"
+    :buttons="buttons"
+    size="normal"
+    close-on-click-outside
+    @closing="$emit('close')">
+    <NcTextField
+      v-model="rssUrl"
+      :label="t('jukebox', 'RSS feed URL')"
+      placeholder="https://example.com/feed.xml"
+      type="url"
+      :error="error !== ''"
+      :helper-text="error"
+      autofocus
+      @update:model-value="error = ''"
+      @keydown.enter.prevent="submitFromField"
+      @keydown.esc="$emit('close')" />
+  </NcDialog>
 </template>
 
 <script lang="ts">
   import { defineComponent, ref, computed } from 'vue'
-  import NcButton from '@nextcloud/vue/components/NcButton'
+  import { t } from '@nextcloud/l10n'
+  import NcDialog from '@nextcloud/vue/components/NcDialog'
   import NcTextField from '@nextcloud/vue/components/NcTextField'
-  import Plus from '@icons/Plus.vue'
   import { axios } from '@/axios'
+  import type { PodcastSubscription } from '@/models/media'
 
   export default defineComponent({
     name: 'AddPodcastModal',
-    emits: ['add-subscription', 'close'],
-    components: {
-      NcButton,
-      NcTextField,
-      Plus,
+    components: { NcDialog, NcTextField },
+    emits: {
+      'add-subscription': (_subscription: PodcastSubscription) => true,
+      close: () => true,
     },
     setup(_, { emit }) {
       const rssUrl = ref('')
+      const error = ref('')
+      const submitting = ref(false)
 
       const isValid = computed(() => {
         try {
-          new URL(rssUrl.value)
-          return true
+          const url = new URL(rssUrl.value.trim())
+          return url.protocol === 'http:' || url.protocol === 'https:'
         } catch {
           return false
         }
       })
 
-      const submit = async () => {
-        if (isValid.value) {
-          const res = await axios.post('/podcasts/subscriptions', {
-            url: rssUrl.value.trim(),
-          })
+      const errorMessage = (err: unknown): string => {
+        const response = (err as { response?: { status?: number; data?: { error?: string } } })
+          ?.response
+        if (response?.status === 400) {
+          return response.data?.error === 'Invalid URL'
+            ? t('jukebox', 'That isn’t a valid feed address.')
+            : t('jukebox', 'Couldn’t read a podcast feed at that address.')
+        }
+        return t('jukebox', 'Couldn’t add the podcast. Try again in a moment.')
+      }
+
+      /** Resolves false on failure, which keeps the dialog open */
+      const submit = async (): Promise<boolean> => {
+        if (!isValid.value || submitting.value) {
+          return false
+        }
+        submitting.value = true
+        try {
+          const res = await axios.post('/podcasts/subscriptions', { url: rssUrl.value.trim() })
           emit('add-subscription', res.data.subscription)
-          rssUrl.value = ''
+          return true
+        } catch (err) {
+          error.value = errorMessage(err)
+          return false
+        } finally {
+          submitting.value = false
+        }
+      }
+
+      // The dialog ignores Enter and Escape typed into a field, so the field
+      // handles both: Enter submits (closing on success), Escape closes.
+      const submitFromField = async () => {
+        if (await submit()) {
           emit('close')
         }
       }
 
-      const close = () => emit('close')
+      const buttons = computed(() => [
+        { label: t('jukebox', 'Cancel'), variant: 'secondary' as const },
+        {
+          label: t('jukebox', 'Add'),
+          variant: 'primary' as const,
+          disabled: !isValid.value || submitting.value,
+          callback: submit,
+        },
+      ])
 
-      return {
-        rssUrl,
-        isValid,
-        submit,
-        close,
-      }
+      return { rssUrl, error, buttons, submitFromField, t }
     },
   })
 </script>
-
-<style scoped lang="scss">
-  .modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 1000;
-}
-
-.modal {
-  background: var(--color-background-dark);
-  border-radius: var(--border-radius-large);
-  padding: 2rem;
-  width: 100%;
-  max-width: 500px;
-  box-shadow: var(--box-shadow-dialog);
-
-  h3 {
-    margin-bottom: 1rem;
-  }
-
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 1.5rem;
-    gap: 1rem;
-
-    .cancel {
-      background: transparent;
-      color: var(--color-text-lighter);
-    }
-  }
-}
-</style>
