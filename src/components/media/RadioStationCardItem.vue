@@ -62,6 +62,17 @@
           <NcActionButton
             v-if="station.id != null"
             close-after-click
+            @click.stop="addToPlaylist([{ type: 'radio', id: station.remoteUuid }])">
+            <template #icon>
+              <PlaylistStar :size="20" />
+            </template>
+
+            {{ t('jukebox', 'Add to playlist…') }}
+          </NcActionButton>
+
+          <NcActionButton
+            v-if="station.id != null"
+            close-after-click
             @click.stop="$emit('edit-groups', station)">
             <template #icon><TagMultipleOutline :size="20" /></template>
             {{ t('jukebox', 'Groups…') }}
@@ -97,6 +108,8 @@
 </template>
 
 <script lang="ts">
+  import PlaylistStar from '@icons/PlaylistStar.vue'
+  import { useAddToPlaylist } from '@/composables/useAddToPlaylist'
   import MusicNote from '@icons/MusicNote.vue'
   import TagMultipleOutline from '@icons/TagMultipleOutline.vue'
   import { useRadioNowPlaying } from '@/composables/useRadioNowPlaying'
@@ -157,6 +170,7 @@
       'edit-groups',
     ],
     components: {
+      PlaylistStar,
       MusicNote,
       TagMultipleOutline,
       RadioTower,
@@ -252,6 +266,7 @@
       }
 
       return {
+        addToPlaylist: useAddToPlaylist().addToPlaylist,
         nowPlaying,
         busy,
         onPlay,

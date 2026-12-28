@@ -32,6 +32,7 @@
       <MiniPlayer />
       <!-- Media Player -->
       <MediaControls />
+      <AddToPlaylistDialog />
     </NcAppContent>
     <NcAppSidebar
       v-if="sidebar.open.value"
@@ -87,6 +88,7 @@
   import NcAppSidebarTab from '@nextcloud/vue/components/NcAppSidebarTab'
   import QueuePanel from '@/components/media/QueuePanel.vue'
   import InfoPanel from '@/components/media/InfoPanel.vue'
+  import AddToPlaylistDialog from '@/components/media/AddToPlaylistDialog.vue'
   import InformationOutline from '@icons/InformationOutline.vue'
   import LyricsPanel from '@/components/media/LyricsPanel.vue'
   import TextBoxOutline from '@icons/TextBoxOutline.vue'
@@ -127,6 +129,7 @@
       NcAppSidebarTab,
       QueuePanel,
       InfoPanel,
+      AddToPlaylistDialog,
       InformationOutline,
       LyricsPanel,
       TextBoxOutline,
@@ -201,6 +204,7 @@
             item(t('jukebox', 'Albums'), '/albums', Album),
             item(t('jukebox', 'Artists'), '/artists', AccountMusic),
             item(t('jukebox', 'Genres'), '/genres', Tag),
+            item(t('jukebox', 'Playlists'), '/playlists', PlaylistMusic),
           ],
         },
         {

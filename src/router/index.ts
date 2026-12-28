@@ -56,6 +56,12 @@ const routes: RouteRecordRaw[] = [
     meta: { parent: '/genres' },
   },
   { path: '/radio', component: () => import('@/views/RadioStationsView.vue') },
+  { path: '/playlists', component: () => import('@/views/PlaylistsView.vue') },
+  {
+    path: '/playlists/:id',
+    component: () => import('@/views/PlaylistView.vue'),
+    meta: { parent: '/playlists' },
+  },
   { path: '/search', component: () => import('@/views/SearchView.vue') },
 ]
 

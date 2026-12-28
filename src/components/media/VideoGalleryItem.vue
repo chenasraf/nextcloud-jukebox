@@ -44,6 +44,16 @@
           </template>
           Add to Queue
         </NcActionButton>
+
+        <NcActionButton
+          close-after-click
+          @click.stop="addToPlaylist([{ type: 'video', id: video.id }])">
+          <template #icon>
+            <PlaylistStar :size="20" />
+          </template>
+
+          {{ t('jukebox', 'Add to playlist…') }}
+        </NcActionButton>
       </NcActions>
     </div>
     <div class="metadata">
@@ -65,6 +75,8 @@
 </template>
 
 <script lang="ts">
+  import PlaylistStar from '@icons/PlaylistStar.vue'
+  import { useAddToPlaylist } from '@/composables/useAddToPlaylist'
   import { computed, defineComponent, ref, type PropType } from 'vue'
   import { useRouter } from 'vue-router'
   import { t } from '@nextcloud/l10n'
@@ -96,6 +108,7 @@
       },
     },
     components: {
+      PlaylistStar,
       VideoIcon,
       NcActions,
       NcActionButton,
@@ -140,6 +153,7 @@
       )
 
       return {
+        addToPlaylist: useAddToPlaylist().addToPlaylist,
         t,
         watched,
         posterFailed,

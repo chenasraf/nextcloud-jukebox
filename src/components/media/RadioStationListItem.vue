@@ -50,12 +50,26 @@
         Add to Queue
       </NcActionButton>
 
+      <NcActionButton
+        v-if="station.id != null"
+        close-after-click
+        @click.stop="addToPlaylist([{ type: 'radio', id: station.remoteUuid }])">
+        <template #icon>
+          <PlaylistStar :size="20" />
+        </template>
+
+        {{ t('jukebox', 'Add to playlist…') }}
+      </NcActionButton>
+
       <slot name="actions-end" />
     </template>
   </NcListItem>
 </template>
 
 <script lang="ts">
+  import { t } from '@nextcloud/l10n'
+  import PlaylistStar from '@icons/PlaylistStar.vue'
+  import { useAddToPlaylist } from '@/composables/useAddToPlaylist'
   import { defineComponent, computed, type PropType } from 'vue'
   import { type RadioStation } from '@/models/media'
   import playback, { radioStationToPlayable } from '@/composables/usePlayback'
@@ -91,6 +105,7 @@
       },
     },
     components: {
+      PlaylistStar,
       MusicNote,
       NcListItem,
       NcActionButton,
@@ -118,6 +133,9 @@
       const onAddToQueue = () => addToQueue(radioStationToPlayable(props.station))
 
       return {
+        addToPlaylist: useAddToPlaylist().addToPlaylist,
+
+        t,
         nowPlaying,
         isActive,
         codecInfo,

@@ -56,6 +56,16 @@
         Add to Queue
       </NcActionButton>
 
+      <NcActionButton
+        close-after-click
+        @click.stop="addToPlaylist([{ type: 'podcast', id: episode.id }])">
+        <template #icon>
+          <PlaylistStar :size="20" />
+        </template>
+
+        {{ t('jukebox', 'Add to playlist…') }}
+      </NcActionButton>
+
       <NcActionButton close-after-click @click.stop="detailsOpen = true">
         <template #icon><TextBoxOutline :size="20" /></template>
         {{ t('jukebox', 'Show notes and chapters') }}
@@ -95,6 +105,8 @@
 </template>
 
 <script lang="ts">
+  import PlaylistStar from '@icons/PlaylistStar.vue'
+  import { useAddToPlaylist } from '@/composables/useAddToPlaylist'
   import { defineComponent, computed, ref, type PropType } from 'vue'
   import { t } from '@nextcloud/l10n'
   import { type PodcastEpisode } from '@/models/media'
@@ -146,6 +158,7 @@
       },
     },
     components: {
+      PlaylistStar,
       NcListItem,
       NcActionButton,
       Podcast,
@@ -189,6 +202,7 @@
         emit('mark', props.episode, played, upToHere)
 
       return {
+        addToPlaylist: useAddToPlaylist().addToPlaylist,
         detailsOpen,
         isActive,
         durationFormatted,

@@ -1,0 +1,311 @@
+<template>
+  <Page
+    placeholder="row"
+    :loader="loader"
+    :error-message="t('jukebox', 'Couldn’t load this playlist')"
+    back-to="/playlists"
+    :back-label="t('jukebox', 'Back to playlists')">
+    <template #title>{{ playlist?.name || t('jukebox', 'Playlist') }}</template>
+
+    <div v-if="playlist" class="playlist-header">
+      <NcButton variant="primary" :disabled="!entries.length" @click="playFrom(resumeIndex)">
+        <template #icon><Play :size="20" /></template>
+        {{ resumeIndex > 0 ? t('jukebox', 'Continue') : t('jukebox', 'Play') }}
+      </NcButton>
+      <NcButton v-if="resumeIndex > 0" variant="secondary" @click="playFrom(0)">
+        <template #icon><Replay :size="20" /></template>
+        {{ t('jukebox', 'From the start') }}
+      </NcButton>
+      <span class="muted">{{ n('jukebox', '%n item', '%n items', entries.length) }}</span>
+      <NcActions :aria-label="t('jukebox', 'Playlist actions')">
+        <NcActionButton close-after-click @click="rename">
+          <template #icon><Pencil :size="20" /></template>
+          {{ t('jukebox', 'Rename') }}
+        </NcActionButton>
+        <NcActionButton close-after-click @click="remove">
+          <template #icon><Delete :size="20" /></template>
+          {{ t('jukebox', 'Delete playlist') }}
+        </NcActionButton>
+      </NcActions>
+    </div>
+
+    <ol v-if="entries.length" class="entries">
+      <!-- The position is in the key: the list item doesn't redraw its number when only moved -->
+      <NcListItem
+        v-for="(entry, index) in entries"
+        :key="`${entry.itemId}-${index}`"
+        :name="entryTitle(entry)"
+        :bold="false"
+        :active="isCurrent(entry)"
+        @click.prevent="playFrom(index)">
+        <template #icon>
+          <span class="entry-number">{{ index + 1 }}</span>
+          <component :is="iconFor(entry)" :size="24" />
+        </template>
+        <template #subname>{{ entrySubtitle(entry) }}</template>
+        <template #actions>
+          <NcActionButton v-if="index > 0" @click.stop="move(index, -1)">
+            <template #icon><ArrowUp :size="20" /></template>
+            {{ t('jukebox', 'Move up') }}
+          </NcActionButton>
+          <NcActionButton v-if="index < entries.length - 1" @click.stop="move(index, 1)">
+            <template #icon><ArrowDown :size="20" /></template>
+            {{ t('jukebox', 'Move down') }}
+          </NcActionButton>
+          <NcActionButton close-after-click @click.stop="removeEntry(entry)">
+            <template #icon><Delete :size="20" /></template>
+            {{ t('jukebox', 'Remove from playlist') }}
+          </NcActionButton>
+        </template>
+      </NcListItem>
+    </ol>
+
+    <NcDialog
+      v-if="renaming !== null"
+      :name="t('jukebox', 'Rename playlist')"
+      :buttons="renameButtons"
+      size="small"
+      @closing="renaming = null">
+      <NcTextField
+        v-model="renaming"
+        :label="t('jukebox', 'Name')"
+        @keydown.enter.prevent="saveName" />
+    </NcDialog>
+
+    <NcEmptyContent
+      v-else-if="playlist"
+      :name="t('jukebox', 'Nothing here yet')"
+      :description="t('jukebox', 'Use “Add to playlist…” on any song, episode, video or station.')">
+      <template #icon><PlaylistMusic /></template>
+    </NcEmptyContent>
+  </Page>
+</template>
+
+<script lang="ts">
+  import { computed, defineComponent, markRaw, ref, type Component } from 'vue'
+  import { useRoute, useRouter } from 'vue-router'
+  import { n, t } from '@nextcloud/l10n'
+  import { showConfirmation, showError } from '@nextcloud/dialogs'
+  import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+  import NcActions from '@nextcloud/vue/components/NcActions'
+  import NcButton from '@nextcloud/vue/components/NcButton'
+  import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+  import NcListItem from '@nextcloud/vue/components/NcListItem'
+  import NcDialog from '@nextcloud/vue/components/NcDialog'
+  import NcTextField from '@nextcloud/vue/components/NcTextField'
+  import ArrowDown from '@icons/ArrowDown.vue'
+  import ArrowUp from '@icons/ArrowUp.vue'
+  import Delete from '@icons/Delete.vue'
+  import Filmstrip from '@icons/Filmstrip.vue'
+  import Music from '@icons/Music.vue'
+  import Pencil from '@icons/Pencil.vue'
+  import Play from '@icons/Play.vue'
+  import PlaylistMusic from '@icons/PlaylistMusic.vue'
+  import Podcast from '@icons/Podcast.vue'
+  import RadioTower from '@icons/RadioTower.vue'
+  import Replay from '@icons/Replay.vue'
+  import { axios } from '@/axios'
+  import { useLoader } from '@/composables/useLoader'
+  import playback, { type Playable } from '@/composables/usePlayback'
+  import type { PlaylistEntry, PlaylistSummary } from '@/models/media'
+  import { formatDuration } from '@/utils/time'
+  import Page from '@/components/Page.vue'
+
+  const ICONS: Record<string, Component> = {
+    track: markRaw(Music),
+    podcast: markRaw(Podcast),
+    video: markRaw(Filmstrip),
+    radio: markRaw(RadioTower),
+  }
+
+  const text = (value: unknown): string =>
+    typeof value === 'string' ? value : typeof value === 'number' ? String(value) : ''
+
+  export default defineComponent({
+    name: 'PlaylistView',
+    components: {
+      Page,
+      NcActionButton,
+      NcActions,
+      NcButton,
+      NcEmptyContent,
+      NcListItem,
+      NcDialog,
+      NcTextField,
+      ArrowDown,
+      ArrowUp,
+      Delete,
+      Pencil,
+      Play,
+      PlaylistMusic,
+      Replay,
+    },
+    setup() {
+      const route = useRoute()
+      const router = useRouter()
+      const id = Number(route.params.id)
+      const playlist = ref<PlaylistSummary | null>(null)
+      const entries = ref<PlaylistEntry[]>([])
+      const resumeIndex = ref(0)
+
+      const loader = useLoader(
+        async () => {
+          const res = await axios.get(`/playlists/${id}`)
+          playlist.value = res.data.playlist
+          entries.value = res.data.items
+          const last = res.data.playlist.lastIndex
+          resumeIndex.value = last > 0 && last < res.data.items.length ? last : 0
+        },
+        { label: 'playlist' },
+      )
+
+      const toPlayable = (entry: PlaylistEntry): Playable =>
+        ({ ...entry.media, type: entry.type, playlistId: id }) as Playable
+
+      const playFrom = (index: number) => {
+        if (!entries.value.length) return
+        playback.overwriteQueue(entries.value.map(toPlayable), index)
+      }
+
+      const isCurrent = (entry: PlaylistEntry) => {
+        const media = playback.currentMedia.value
+        return media?.playlistId === id && media.type === entry.type && media.id === entry.media.id
+      }
+
+      const entryTitle = (entry: PlaylistEntry) =>
+        text(entry.media.title) || text(entry.media.name) || t('jukebox', 'Untitled')
+      const entrySubtitle = (entry: PlaylistEntry) => {
+        const m = entry.media
+        const parts =
+          entry.type === 'track'
+            ? [text(m.artist), text(m.album)]
+            : entry.type === 'podcast'
+              ? [t('jukebox', 'Podcast episode')]
+              : entry.type === 'radio'
+                ? [t('jukebox', 'Radio station'), text(m.country)]
+                : [t('jukebox', 'Video')]
+        if (typeof m.duration === 'number' && m.duration > 0) parts.push(formatDuration(m.duration))
+        return parts.filter(Boolean).join(' · ')
+      }
+      const iconFor = (entry: PlaylistEntry) => ICONS[entry.type] ?? ICONS.track
+
+      const move = async (index: number, by: number) => {
+        const order = [...entries.value]
+        const [moved] = order.splice(index, 1)
+        if (!moved) return
+        order.splice(index + by, 0, moved)
+        const previous = entries.value
+        entries.value = order
+        try {
+          await axios.put(`/playlists/${id}/order`, { itemIds: order.map((e) => e.itemId) })
+        } catch (err) {
+          console.error('Failed to reorder playlist:', err)
+          entries.value = previous
+          showError(t('jukebox', 'Couldn’t move it'))
+        }
+      }
+
+      const removeEntry = async (entry: PlaylistEntry) => {
+        try {
+          await axios.delete(`/playlists/${id}/items/${entry.itemId}`)
+          entries.value = entries.value.filter((e) => e.itemId !== entry.itemId)
+        } catch (err) {
+          console.error('Failed to remove from playlist:', err)
+          showError(t('jukebox', 'Couldn’t remove it'))
+        }
+      }
+
+      // The name being typed while the rename dialog is open; null when it's closed
+      const renaming = ref<string | null>(null)
+      const rename = () => (renaming.value = playlist.value?.name ?? '')
+      const saveName = async (): Promise<boolean> => {
+        const name = renaming.value?.trim()
+        if (!name) return false
+        try {
+          const res = await axios.put(`/playlists/${id}`, { name })
+          playlist.value = res.data.playlist
+          renaming.value = null
+          return true
+        } catch (err) {
+          console.error('Failed to rename playlist:', err)
+          showError(t('jukebox', 'Couldn’t rename the playlist'))
+          return false
+        }
+      }
+      const renameButtons = computed(() => [
+        { label: t('jukebox', 'Cancel'), variant: 'secondary' as const },
+        { label: t('jukebox', 'Rename'), variant: 'primary' as const, callback: saveName },
+      ])
+
+      const remove = async () => {
+        const confirmed = await showConfirmation({
+          name: t('jukebox', 'Delete playlist'),
+          text: t(
+            'jukebox',
+            'Delete “{name}”? What’s in it stays in your library.',
+            { name: playlist.value?.name ?? '' },
+            { escape: false },
+          ),
+          labelConfirm: t('jukebox', 'Delete'),
+          labelReject: t('jukebox', 'Cancel'),
+          severity: 'warning',
+        })
+        if (!confirmed) return
+        try {
+          await axios.delete(`/playlists/${id}`)
+          router.push('/playlists')
+        } catch (err) {
+          console.error('Failed to delete playlist:', err)
+          showError(t('jukebox', 'Couldn’t delete the playlist'))
+        }
+      }
+
+      return {
+        playlist,
+        entries,
+        resumeIndex,
+        loader,
+        playFrom,
+        isCurrent,
+        entryTitle,
+        entrySubtitle,
+        iconFor,
+        move,
+        removeEntry,
+        rename,
+        renaming,
+        saveName,
+        renameButtons,
+        remove,
+        n,
+        t,
+      }
+    },
+  })
+</script>
+
+<style scoped lang="scss">
+  .playlist-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .muted {
+    color: var(--color-text-maxcontrast);
+  }
+
+  .entries {
+    padding: 0;
+    margin: 0;
+  }
+
+  .entry-number {
+    min-width: 1.75rem;
+    text-align: end;
+    color: var(--color-text-maxcontrast);
+    margin-inline-end: 0.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

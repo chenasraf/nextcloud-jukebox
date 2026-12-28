@@ -107,6 +107,22 @@ export interface Album {
   tracks: Track[]
 }
 
+export interface PlaylistSummary {
+  id: number
+  name: string
+  description: string | null
+  items: number
+  updated: number
+  /** The item last played, to carry on from */
+  lastIndex: number
+}
+
+export interface PlaylistEntry {
+  itemId: number
+  type: 'track' | 'podcast' | 'video' | 'radio'
+  media: Record<string, unknown> & { id: number | string }
+}
+
 export interface AudiobookSummary {
   id: number
   title: string

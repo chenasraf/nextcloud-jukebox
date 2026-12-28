@@ -43,12 +43,25 @@
         Add to Queue
       </NcActionButton>
 
+      <NcActionButton
+        close-after-click
+        @click.stop="addToPlaylist([{ type: 'track', id: media.id }])">
+        <template #icon>
+          <PlaylistStar :size="20" />
+        </template>
+
+        {{ t('jukebox', 'Add to playlist…') }}
+      </NcActionButton>
+
       <slot name="actions-end" />
     </template>
   </NcListItem>
 </template>
 
 <script lang="ts">
+  import { t } from '@nextcloud/l10n'
+  import PlaylistStar from '@icons/PlaylistStar.vue'
+  import { useAddToPlaylist } from '@/composables/useAddToPlaylist'
   import { defineComponent, computed, type PropType } from 'vue'
   import { type Track } from '@/models/media'
   import playback, { trackToPlayable } from '@/composables/usePlayback'
@@ -86,6 +99,7 @@
       },
     },
     components: {
+      PlaylistStar,
       NcActionButton,
       NcListItem,
       Music,
@@ -104,6 +118,9 @@
       const onAddToQueue = () => addToQueue(trackToPlayable(props.media))
 
       return {
+        addToPlaylist: useAddToPlaylist().addToPlaylist,
+
+        t,
         isActive,
         onPlay,
         onPlayNext,
@@ -115,7 +132,7 @@
 
 <style scoped lang="scss">
   .cover {
-  border-radius: 4px;
-  object-fit: cover;
-}
+    border-radius: 4px;
+    object-fit: cover;
+  }
 </style>

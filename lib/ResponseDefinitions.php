@@ -36,6 +36,15 @@ namespace OCA\Jukebox;
  *   lines: list<array{time: ?int, text: string}>,
  * }
  *
+ * @psalm-type JukeboxPlaylistSummary = array{
+ *   id: int,
+ *   name: string,
+ *   description: ?string,
+ *   items: int,
+ *   updated: int,
+ *   lastIndex: int,
+ * }
+ *
  * @psalm-type JukeboxSearchResult = array{
  *   type: string,
  *   id: string,
