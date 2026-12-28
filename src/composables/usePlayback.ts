@@ -782,7 +782,13 @@ onActive('loadedmetadata', applySpeed)
 
 /** Jump within what's playing, e.g. back 15 seconds or ahead 30 */
 function seekBy(seconds: number) {
-  if (!Number.isFinite(audio.duration) && currentMedia.value?.type === 'radio') return
+  const media = currentMedia.value
+  if (!media || media.type === 'radio') return
+  // A video plays in video.js, which follows the shared position
+  if (media.type === 'video') {
+    setSeek(Math.max(0, currentTime.value + seconds))
+    return
+  }
   const target = Math.max(0, audio.currentTime + seconds)
   setSeek(Number.isFinite(audio.duration) ? Math.min(target, audio.duration - 0.5) : target)
 }

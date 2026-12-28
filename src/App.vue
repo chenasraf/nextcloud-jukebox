@@ -33,6 +33,7 @@
       <!-- Media Player -->
       <MediaControls />
       <AddToPlaylistDialog />
+      <KeyboardShortcutsDialog />
     </NcAppContent>
     <NcAppSidebar
       v-if="sidebar.open.value"
@@ -89,6 +90,8 @@
   import QueuePanel from '@/components/media/QueuePanel.vue'
   import InfoPanel from '@/components/media/InfoPanel.vue'
   import AddToPlaylistDialog from '@/components/media/AddToPlaylistDialog.vue'
+  import KeyboardShortcutsDialog from '@/components/KeyboardShortcutsDialog.vue'
+  import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
   import InformationOutline from '@icons/InformationOutline.vue'
   import LyricsPanel from '@/components/media/LyricsPanel.vue'
   import TextBoxOutline from '@icons/TextBoxOutline.vue'
@@ -130,6 +133,7 @@
       QueuePanel,
       InfoPanel,
       AddToPlaylistDialog,
+      KeyboardShortcutsDialog,
       InformationOutline,
       LyricsPanel,
       TextBoxOutline,
@@ -243,6 +247,7 @@
       })
 
       const sidebar = useSidebar()
+      useKeyboardShortcuts()
       // The sidebar is about what's playing, so its header names it
       const sidebarName = computed(() => {
         const media = playback.currentMedia.value
