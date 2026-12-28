@@ -16,6 +16,28 @@
       @update:model-value="error = ''"
       @keydown.enter.prevent="submitFromField"
       @keydown.esc="$emit('close')" />
+
+    <div class="import">
+      <p>{{
+        t(
+          'jukebox',
+          'Moving from another podcast app? Export your podcasts there as an OPML file and import it here.',
+        )
+      }}</p>
+      <input
+        ref="fileInput"
+        type="file"
+        accept=".opml,.xml,text/x-opml,application/xml,text/xml"
+        class="hidden-input"
+        @change="importFile" />
+      <NcButton :disabled="importing" @click="fileInput?.click()">
+        <template #icon>
+          <NcLoadingIcon v-if="importing" :size="20" />
+          <FileUploadOutline v-else :size="20" />
+        </template>
+        {{ t('jukebox', 'Import from a file') }}
+      </NcButton>
+    </div>
   </NcDialog>
 </template>
 
@@ -24,14 +46,20 @@
   import { t } from '@nextcloud/l10n'
   import NcDialog from '@nextcloud/vue/components/NcDialog'
   import NcTextField from '@nextcloud/vue/components/NcTextField'
+  import NcButton from '@nextcloud/vue/components/NcButton'
+  import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+  import FileUploadOutline from '@icons/FileUploadOutline.vue'
+  import { n } from '@nextcloud/l10n'
+  import { showError, showSuccess } from '@nextcloud/dialogs'
   import { axios } from '@/axios'
   import type { PodcastSubscription } from '@/models/media'
 
   export default defineComponent({
     name: 'AddPodcastModal',
-    components: { NcDialog, NcTextField },
+    components: { NcDialog, NcTextField, NcButton, NcLoadingIcon, FileUploadOutline },
     emits: {
       'add-subscription': (_subscription: PodcastSubscription) => true,
+      imported: (_subscriptions: PodcastSubscription[]) => true,
       close: () => true,
     },
     setup(_, { emit }) {
@@ -95,7 +123,73 @@
         },
       ])
 
-      return { rssUrl, error, buttons, submitFromField, t }
+      const fileInput = ref<HTMLInputElement | null>(null)
+      const importing = ref(false)
+      const importFile = async () => {
+        const file = fileInput.value?.files?.[0]
+        if (!file) return
+        importing.value = true
+        try {
+          const res = await axios.post('/podcasts/opml', { opml: await file.text() })
+          const { added, existing, subscriptions } = res.data
+          if (added > 0) {
+            showSuccess(
+              n(
+                'jukebox',
+                'Added %n podcast. Its episodes appear in a few minutes.',
+                'Added %n podcasts. Their episodes appear in a few minutes.',
+                added,
+              ),
+            )
+          } else {
+            showSuccess(
+              n(
+                'jukebox',
+                'You’re already subscribed to the podcast in that file.',
+                'You’re already subscribed to all %n podcasts in that file.',
+                existing,
+              ),
+            )
+          }
+          emit('imported', subscriptions)
+          emit('close')
+        } catch (err) {
+          const message = (err as { response?: { data?: { error?: string } } })?.response?.data
+            ?.error
+          showError(
+            message === 'The file lists no podcasts'
+              ? t('jukebox', 'That file doesn’t list any podcasts.')
+              : message === 'Not an OPML file'
+                ? t('jukebox', 'That isn’t an OPML file.')
+                : t('jukebox', 'Couldn’t import the file. Try again in a moment.'),
+          )
+        } finally {
+          importing.value = false
+          if (fileInput.value) fileInput.value.value = ''
+        }
+      }
+
+      return { rssUrl, error, buttons, submitFromField, fileInput, importing, importFile, t }
     },
   })
 </script>
+
+<style scoped lang="scss">
+  .import {
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--color-border);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+
+    p {
+      color: var(--color-text-maxcontrast);
+    }
+  }
+
+  .hidden-input {
+    display: none;
+  }
+</style>

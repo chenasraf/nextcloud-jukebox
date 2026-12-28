@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace OCA\Jukebox\Controller;
 
+use OCA\Jukebox\Cron\FetchPodcastDetailsJob;
 use OCA\Jukebox\Cron\RefreshPodcastsJob;
 use OCA\Jukebox\Db\PodcastEpisode;
 use OCA\Jukebox\Db\PodcastEpisodeMapper;
@@ -19,6 +20,7 @@ use OCA\Jukebox\Http\RangedFileResponse;
 use OCA\Jukebox\ResponseDefinitions;
 use OCA\Jukebox\Service\GpodderSyncService;
 use OCA\Jukebox\Service\NextEpisodePicker;
+use OCA\Jukebox\Service\Opml;
 use OCA\Jukebox\Service\PodcastDownloader;
 use OCA\Jukebox\Service\PodcastFeedParserService;
 use OCA\Jukebox\Service\PodcastRefresher;
@@ -28,6 +30,7 @@ use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\DataDisplayResponse;
+use OCP\AppFramework\Http\DataDownloadResponse;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\Response;
 use OCP\AppFramework\OCSController;
@@ -50,6 +53,8 @@ use Psr\Log\LoggerInterface;
 class PodcastController extends OCSController {
 	/** How many downloads a podcast can keep; 0 keeps all */
 	private const KEEP_LATEST_CHOICES = [0, 1, 3, 5, 10];
+	/** Thousands of podcasts fit; anything bigger isn't a subscription list */
+	private const OPML_MAX_BYTES = 2 * 1024 * 1024;
 
 	/** Seconds subscribing waits for the feed before leaving it to a queued check */
 	private const SUBSCRIBE_FETCH_TIMEOUT = 8;
@@ -175,6 +180,104 @@ class PodcastController extends OCSController {
 			$this->jobList->add(RefreshPodcastsJob::class, ['userId' => $userId, 'subscriptionId' => $subscription->getId()]);
 		}
 		return new JSONResponse(['subscription' => $this->subscriptionJson($subscription)], Http::STATUS_CREATED);
+	}
+
+	/**
+	 * Subscribe to every podcast an OPML file lists, as other podcast apps export.
+	 * Podcasts already subscribed to are left as they are. Each new one shows
+	 * right away under the file's name for it; its details and episodes are
+	 * read in the background.
+	 *
+	 * @param string $opml The OPML file's contents
+	 * @return JSONResponse<Http::STATUS_OK, array{added: int, existing: int, subscriptions: list<JukeboxPodcastSubscription>}, array{}>
+	 *                                                                                                                                   |JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED, array{error: string}, array{}>
+	 *
+	 * 200: Imported; `subscriptions` are the ones added
+	 * 400: Not an OPML file, or it lists no feeds
+	 * 401: Not signed in
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/podcasts/opml')]
+	public function importOpml(string $opml): JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
+		}
+		$userId = $user->getUID();
+		if (strlen($opml) > self::OPML_MAX_BYTES) {
+			return new JSONResponse(['error' => 'The file is too large'], Http::STATUS_BAD_REQUEST);
+		}
+		try {
+			$feeds = Opml::parse($opml);
+		} catch (\InvalidArgumentException) {
+			return new JSONResponse(['error' => 'Not an OPML file'], Http::STATUS_BAD_REQUEST);
+		}
+		if ($feeds === []) {
+			return new JSONResponse(['error' => 'The file lists no podcasts'], Http::STATUS_BAD_REQUEST);
+		}
+
+		$added = [];
+		$existing = 0;
+		foreach ($feeds as $feed) {
+			$subscription = $this->subMapper->findByUrl($userId, $feed['url']);
+			if ($subscription !== null && $subscription->getSubscribed()) {
+				$existing++;
+				continue;
+			}
+			if ($subscription === null) {
+				$subscription = new PodcastSubscription();
+				$subscription->setUrl($feed['url']);
+				$subscription->setUserId($userId);
+				$subscription->setTitle($feed['title'] ?? $feed['url']);
+				$subscription->setSubscribed(true);
+				$subscription->setUpdated(new \DateTime());
+				$this->subMapper->insert($subscription);
+			} else {
+				$subscription->setSubscribed(true);
+				$subscription->setGpodderSyncedAt(null);
+				$subscription->setUpdated(new \DateTime());
+				$this->subMapper->update($subscription);
+			}
+			$this->sendToGpodder($subscription);
+			$added[] = $subscription;
+		}
+
+		if ($added !== []) {
+			$this->jobList->add(FetchPodcastDetailsJob::class, [
+				'userId' => $userId,
+				'subscriptionIds' => array_map(fn (PodcastSubscription $s) => $s->getId(), $added),
+			]);
+		}
+		return new JSONResponse([
+			'added' => count($added),
+			'existing' => $existing,
+			'subscriptions' => array_map(fn (PodcastSubscription $s) => $this->subscriptionJson($s), $added),
+		]);
+	}
+
+	/**
+	 * Download your podcasts as an OPML file, to move them to another podcast app
+	 *
+	 * @return DataDownloadResponse<Http::STATUS_OK, 'text/x-opml', array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED, array{error: string}, array{}>
+	 *
+	 * 200: The OPML file
+	 * 401: Not signed in
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/podcasts/opml')]
+	public function exportOpml(): DataDownloadResponse|JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
+		}
+		$feeds = array_values(array_map(fn (PodcastSubscription $s) => [
+			'url' => (string)$s->getUrl(),
+			'title' => $s->getTitle() !== '' ? $s->getTitle() : null,
+		], $this->subMapper->findAllBySubscribed($user->getUID(), true)));
+		usort($feeds, fn (array $a, array $b) => strcasecmp((string)$a['title'], (string)$b['title']));
+
+		return new DataDownloadResponse(Opml::build($feeds, 'Jukebox podcasts'), 'podcasts.opml', 'text/x-opml');
 	}
 
 	/**

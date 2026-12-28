@@ -5,6 +5,7 @@
     <AddPodcastModal
       v-if="isAddModalOpen"
       @add-subscription="addSubscription"
+      @imported="addImported"
       @close="isAddModalOpen = false" />
 
     <div v-if="subscriptions.length" class="podcasts-container">
@@ -59,6 +60,16 @@
               <template #icon><Refresh :size="20" /></template>
               {{ t('jukebox', 'Refresh all') }}
             </NcButton>
+            <NcActions :aria-label="t('jukebox', 'More')">
+              <NcActionButton close-after-click @click="isAddModalOpen = true">
+                <template #icon><FileUploadOutline :size="20" /></template>
+                {{ t('jukebox', 'Import from a file (OPML)') }}
+              </NcActionButton>
+              <NcActionLink :href="opmlUrl" download="podcasts.opml">
+                <template #icon><FileDownloadOutline :size="20" /></template>
+                {{ t('jukebox', 'Export to a file (OPML)') }}
+              </NcActionLink>
+            </NcActions>
           </h4>
           <div class="podcast-sub-list">
             <PodcastSubscriptionCardItem
@@ -147,6 +158,10 @@
   import PodcastEpisodeCardItem from '@/components/media/PodcastEpisodeCardItem.vue'
   import NcButton from '@nextcloud/vue/components/NcButton'
   import Plus from '@icons/Plus.vue'
+  import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+  import NcActionLink from '@nextcloud/vue/components/NcActionLink'
+  import FileUploadOutline from '@icons/FileUploadOutline.vue'
+  import FileDownloadOutline from '@icons/FileDownloadOutline.vue'
   import type { PodcastSubscription, PodcastEpisode } from '@/models/media'
   import { useGoToPodcast } from '@/utils/routing'
   import playback, { podcastEpisodeToPlayable } from '@/composables/usePlayback'
@@ -170,6 +185,10 @@
       NcActions,
       NcActionCaption,
       NcActionRadio,
+      NcActionButton,
+      NcActionLink,
+      FileUploadOutline,
+      FileDownloadOutline,
       ViewSplitVertical,
     },
     setup() {
@@ -249,6 +268,13 @@
         }
         fetchEpisodes()
       }
+
+      const addImported = (subs: PodcastSubscription[]) => {
+        for (const sub of subs) {
+          if (!subscriptions.value.some((s) => s.id === sub.id)) subscriptions.value.push(sub)
+        }
+      }
+      const opmlUrl = `${axios.defaults.baseURL}/podcasts/opml`
 
       const removeSubscription = async (sub: PodcastSubscription) => {
         const title = sub.title || t('jukebox', 'this podcast')
@@ -330,6 +356,8 @@
         nextEpisodes,
         isAddModalOpen,
         addSubscription,
+        addImported,
+        opmlUrl,
         removeSubscription,
         openSubscription,
         playEpisode,
