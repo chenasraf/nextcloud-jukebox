@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace OCA\Jukebox\Db;
 
 use OCA\Jukebox\AppInfo\Application;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\QBMapper;
 use OCP\IDBConnection;
 use Psr\Log\LoggerInterface;
@@ -92,7 +93,11 @@ class PodcastEpisodePlayMapper extends QBMapper {
 			->orderBy('timestamp', 'DESC')
 			->setMaxResults(1);
 
-		return $this->findEntity($qb, true);
+		try {
+			return $this->findEntity($qb);
+		} catch (DoesNotExistException) {
+			return null;
+		}
 	}
 
 	/**

@@ -242,7 +242,7 @@ class PodcastController extends OCSController {
 		$results = [];
 
 		foreach ($subs as $sub) {
-			$episodes = $this->epMapper->findBySubscription($sub->getId());
+			$episodes = $this->epMapper->findBySubscription($userId, $sub->getId());
 
 			usort($episodes, fn (PodcastEpisode $a, PodcastEpisode $b)
 				=> ($a->getPubDate()?->getTimestamp() ?? 0) <=> ($b->getPubDate()?->getTimestamp() ?? 0)
