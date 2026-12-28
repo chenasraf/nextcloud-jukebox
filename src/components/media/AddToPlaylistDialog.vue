@@ -144,5 +144,15 @@
     align-items: flex-end;
     gap: 0.5rem;
     padding-bottom: 1rem;
+
+    // The field gives way, not the button: a squeezed button cuts its label short
+    > :first-child {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    > .button-vue {
+      flex-shrink: 0;
+    }
   }
 </style>
