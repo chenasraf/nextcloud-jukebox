@@ -9,6 +9,7 @@ namespace OCA\Jukebox\Controller;
 
 use OCA\Jukebox\Db\VideoMapper;
 use OCA\Jukebox\Http\RangedFileResponse;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -98,7 +99,7 @@ class VideoController extends OCSController {
 		try {
 			$video = $this->videoMapper->find($user->getUID(), (string)$id);
 			return new JSONResponse($video->jsonSerialize());
-		} catch (NotFoundException $e) {
+		} catch (DoesNotExistException) {
 			return new JSONResponse(['message' => 'Video not found'], Http::STATUS_NOT_FOUND);
 		}
 	}
@@ -141,7 +142,7 @@ class VideoController extends OCSController {
 			$mimeType = self::MIME_OVERRIDES[$extension] ?? $file->getMimeType();
 
 			return new RangedFileResponse($file, $this->request->getHeader('range'), $mimeType);
-		} catch (NotFoundException $e) {
+		} catch (DoesNotExistException|NotFoundException $e) {
 			$this->logger->error('Video file not found for ID: ' . $id, ['exception' => $e]);
 			return new JSONResponse(['message' => 'Video not found'], Http::STATUS_NOT_FOUND);
 		}
