@@ -288,10 +288,10 @@
   }
 
   // On a phone the sidebar covers the page; it stops above the player bar
-  // (160px tall, see MediaControls) so the controls stay usable
+  // (its height is published by MediaControls) so the controls stay usable
   @media (max-width: 512px) {
     #app-sidebar-vue.jukebox-sidebar {
-      bottom: 160px;
+      bottom: var(--jukebox-player-height, 160px);
       height: auto;
     }
   }
@@ -311,7 +311,6 @@
     border-top: 1px solid var(--color-border);
     background: var(--color-background-light);
     z-index: 1;
-    height: 160px;
 
     .controls {
       display: flex;

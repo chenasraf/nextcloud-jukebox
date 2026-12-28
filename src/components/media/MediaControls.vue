@@ -1,5 +1,5 @@
 <template>
-  <footer class="jukebox-player">
+  <footer ref="barRef" class="jukebox-player">
     <div class="player-main">
       <NowPlaying class="zone-now" />
 
@@ -169,7 +169,7 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, ref, computed, onBeforeUnmount, watch } from 'vue'
+  import { defineComponent, ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
   import NcButton from '@nextcloud/vue/components/NcButton'
   import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
   import rawPlayback, { type Playable } from '@/composables/usePlayback'
@@ -228,6 +228,23 @@
       const cachedDuration = ref(0)
 
       const seekbarRef = ref<HTMLElement | null>(null)
+      // The phone sidebar and the mini video player sit on top of the bar, whatever its height
+      const barRef = ref<HTMLElement | null>(null)
+      const publishHeight = (height: number) =>
+        document.documentElement.style.setProperty(
+          '--jukebox-player-height',
+          `${Math.ceil(height)}px`,
+        )
+      const barObserver = new ResizeObserver(([entry]) => {
+        if (entry)
+          publishHeight(
+            entry.borderBoxSize?.[0]?.blockSize ?? entry.target.getBoundingClientRect().height,
+          )
+      })
+      onMounted(() => {
+        if (barRef.value) barObserver.observe(barRef.value)
+      })
+      onBeforeUnmount(() => barObserver.disconnect())
       let lastPointerX = 0
 
       const playback = {
@@ -261,7 +278,6 @@
       }
 
       function startSeek(event: PointerEvent) {
-        console.log('Seek start')
         isDragging.value = true
         cachedDuration.value = playback.duration.value
         updateSeekPosition(event)
@@ -272,13 +288,11 @@
       function applySeek() {
         if (cachedDuration.value <= 0) return
         const newTime = seekPercent.value * cachedDuration.value
-        console.log(`Seek commit to ${newTime.toFixed(2)}s (of ${cachedDuration.value}s)`)
         playback.setSeek(newTime)
       }
 
       function stopSeek() {
         if (!isDragging.value) return
-        console.log('Seek end')
         applySeek()
         isDragging.value = false
         window.removeEventListener('pointermove', updateSeekPosition)
@@ -336,6 +350,7 @@
       }
 
       return {
+        barRef,
         rawPlayback,
         spoken,
         speed,
@@ -375,11 +390,12 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 0.5rem;
+    // As tall as its contents, plus the phone's home indicator where there is one
+    padding: 0.5rem 0.5rem max(0.25rem, env(safe-area-inset-bottom));
+    gap: 0.25rem;
     border-top: 1px solid var(--color-border);
     background: var(--color-background-light);
     z-index: 1;
-    height: 160px;
     // NowPlaying narrows with the bar, not the window, since a sidebar can sit beside it
     container: jukebox-player / inline-size;
 
@@ -451,6 +467,36 @@
 
     .jukebox-player .controls .play-button {
       --button-size: 44px;
+    }
+  }
+
+  // Phones: now playing gets a row of its own, then the transport at the start
+  // and the toggles at the end. The toggles move to their own row as a group
+  // when the two don't fit, rather than squeezing the transport
+  @container jukebox-player (max-width: 512px) {
+    .jukebox-player .player-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      row-gap: 0.25rem;
+      padding: 0;
+    }
+
+    .jukebox-player .zone-now {
+      flex: 1 0 100%;
+    }
+
+    .jukebox-player .zone-transport {
+      flex: 0 0 auto;
+    }
+
+    .jukebox-player .zone-end {
+      flex: 0 0 auto;
+      margin-inline-start: auto;
+    }
+
+    .jukebox-player .seekbar-row {
+      padding: 0;
     }
   }
 
