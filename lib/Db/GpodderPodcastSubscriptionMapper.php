@@ -121,6 +121,61 @@ class GpodderPodcastSubscriptionMapper extends QBMapper {
 		return array_values($this->findEntities($qb));
 	}
 
+	/**
+	 * Create or update the user's row for a feed. Written with the query builder
+	 * so `subscribed = false` is stored even on a new row, which an entity
+	 * insert would skip as an unchanged default.
+	 *
+	 * @param string $updated "Y-m-d H:i:s" in UTC; clients read changes since a time from it
+	 * @return int The row's id
+	 */
+	public function upsert(string $userId, string $url, bool $subscribed, string $updated): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id')->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->eq('url', $qb->createNamedParameter($url)))
+			->setMaxResults(1);
+		$result = $qb->executeQuery();
+		$id = $result->fetchOne();
+		$result->closeCursor();
+
+		if ($id !== false) {
+			$update = $this->db->getQueryBuilder();
+			$update->update($this->getTableName())
+				->set('subscribed', $update->createNamedParameter($subscribed, IQueryBuilder::PARAM_BOOL))
+				->set('updated', $update->createNamedParameter($updated))
+				->where($update->expr()->eq('id', $update->createNamedParameter((int)$id, IQueryBuilder::PARAM_INT)))
+				->executeStatement();
+			return (int)$id;
+		}
+
+		$insert = $this->db->getQueryBuilder();
+		$insert->insert($this->getTableName())
+			->values([
+				'user_id' => $insert->createNamedParameter($userId),
+				'url' => $insert->createNamedParameter($url),
+				'subscribed' => $insert->createNamedParameter($subscribed, IQueryBuilder::PARAM_BOOL),
+				'updated' => $insert->createNamedParameter($updated),
+			])
+			->executeStatement();
+		return $insert->getLastInsertId();
+	}
+
+	/**
+	 * Whether the user has any row for this feed in gpoddersync
+	 */
+	public function hasUrl(string $userId, string $url): bool {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id')->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->eq('url', $qb->createNamedParameter($url)))
+			->setMaxResults(1);
+		$result = $qb->executeQuery();
+		$found = $result->fetchOne() !== false;
+		$result->closeCursor();
+		return $found;
+	}
+
 	public function findAllByUserId(string $userId): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')

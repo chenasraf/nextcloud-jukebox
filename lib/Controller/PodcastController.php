@@ -17,6 +17,7 @@ use OCA\Jukebox\Db\PodcastSubscriptionMapper;
 use OCA\Jukebox\Http\DataUrlImage;
 use OCA\Jukebox\Http\RangedFileResponse;
 use OCA\Jukebox\ResponseDefinitions;
+use OCA\Jukebox\Service\GpodderSyncService;
 use OCA\Jukebox\Service\NextEpisodePicker;
 use OCA\Jukebox\Service\PodcastFeedParserService;
 use OCA\Jukebox\Service\SettingsService;
@@ -60,6 +61,7 @@ class PodcastController extends OCSController {
 		private IMimeTypeDetector $mimeTypeDetector,
 		private NextEpisodePicker $nextEpisodePicker,
 		private IURLGenerator $urlGenerator,
+		private GpodderSyncService $gpodderSync,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -118,9 +120,13 @@ class PodcastController extends OCSController {
 		$now = new \DateTime();
 
 		if ($existing !== null) {
+			if (!$existing->getSubscribed()) {
+				$existing->setGpodderSyncedAt(null);
+			}
 			$existing->setSubscribed(true);
 			$existing->setUpdated($now);
 			$this->subMapper->update($existing);
+			$this->sendToGpodder($existing);
 
 			$this->logger->info('Podcast subscription updated', ['url' => $url, 'userId' => $userId]);
 			return new JSONResponse(['subscription' => $this->subscriptionJson($existing)], Http::STATUS_OK);
@@ -150,6 +156,7 @@ class PodcastController extends OCSController {
 		$subscription->setImage($imageBase64);
 
 		$this->subMapper->insert($subscription);
+		$this->sendToGpodder($subscription);
 		$this->logger->info('Podcast subscription created', ['url' => $url, 'userId' => $userId]);
 		$this->jobList->add(FetchPodcastEpisodesTask::class, ['userId' => $userId, 'subscriptionId' => $subscription->getId()]);
 		return new JSONResponse(['subscription' => $this->subscriptionJson($subscription)], Http::STATUS_CREATED);
@@ -183,9 +190,13 @@ class PodcastController extends OCSController {
 			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
 		}
 
+		if ($subscription->getSubscribed()) {
+			$subscription->setGpodderSyncedAt(null);
+		}
 		$subscription->setSubscribed(false);
 		$subscription->setUpdated(new \DateTime());
 		$this->subMapper->update($subscription);
+		$this->sendToGpodder($subscription);
 
 		return new JSONResponse(['status' => 'ok'], Http::STATUS_OK);
 	}
@@ -433,6 +444,21 @@ class PodcastController extends OCSController {
 		// The URL carries a version of the image, so a changed cover gets a new URL
 		$response->cacheFor(7 * 24 * 3600, false, true);
 		return $response;
+	}
+
+	/**
+	 * Mirror a subscription change to gPodder Sync. The Jukebox change is
+	 * already saved; if this fails it stays marked unsent and the next sync
+	 * sends it, so the request still succeeds.
+	 */
+	private function sendToGpodder(PodcastSubscription $sub): void {
+		try {
+			$this->gpodderSync->pushSubscription($sub);
+		} catch (\Throwable $e) {
+			$this->logger->error('Could not send a subscription to gpoddersync', [
+				'userId' => $sub->getUserId(), 'url' => $sub->getUrl(), 'exception' => $e,
+			]);
+		}
 	}
 
 	/**

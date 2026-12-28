@@ -99,6 +99,19 @@ class PodcastSubscriptionMapper extends QBMapper {
 	}
 
 	/**
+	 * A user's subscriptions whose subscribed state hasn't reached gPodder Sync yet
+	 *
+	 * @return list<PodcastSubscription>
+	 */
+	public function findGpodderUnsent(string $userId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->isNull('gpodder_synced_at'));
+		return array_values($this->findEntities($qb));
+	}
+
+	/**
 	 * Find all podcast metadata entries that have not been fetched yet (by missing title)
 	 *
 	 * @return PodcastSubscription[]

@@ -28,6 +28,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setUpdated(\DateTimeInterface $dt)
  * @method string getEpisodeOrder()
  * @method void setEpisodeOrder(string $order)
+ * @method int|null getGpodderSyncedAt()
+ * @method void setGpodderSyncedAt(?int $time)
  */
 class PodcastSubscription extends Entity implements JsonSerializable {
 	public const ORDER_NEWEST = 'newest';
@@ -43,6 +45,8 @@ class PodcastSubscription extends Entity implements JsonSerializable {
 	protected ?string $image = null;
 	protected bool $subscribed = true;
 	protected string $episodeOrder = self::ORDER_NEWEST;
+	/** When the subscribed state last reached gPodder Sync; null while a change is unsent */
+	protected ?int $gpodderSyncedAt = null;
 	protected ?\DateTimeInterface $updated = null;
 
 	public function __construct() {
@@ -56,6 +60,7 @@ class PodcastSubscription extends Entity implements JsonSerializable {
 		$this->addType('subscribed', 'boolean');
 		$this->addType('updated', 'datetime');
 		$this->addType('episodeOrder', 'string');
+		$this->addType('gpodderSyncedAt', 'integer');
 	}
 
 	public function jsonSerialize(): array {

@@ -22,6 +22,7 @@ use OCP\App\IAppManager;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IConfig;
+use OCP\IUser;
 use OCP\IUserManager;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -46,6 +47,8 @@ class GpodderSyncServiceTest extends TestCase {
 	private PodcastSubscriptionWriterService&MockObject $subWriter;
 	private PodcastEpisodeWriterService&MockObject $epWriter;
 	private LoggerInterface&MockObject $logger;
+	private IAppManager&MockObject $appManager;
+	private bool $gpodderEnabled = true;
 	private PodcastFeedParserService&MockObject $parser;
 	private IConfig&MockObject $config;
 
@@ -110,7 +113,8 @@ class GpodderSyncServiceTest extends TestCase {
 		$this->parser = $parser;
 		$this->config = $config;
 		$this->logger = $this->createMock(LoggerInterface::class);
-
+		$this->appManager = $this->createMock(IAppManager::class);
+		$this->appManager->method('isEnabledForUser')->willReturnCallback(fn () => $this->gpodderEnabled);
 	}
 
 	public function testASubscriptionFromThePhoneIsCreatedAndLinked(): void {
@@ -238,13 +242,79 @@ class GpodderSyncServiceTest extends TestCase {
 		$this->assertSame('1000', $this->prefs[GpodderSyncService::ACTIONS_MARKER]);
 	}
 
+	public function testSubscribingInJukeboxWritesTheGpodderRowAndLinksIt(): void {
+		$sub = $this->jukeboxSub(1, self::FEED, gpodderId: null);
+		$sub->setGpodderSyncedAt(null);
+		// 1_800_000_000 is 2027-01-15 08:00:00 UTC
+		$this->gpSubs->expects($this->once())->method('upsert')->with(self::USER, self::FEED, true, '2027-01-15 08:00:00')->willReturn(42);
+		$this->subs->expects($this->once())->method('update');
+
+		$this->service()->pushSubscription($sub);
+
+		$this->assertSame(42, $sub->getSubscriptionId());
+		$this->assertSame(1_800_000_000, $sub->getGpodderSyncedAt());
+	}
+
+	public function testUnsubscribingAFeedGpodderNeverHadWritesNothingThere(): void {
+		$sub = $this->jukeboxSub(1, self::FEED, gpodderId: null);
+		$sub->setSubscribed(false);
+		$this->gpSubs->method('hasUrl')->willReturn(false);
+		$this->gpSubs->expects($this->never())->method('upsert');
+
+		$this->service()->pushSubscription($sub);
+
+		$this->assertSame(1_800_000_000, $sub->getGpodderSyncedAt());
+	}
+
+	public function testUnsubscribingAFeedGpodderHasMarksItRemovedThere(): void {
+		$sub = $this->jukeboxSub(1, self::FEED, gpodderId: 7);
+		$sub->setSubscribed(false);
+		$this->gpSubs->method('hasUrl')->willReturn(true);
+		$this->gpSubs->expects($this->once())->method('upsert')->with(self::USER, self::FEED, false, $this->anything())->willReturn(7);
+
+		$this->service()->pushSubscription($sub);
+	}
+
+	public function testNothingIsSentWhenGpodderSyncIsOff(): void {
+		$this->gpodderEnabled = false;
+		$sub = $this->jukeboxSub(1, self::FEED, gpodderId: null);
+		$this->gpSubs->expects($this->never())->method('upsert');
+		$this->subs->expects($this->never())->method('update');
+
+		$this->service()->pushSubscription($sub);
+
+		$this->assertNull($sub->getGpodderSyncedAt());
+	}
+
+	public function testUnsentSubscriptionsGoOutOnSyncAndFailuresWaitForTheNextRun(): void {
+		$failing = $this->jukeboxSub(1, 'https://broken.example/feed', gpodderId: null);
+		$working = $this->jukeboxSub(2, self::FEED, gpodderId: null);
+		$this->subs->method('findGpodderUnsent')->willReturn([$failing, $working]);
+		$this->gpSubs->method('upsert')->willReturnCallback(function (string $uid, string $url) {
+			if ($url === 'https://broken.example/feed') {
+				throw new \RuntimeException('no such table');
+			}
+			return 9;
+		});
+		$this->gpSubs->method('findChangedSince')->willReturn([]);
+		$this->logger->expects($this->atLeastOnce())->method('error');
+
+		$result = $this->service()->syncUser(self::USER);
+
+		$this->assertSame(1, $result->subscriptionsSent);
+		$this->assertNull($failing->getGpodderSyncedAt());
+		$this->assertSame(1_800_000_000, $working->getGpodderSyncedAt());
+	}
+
 	private function service(): GpodderSyncService {
 		$time = $this->createMock(ITimeFactory::class);
 		$time->method('getTime')->willReturn(1_800_000_000);
+		$users = $this->createMock(IUserManager::class);
+		$users->method('get')->willReturn($this->createMock(IUser::class));
 		return new GpodderSyncService(
 			$this->logger,
-			$this->createMock(IAppManager::class),
-			$this->createMock(IUserManager::class),
+			$this->appManager,
+			$users,
 			$this->config,
 			$time,
 			$this->subs,

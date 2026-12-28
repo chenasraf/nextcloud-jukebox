@@ -16,6 +16,8 @@ final class GpodderSyncResult {
 		public readonly int $actionsImported,
 		/** Progress for podcasts whose episodes aren't in Jukebox yet; tried again next run */
 		public readonly int $actionsDeferred,
+		/** Jukebox subscription changes sent to gpoddersync */
+		public readonly int $subscriptionsSent = 0,
 	) {
 	}
 }

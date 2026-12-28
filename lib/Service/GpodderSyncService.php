@@ -86,9 +86,60 @@ class GpodderSyncService {
 	 * @param bool $full Ignore the markers and look at every row; duplicates are still skipped
 	 */
 	public function syncUser(string $userId, bool $full = false): GpodderSyncResult {
+		// Sent first, so a change made in Jukebox isn't undone by an older phone row
+		$subscriptionsSent = $this->pushPendingSubscriptions($userId);
 		$subscriptionsChanged = $this->syncSubscriptions($userId, $full);
 		[$imported, $deferred] = $this->syncEpisodeActions($userId, $full);
-		return new GpodderSyncResult($subscriptionsChanged, $imported, $deferred);
+		return new GpodderSyncResult($subscriptionsChanged, $imported, $deferred, $subscriptionsSent);
+	}
+
+	/**
+	 * Send a subscription's subscribed state to gpoddersync, linking the two.
+	 * Does nothing when gpoddersync isn't enabled for its user.
+	 *
+	 * @throws \Throwable When gpoddersync's table can't be written; the
+	 *                    subscription stays unsent for the next sync
+	 */
+	public function pushSubscription(PodcastSubscription $sub): void {
+		$userId = (string)$sub->getUserId();
+		if (!$this->isAvailable($this->userManager->get($userId))) {
+			return;
+		}
+
+		$url = (string)$sub->getUrl();
+		// An unsubscribed feed gpodder never had has nothing to remove there
+		if ($sub->getSubscribed() || $this->gpSubMapper->hasUrl($userId, $url)) {
+			$now = $this->time->getTime();
+			$gpodderId = $this->gpSubMapper->upsert($userId, $url, $sub->getSubscribed(), gmdate('Y-m-d H:i:s', $now));
+			$sub->setSubscriptionId($gpodderId);
+		}
+		$sub->setGpodderSyncedAt($this->time->getTime());
+		$this->subMapper->update($sub);
+	}
+
+	/**
+	 * @return int Subscriptions sent
+	 */
+	private function pushPendingSubscriptions(string $userId): int {
+		try {
+			$pending = $this->subMapper->findGpodderUnsent($userId);
+		} catch (\Throwable $e) {
+			$this->logger->error('Could not list subscriptions to send to gpoddersync', ['userId' => $userId, 'exception' => $e]);
+			return 0;
+		}
+
+		$sent = 0;
+		foreach ($pending as $sub) {
+			try {
+				$this->pushSubscription($sub);
+				$sent++;
+			} catch (\Throwable $e) {
+				$this->logger->error('Could not send a subscription to gpoddersync', [
+					'userId' => $userId, 'url' => $sub->getUrl(), 'table' => 'gpodder_subscriptions', 'exception' => $e,
+				]);
+			}
+		}
+		return $sent;
 	}
 
 	private function syncSubscriptions(string $userId, bool $full): int {
@@ -137,12 +188,14 @@ class GpodderSyncService {
 		$gpodderId = $row->getId();
 		$sub = $this->findJukeboxSubscription($userId, $gpodderId, $row->getUrl());
 
+		// Changes that come from gpodder are already there: mark them sent so they don't echo back
 		if (!$row->getSubscribed()) {
 			if ($sub === null || !$sub->getSubscribed()) {
 				return false;
 			}
 			$sub->setSubscribed(false);
 			$sub->setSubscriptionId($gpodderId);
+			$sub->setGpodderSyncedAt($this->time->getTime());
 			$this->subMapper->update($sub);
 			return true;
 		}
@@ -162,6 +215,7 @@ class GpodderSyncService {
 			$changed = true;
 		}
 		if ($changed) {
+			$sub->setGpodderSyncedAt($this->time->getTime());
 			$this->subMapper->update($sub);
 		}
 		return $changed;
@@ -188,6 +242,7 @@ class GpodderSyncService {
 		$sub->setTitle('');
 		$sub->setSubscribed(true);
 		$sub->setUpdated(new \DateTime('@' . $this->time->getTime()));
+		$sub->setGpodderSyncedAt($this->time->getTime());
 		$sub = $this->subMapper->insert($sub);
 
 		try {
