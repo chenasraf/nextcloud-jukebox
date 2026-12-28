@@ -67,6 +67,18 @@ class TrackMapperTest extends TestCase {
 		$this->assertSame('data:image/jpeg;base64,' . base64_encode(self::ART), $artists[0]['cover']);
 	}
 
+	public function testGroupedArtistsFallBackToTheTrackArtist(): void {
+		$track = $this->track('/' . self::USER . '/files/Music/a.mp3');
+		$track->setAlbumArtist('');
+		$track->setArtist('Only Track Artist');
+		$track->setAlbumArt(null);
+		$this->mapper->insert($track);
+
+		$artists = $this->mapper->listGroupedArtists(self::USER);
+
+		$this->assertSame([['name' => 'Only Track Artist', 'cover' => null, 'genre' => null]], $artists);
+	}
+
 	public function testDeleteMissingRemovesOnlyUnseenTracks(): void {
 		$kept = $this->mapper->insert($this->track('/' . self::USER . '/files/Music/kept.mp3'));
 		$this->mapper->insert($this->track('/' . self::USER . '/files/Music/deleted.mp3'));

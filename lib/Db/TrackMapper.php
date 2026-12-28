@@ -173,11 +173,14 @@ class TrackMapper extends QBMapper {
 		$qb = $this->db->getQueryBuilder();
 		$expr = $qb->expr();
 
+		// The scanner stores a missing album artist as '', so fall back on that too
 		$qb->selectAlias(
-			$qb->createFunction('COALESCE(`album_artist`, `artist`)'),
+			$qb->createFunction("COALESCE(NULLIF(`album_artist`, ''), `artist`)"),
 			'name'
 		)
-			->selectAlias($qb->createFunction('MIN(`album_art`)'), 'album_art')
+			// Aggregating the blob itself fails on PostgreSQL before 18 (no min(bytea)),
+			// so pick a row id here and load the covers in a second query
+			->selectAlias($qb->createFunction('MIN(CASE WHEN `album_art` IS NOT NULL THEN `id` END)'), 'art_id')
 			->selectAlias($qb->createFunction('MIN(`genre`)'), 'genre')
 			->from($this->getTableName())
 			->where(
@@ -191,18 +194,37 @@ class TrackMapper extends QBMapper {
 			->groupBy('name');
 
 		$stmt = $qb->executeQuery();
-		$results = [];
-
-		while ($row = $stmt->fetch()) {
-			$results[] = [
-				'name' => $row['name'],
-				'cover' => $this->getImageBlobBase64($row['album_art']),
-				'genre' => $row['genre'] ?? null,
-			];
-		}
-
+		$rows = $stmt->fetchAll();
 		$stmt->closeCursor();
-		return $results;
+
+		$artIds = array_values(array_filter(array_map(fn (array $row) => $row['art_id'] === null ? null : (int)$row['art_id'], $rows)));
+		$covers = $this->findAlbumArtByIds($artIds);
+
+		return array_map(fn (array $row) => [
+			'name' => (string)$row['name'],
+			'cover' => $row['art_id'] === null ? null : $this->getImageBlobBase64($covers[(int)$row['art_id']] ?? null),
+			'genre' => $row['genre'] ?? null,
+		], $rows);
+	}
+
+	/**
+	 * @param list<int> $ids
+	 * @return array<int, string|resource> Album art by track id
+	 */
+	private function findAlbumArtByIds(array $ids): array {
+		$covers = [];
+		foreach (array_chunk($ids, 1000) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('id', 'album_art')
+				->from($this->getTableName())
+				->where($qb->expr()->in('id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			$result = $qb->executeQuery();
+			while ($row = $result->fetch()) {
+				$covers[(int)$row['id']] = $row['album_art'];
+			}
+			$result->closeCursor();
+		}
+		return $covers;
 	}
 
 	/**
