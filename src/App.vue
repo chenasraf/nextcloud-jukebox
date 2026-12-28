@@ -5,15 +5,12 @@
         <NcAppNavigationSearch v-model="searchValue" label="Search…" />
       </template>
       <template #list>
-        <NcAppNavigationItem name="Tracks" :to="{ path: '/tracks' }">
+        <NcAppNavigationItem name="Tracks" :to="{ path: '/tracks' }" :active="isSection('/tracks')">
           <template #icon>
             <Music :size="20" />
           </template>
         </NcAppNavigationItem>
-        <NcAppNavigationItem
-          name="Albums"
-          :to="{ path: '/albums' }"
-          :active="isPrefixRoute('/albums')">
+        <NcAppNavigationItem name="Albums" :to="{ path: '/albums' }" :active="isSection('/albums')">
           <template #icon>
             <Album :size="20" />
           </template>
@@ -21,12 +18,12 @@
         <NcAppNavigationItem
           name="Artists"
           :to="{ path: '/artists' }"
-          :active="isPrefixRoute('/artists')">
+          :active="isSection('/artists')">
           <template #icon>
             <AccountMusic :size="20" />
           </template>
         </NcAppNavigationItem>
-        <NcAppNavigationItem name="Genres" :to="{ path: '/genres' }">
+        <NcAppNavigationItem name="Genres" :to="{ path: '/genres' }" :active="isSection('/genres')">
           <template #icon>
             <Tag :size="20" />
           </template>
@@ -34,28 +31,25 @@
         <NcAppNavigationItem
           name="Podcasts"
           :to="{ path: '/podcasts' }"
-          :active="isPrefixRoute('/podcasts')">
+          :active="isSection('/podcasts')">
           <template #icon>
             <Podcast :size="20" />
           </template>
         </NcAppNavigationItem>
-        <NcAppNavigationItem name="Audiobooks" :to="{ path: '/audiobooks' }">
+        <NcAppNavigationItem
+          name="Audiobooks"
+          :to="{ path: '/audiobooks' }"
+          :active="isSection('/audiobooks')">
           <template #icon>
             <Book :size="20" />
           </template>
         </NcAppNavigationItem>
-        <NcAppNavigationItem
-          name="Videos"
-          :to="{ path: '/videos' }"
-          :active="isPrefixRoute('/videos')">
+        <NcAppNavigationItem name="Videos" :to="{ path: '/videos' }" :active="isSection('/videos')">
           <template #icon>
             <Filmstrip :size="20" />
           </template>
         </NcAppNavigationItem>
-        <NcAppNavigationItem
-          name="Radio"
-          :to="{ path: '/radio' }"
-          :active="isPrefixRoute('/radio')">
+        <NcAppNavigationItem name="Radio" :to="{ path: '/radio' }" :active="isSection('/radio')">
           <template #icon>
             <RadioTower :size="20" />
           </template>
@@ -146,7 +140,10 @@
       const route = useRoute()
       const isRouterLoading = ref(true)
 
-      const isPrefixRoute = (prefix: string) => route.path.startsWith(prefix)
+      // A section is active on its own page and on the detail pages that name it as
+      // their parent; a bare prefix match would also catch e.g. /albumsfoo
+      const isSection = (root: string) =>
+        route.path === root || route.meta.parent === root || route.path.startsWith(`${root}/`)
 
       router.beforeEach(() => {
         isRouterLoading.value = true
@@ -172,7 +169,7 @@
       return {
         searchValue: '',
         isRouterLoading,
-        isPrefixRoute,
+        isSection,
       }
     },
   })
@@ -180,74 +177,74 @@
 
 <style scoped lang="scss">
   #jukebox-main {
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  overflow: hidden;
-}
-
-#jukebox-router {
-  flex: 1;
-  overflow-y: auto;
-  padding: 1rem;
-}
-
-.jukebox-player {
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 0.5rem;
-  border-top: 1px solid var(--color-border);
-  background: var(--color-background-light);
-  z-index: 1;
-  height: 160px;
-
-  .controls {
     display: flex;
-    gap: 1rem;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  #jukebox-router {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem;
+  }
+
+  .jukebox-player {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
     align-items: center;
+    padding: 0.5rem;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-background-light);
+    z-index: 1;
+    height: 160px;
 
-    button {
-      border-radius: 50%;
-      height: var(--button-size) !important;
-      width: var(--button-size) !important;
+    .controls {
       display: flex;
+      gap: 1rem;
       align-items: center;
-      justify-content: center;
-    }
 
-    .play-button {
-      --button-size: 3.5rem;
+      button {
+        border-radius: 50%;
+        height: var(--button-size) !important;
+        width: var(--button-size) !important;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
 
-      font-size: 1.25rem;
+      .play-button {
+        --button-size: 3.5rem;
+
+        font-size: 1.25rem;
+      }
     }
   }
-}
 
-.seekbar-row {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  padding: 0 1rem;
-  gap: 0.5rem;
-}
+  .seekbar-row {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 0 1rem;
+    gap: 0.5rem;
+  }
 
-.seekbar {
-  flex: 1;
-}
+  .seekbar {
+    flex: 1;
+  }
 
-.time {
-  font-size: 0.85rem;
-  width: 3rem;
-  text-align: center;
-  color: var(--color-text-light);
-}
+  .time {
+    font-size: 0.85rem;
+    width: 3rem;
+    text-align: center;
+    color: var(--color-text-light);
+  }
 
-.router-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-}
+  .router-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+  }
 </style>
