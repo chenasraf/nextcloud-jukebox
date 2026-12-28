@@ -38,6 +38,16 @@
         <PossiblyUnusedProperty errorLevel="suppress" />
         <PossiblyUnusedReturnValue errorLevel="suppress" />
         <PossiblyUnusedParam errorLevel="suppress" />
+        <!--
+            OCP's types differ across server versions: QBMapper::findEntities()
+            returns a list on newer ones and an array on older ones, so the
+            array_values() older versions need is "redundant" on newer ones.
+        -->
+        <RedundantFunctionCall errorLevel="suppress" />
+        <!-- Entity::$id is populated by the mapper, never a constructor -->
+        <PropertyNotSetInConstructor errorLevel="suppress" />
+        <!-- Unit tests mock mappers and services, and PHPUnit cannot mock final classes -->
+        <ClassMustBeFinal errorLevel="suppress" />
     </issueHandlers>
 	<extraFiles>
 		<directory name="vendor"/>
