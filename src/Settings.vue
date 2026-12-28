@@ -119,7 +119,6 @@
   import { axios } from './axios'
   import { t } from '@nextcloud/l10n'
   import { getFilePickerBuilder } from '@nextcloud/dialogs'
-  import '@nextcloud/dialogs/style.css'
 
   export default {
     name: 'JukeboxUserSettings',
@@ -236,28 +235,28 @@
 
 <style scoped>
   #jukebox-user-settings {
-  h2 {
-    margin-top: 0;
-  }
+    h2 {
+      margin-top: 0;
+    }
 
-  .submit-buttons {
-    margin-top: 16px;
-  }
+    .submit-buttons {
+      margin-top: 16px;
+    }
 
-  .input-with-button {
-    display: flex;
-    align-items: flex-end;
-    gap: 8px;
-  }
+    .input-with-button {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+    }
 
-  .folder-button {
-    flex-shrink: 0;
-  }
+    .folder-button {
+      flex-shrink: 0;
+    }
 
-  .sections {
-    display: flex;
-    flex-direction: column;
-    gap: 2rem;
+    .sections {
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+    }
   }
-}
 </style>
