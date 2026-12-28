@@ -20,6 +20,10 @@ use OCP\AppFramework\Db\Entity;
  * @method void setTrackNumber(?int $trackNumber)
  * @method int|null getDiscNumber()
  * @method void setDiscNumber(?int $discNumber)
+ * @method float|null getReplaygainTrack()
+ * @method void setReplaygainTrack(?float $replaygainTrack)
+ * @method float|null getReplaygainAlbum()
+ * @method void setReplaygainAlbum(?float $replaygainAlbum)
  * @method string|null getArtist()
  * @method void setArtist(?string $artist)
  * @method string|null getAlbum()
@@ -52,6 +56,8 @@ class Track extends Entity implements JsonSerializable {
 	protected ?string $title = null;
 	protected ?int $trackNumber = null;
 	protected ?int $discNumber = null;
+	protected ?float $replaygainTrack = null;
+	protected ?float $replaygainAlbum = null;
 	protected ?string $artist = null;
 	protected ?string $album = null;
 	protected ?string $albumArtist = null;
@@ -70,6 +76,8 @@ class Track extends Entity implements JsonSerializable {
 		$this->addType('title', 'string');
 		$this->addType('trackNumber', 'int');
 		$this->addType('discNumber', 'integer');
+		$this->addType('replaygainTrack', 'float');
+		$this->addType('replaygainAlbum', 'float');
 		$this->addType('artist', 'string');
 		$this->addType('album', 'string');
 		$this->addType('albumArtist', 'string');
@@ -114,6 +122,8 @@ class Track extends Entity implements JsonSerializable {
 			'title' => $this->title,
 			'trackNumber' => $this->trackNumber,
 			'discNumber' => $this->discNumber,
+			'replayGainTrack' => $this->replaygainTrack,
+			'replayGainAlbum' => $this->replaygainAlbum,
 			'artist' => $this->artist,
 			'album' => $this->album,
 			'albumArtist' => $this->albumArtist,

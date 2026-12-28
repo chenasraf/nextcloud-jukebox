@@ -51,6 +51,25 @@ final class TrackTags {
 	}
 
 	/**
+	 * ReplayGain adjustment in dB for the track or its album, as getID3 read it
+	 * from the format's own tags, else from a REPLAYGAIN_*_GAIN text tag
+	 *
+	 * @param 'track'|'album' $kind
+	 */
+	public function replayGain(string $kind): ?float {
+		/** @var mixed $adjustment */
+		$adjustment = $this->info['replay_gain'][$kind]['adjustment'] ?? null;
+		if (is_int($adjustment) || is_float($adjustment)) {
+			return round((float)$adjustment, 2);
+		}
+		$text = $this->text('replaygain_' . $kind . '_gain', 'REPLAYGAIN_' . strtoupper($kind) . '_GAIN');
+		if ($text === null || preg_match('/^\s*([+-]?\d+(?:\.\d+)?)/', $text, $m) !== 1) {
+			return null;
+		}
+		return round((float)$m[1], 2);
+	}
+
+	/**
 	 * The number in a position tag: "3", "3/12" or "03" are all 3
 	 */
 	public static function position(?string $value): ?int {

@@ -26,6 +26,9 @@ class SettingsService {
 		'download_podcast_episodes',
 		'podcasts_layout',
 		'podcasts_order',
+		'music_transition',
+		'crossfade_seconds',
+		'replay_gain',
 	];
 
 	/**
@@ -36,6 +39,11 @@ class SettingsService {
 	public const CHOICES = [
 		'podcasts_layout' => ['columns', 'stacked'],
 		'podcasts_order' => ['podcasts-first', 'episodes-first'],
+		// How one song gives way to the next: straight on, or fading across
+		'music_transition' => ['gapless', 'crossfade'],
+		'crossfade_seconds' => ['4', '2', '6', '8', '12'],
+		// Album gain keeps an album's own loud and quiet songs; it uses track gain where a song has no album gain
+		'replay_gain' => ['album', 'track', 'off'],
 	];
 
 	public function __construct(

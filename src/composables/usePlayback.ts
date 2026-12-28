@@ -37,7 +37,47 @@ export function toPlayable<T extends Track | PodcastEpisode | RadioStation | Pla
   throw new Error('Unsupported media type')
 }
 
-const audio = new Audio()
+// Two elements, so the next song can load while one plays and take over the
+// moment it ends, or fade in over it. `audio` is whichever one is playing.
+const players = [new Audio(), new Audio()]
+for (const el of players) el.preload = 'auto'
+let audio = players[0]!
+
+/** The listener's own volume and mute, kept between visits */
+const VOLUME_KEY = 'jukebox.volume'
+const MUTED_KEY = 'jukebox.muted'
+const storedVolume = Number(localStorage.getItem(VOLUME_KEY) ?? '1')
+const volume = ref(Number.isFinite(storedVolume) ? Math.min(1, Math.max(0, storedVolume)) : 1)
+const muted = ref(localStorage.getItem(MUTED_KEY) === '1')
+/** Each element's level before the listener's volume: ReplayGain times any fade */
+const levels = new WeakMap<HTMLAudioElement, number>()
+
+function setLevel(el: HTMLAudioElement, level: number) {
+  levels.set(el, level)
+  el.volume = Math.min(1, Math.max(0, level * volume.value))
+}
+
+function setVolume(value: number) {
+  volume.value = Math.min(1, Math.max(0, value))
+  if (volume.value > 0) muted.value = false
+}
+
+function toggleMute() {
+  muted.value = !muted.value
+}
+
+watch(volume, (value) => {
+  localStorage.setItem(VOLUME_KEY, String(value))
+  for (const el of players) setLevel(el, levels.get(el) ?? 1)
+})
+watch(
+  muted,
+  (value) => {
+    localStorage.setItem(MUTED_KEY, value ? '1' : '0')
+    for (const el of players) el.muted = value
+  },
+  { immediate: true },
+)
 const isPlaying = ref(false)
 const queue = ref<Playable[]>([])
 const currentIndex = ref(-1)
@@ -130,7 +170,8 @@ let lastAudiobookSave = 0
  */
 function saveAudiobookProgress(media: Playable | null, keepalive = false) {
   if (!media || media.type !== 'audiobook') return
-  if (awaitingSeekResume.value || audio.readyState === 0 || audio.src !== getStreamUrl(media)) return
+  if (awaitingSeekResume.value || audio.readyState === 0 || audio.src !== getStreamUrl(media))
+    return
 
   lastAudiobookSave = Date.now()
   const url = `${axios.defaults.baseURL}/audiobooks/${media.bookId}/progress`
@@ -186,6 +227,9 @@ async function getStartPosition(media: Playable): Promise<number> {
 }
 
 async function playMedia(media: Playable) {
+  finishFade()
+  releaseStandby()
+  void loadPlaybackSettings()
   const index = queue.value.findIndex((item) => item.id === media.id && item.type === media.type)
 
   if (index !== -1) {
@@ -208,6 +252,7 @@ async function playMedia(media: Playable) {
   if (audio.src !== src || media.type === 'radio') {
     audio.pause()
     resumePosition.value = await getStartPosition(media)
+    setLevel(audio, gainFor(media))
     audio.src = src
     audio.load()
   } else {
@@ -223,6 +268,164 @@ async function playMedia(media: Playable) {
   }
 
   duration.value = typeof media.duration === 'number' ? media.duration : 0
+}
+
+interface PlaybackSettings {
+  transition: 'gapless' | 'crossfade'
+  crossfadeSeconds: number
+  replayGain: 'album' | 'track' | 'off'
+}
+const playbackSettings: PlaybackSettings = {
+  transition: 'gapless',
+  crossfadeSeconds: 4,
+  replayGain: 'album',
+}
+let settingsLoaded: Promise<void> | null = null
+
+/** Read the playback settings once per page, and again when the page comes back into view */
+function loadPlaybackSettings(force = false): Promise<void> {
+  if (settingsLoaded && !force) return settingsLoaded
+  settingsLoaded = axios
+    .get('/settings')
+    .then((res) => {
+      const data = res.data ?? {}
+      if (data.music_transition === 'gapless' || data.music_transition === 'crossfade') {
+        playbackSettings.transition = data.music_transition
+      }
+      const seconds = Number(data.crossfade_seconds)
+      if (seconds > 0) playbackSettings.crossfadeSeconds = seconds
+      if (['album', 'track', 'off'].includes(data.replay_gain)) {
+        playbackSettings.replayGain = data.replay_gain
+      }
+      players.forEach((el) => {
+        if (el === audio && !fade) setLevel(el, gainFor(currentMedia.value))
+      })
+    })
+    .catch((err) => console.warn('Loading playback settings failed:', err))
+  return settingsLoaded
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') loadPlaybackSettings(true)
+})
+
+/**
+ * The volume that applies a song's ReplayGain. An element can't go above full
+ * volume, so songs tagged louder than the reference play at full volume.
+ */
+function gainFor(media: Playable | null | undefined): number {
+  if (!media || media.type !== 'track' || playbackSettings.replayGain === 'off') return 1
+  const track = typeof media.replayGainTrack === 'number' ? media.replayGainTrack : null
+  const album = typeof media.replayGainAlbum === 'number' ? media.replayGainAlbum : null
+  const db = playbackSettings.replayGain === 'album' ? (album ?? track) : (track ?? album)
+  return db === null ? 1 : Math.min(1, Math.pow(10, db / 20))
+}
+
+/** Songs hand over to the next one; podcasts, audiobooks and radio play one at a time */
+function upcomingSong(): Playable | null {
+  const current = currentMedia.value
+  const following = queue.value[currentIndex.value + 1]
+  return current?.type === 'track' && following?.type === 'track' ? following : null
+}
+
+const PRELOAD_SECONDS = 30
+/** The idle element, loaded with the song after the current one */
+let prepared: { media: Playable; el: HTMLAudioElement } | null = null
+let fade: { from: HTMLAudioElement; fromGain: number; timer: number } | null = null
+
+function standby(): HTMLAudioElement {
+  return players[0] === audio ? players[1]! : players[0]!
+}
+
+function releaseStandby() {
+  const el = standby()
+  prepared = null
+  if (el.getAttribute('src')) {
+    el.pause()
+    el.removeAttribute('src')
+    el.load()
+  }
+}
+
+function prepareUpcoming() {
+  const song = upcomingSong()
+  if (!song) {
+    if (prepared) releaseStandby()
+    return
+  }
+  if (prepared?.media === song) return
+  const el = standby()
+  el.src = getStreamUrl(song)
+  setLevel(el, playbackSettings.transition === 'crossfade' ? 0 : gainFor(song))
+  el.load()
+  prepared = { media: song, el }
+}
+
+/** Stop a crossfade where it is: the outgoing song stops, the incoming one plays at its own volume */
+function finishFade() {
+  if (!fade) return
+  window.clearInterval(fade.timer)
+  fade.from.pause()
+  fade.from.removeAttribute('src')
+  fade.from.load()
+  fade = null
+  setLevel(audio, gainFor(currentMedia.value))
+}
+
+/**
+ * Make the prepared song the current one, already loaded, so it starts without
+ * a gap; with a crossfade it fades in over `fadeSeconds` while the other fades out.
+ */
+function handOff(fadeSeconds = 0): boolean {
+  const song = upcomingSong()
+  if (!song || prepared?.media !== song || prepared.el.readyState < 2) return false
+
+  const from = audio
+  const fromGain = gainFor(currentMedia.value)
+  audio = prepared.el
+  prepared = null
+  awaitingSeekResume.value = false
+  resumePosition.value = 0
+  currentIndex.value += 1
+  currentTime.value = 0
+  duration.value = typeof song.duration === 'number' ? song.duration : audio.duration || 0
+  const toGain = gainFor(song)
+
+  if (fadeSeconds > 0) {
+    const started = performance.now()
+    setLevel(audio, 0)
+    fade = {
+      from,
+      fromGain,
+      timer: window.setInterval(() => {
+        const progress = Math.min(1, (performance.now() - started) / (fadeSeconds * 1000))
+        setLevel(from, fromGain * (1 - progress))
+        setLevel(audio, toGain * progress)
+        if (progress >= 1) finishFade()
+      }, 50),
+    }
+  } else {
+    setLevel(audio, toGain)
+    from.pause()
+    from.removeAttribute('src')
+    from.load()
+  }
+  audio.play().catch((err) => console.warn('Playing the next song failed:', err))
+  return true
+}
+
+/** Called as the current song plays: load the next one, and start the crossfade on time */
+function approachEnd() {
+  if (!Number.isFinite(audio.duration) || audio.duration <= 0 || audio.paused) return
+  const remaining = audio.duration - audio.currentTime
+  if (remaining <= PRELOAD_SECONDS) prepareUpcoming()
+  if (playbackSettings.transition !== 'crossfade' || fade) return
+  // A crossfade never takes more than half of either song
+  const length = Math.min(
+    playbackSettings.crossfadeSeconds,
+    audio.duration / 2,
+    (prepared?.el.duration || Infinity) / 2,
+  )
+  if (remaining <= length) handOff(remaining)
 }
 
 function playIndex(index: number) {
@@ -250,6 +453,7 @@ function pause() {
   if (currentMedia.value?.type === 'video' && externalPlayerController) {
     externalPlayerController.pause()
   } else {
+    finishFade()
     audio.pause()
   }
 }
@@ -314,6 +518,8 @@ function removeFromQueue(media: Playable) {
 }
 
 function clearQueue() {
+  finishFade()
+  releaseStandby()
   queue.value = []
   currentIndex.value = -1
   audio.pause()
@@ -353,7 +559,16 @@ function setSeek(newTime: number) {
   }, 200) // 2–3 frames at 60fps
 }
 
-audio.addEventListener('play', () => {
+/** Listen on both elements, but only to the one playing: the other is preloading or fading out */
+function onActive(type: string, handler: () => void) {
+  for (const el of players) {
+    el.addEventListener(type, () => {
+      if (el === audio) handler()
+    })
+  }
+}
+
+onActive('play', () => {
   // console.log('[audio event] play', { resumePosition: resumePosition.value, currentTime: currentTime.value, awaitingSeekResume: awaitingSeekResume.value, currentMedia: currentMedia.value });
   isPlaying.value = true
   if (awaitingSeekResume.value) return
@@ -361,13 +576,14 @@ audio.addEventListener('play', () => {
   trackAction(currentMedia.value!, currentTime.value > 0 ? 'resume' : 'play')
   saveAudiobookProgress(currentMedia.value)
 })
-audio.addEventListener('pause', () => {
+onActive('pause', () => {
   // console.log('[audio event] pause', { currentMedia: currentMedia.value });
   isPlaying.value = false
   trackAction(currentMedia.value!, 'pause')
   saveAudiobookProgress(currentMedia.value)
 })
-audio.addEventListener('ended', () => {
+onActive('ended', () => {
+  if (handOff()) return
   // console.log('[audio event] ended', { currentMedia: currentMedia.value });
   isPlaying.value = false
   trackAction(currentMedia.value!, 'complete')
@@ -377,16 +593,16 @@ audio.addEventListener('ended', () => {
 window.addEventListener('pagehide', () => {
   if (isPlaying.value) saveAudiobookProgress(currentMedia.value, true)
 })
-audio.addEventListener('waiting', () => {
+onActive('waiting', () => {
   // console.log('[audio event] waiting');
   loading.value = true
 })
-audio.addEventListener('seeking', () => {
+onActive('seeking', () => {
   // console.log('[audio event] seeking');
   seekInProgress = true
   loading.value = true
 })
-audio.addEventListener('seeked', () => {
+onActive('seeked', () => {
   // console.log('[audio event] seeked');
   seekInProgress = false
   loading.value = false
@@ -395,7 +611,7 @@ audio.addEventListener('seeked', () => {
   }
   saveAudiobookProgress(currentMedia.value)
 })
-audio.addEventListener('timeupdate', () => {
+onActive('timeupdate', () => {
   if (seekInProgress) return
   // console.log('[audio event] timeupdate', { currentTime: audio.currentTime, duration: audio.duration });
   if (!suppressTimeUpdate.value) {
@@ -407,19 +623,20 @@ audio.addEventListener('timeupdate', () => {
   if (isPlaying.value && Date.now() - lastAudiobookSave >= AUDIOBOOK_SAVE_INTERVAL_MS) {
     saveAudiobookProgress(currentMedia.value)
   }
+  approachEnd()
 })
-audio.addEventListener('loadedmetadata', () => {
+onActive('loadedmetadata', () => {
   // console.log('[audio event] loadedmetadata', { duration: audio.duration });
   if (!duration.value && audio.duration) {
     duration.value = audio.duration
   }
 })
-audio.addEventListener('loadstart', () => {
+onActive('loadstart', () => {
   // console.log('[audio event] loadstart');
   loading.value = true
 })
 
-audio.addEventListener('canplay', () => {
+onActive('canplay', () => {
   // console.log('[audio event] canplay', { resumePosition: resumePosition.value, currentTime: currentTime.value, awaitingSeekResume: awaitingSeekResume.value, currentMedia: currentMedia.value });
   loading.value = false
 
@@ -435,7 +652,7 @@ audio.addEventListener('canplay', () => {
   })
 })
 
-audio.addEventListener('error', () => {
+onActive('error', () => {
   // console.log('[audio event] error');
   loading.value = false
 })
@@ -448,7 +665,13 @@ watch(currentMedia, (_newMedia, oldMedia) => {
 
 function usePlayback() {
   return {
-    audio,
+    get audio() {
+      return audio
+    },
+    volume,
+    muted,
+    setVolume,
+    toggleMute,
     isPlaying,
     currentMedia,
     queue,

@@ -48,6 +48,16 @@ class TrackTagsTest extends TestCase {
 		$this->assertSame(3, $tags->discNumber());
 	}
 
+	public function testReadsReplayGainFromGetId3OrTextTags(): void {
+		$parsed = new TrackTags(['replay_gain' => ['track' => ['adjustment' => -7.894], 'album' => ['adjustment' => -6.5]]]);
+		$this->assertSame(-7.89, $parsed->replayGain('track'));
+		$this->assertSame(-6.5, $parsed->replayGain('album'));
+
+		$text = new TrackTags(['tags' => ['vorbiscomment' => ['replaygain_track_gain' => ['+2.31 dB']]]]);
+		$this->assertSame(2.31, $text->replayGain('track'));
+		$this->assertNull($text->replayGain('album'));
+	}
+
 	public function testMissingTagsAreNull(): void {
 		$tags = new TrackTags(['tags' => ['id3v2' => ['title' => ['']]]]);
 		$this->assertNull($tags->text('title'));

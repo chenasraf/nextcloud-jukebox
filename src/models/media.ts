@@ -4,6 +4,8 @@ export interface Track {
   title: string | null
   trackNumber: number | null
   discNumber: number | null
+  replayGainTrack: number | null
+  replayGainAlbum: number | null
   artist: string | null
   album: string | null
   albumArtist: string | null

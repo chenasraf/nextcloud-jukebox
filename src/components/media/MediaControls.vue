@@ -46,6 +46,33 @@
           </NcButton>
         </template>
       </QueuePopover>
+
+      <div class="volume">
+        <NcButton
+          variant="tertiary"
+          size="normal"
+          :aria-label="isSilent ? t('jukebox', 'Unmute') : t('jukebox', 'Mute')"
+          :title="isSilent ? t('jukebox', 'Unmute') : t('jukebox', 'Mute')"
+          @click="toggleMute">
+          <template #icon>
+            <VolumeOff v-if="isSilent" :size="20" />
+            <VolumeLow v-else-if="volume < 0.34" :size="20" />
+            <VolumeMedium v-else-if="volume < 0.67" :size="20" />
+            <VolumeHigh v-else :size="20" />
+          </template>
+        </NcButton>
+        <input
+          class="volume-slider"
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          :value="isSilent ? 0 : Math.round(volume * 100)"
+          :aria-label="t('jukebox', 'Volume')"
+          :aria-valuetext="isSilent ? t('jukebox', 'Muted') : `${Math.round(volume * 100)}%`"
+          :style="{ '--volume': `${isSilent ? 0 : volume * 100}%` }"
+          @input="onVolumeInput" />
+      </div>
     </div>
 
     <div class="seekbar-row">
@@ -71,6 +98,11 @@
   import Play from '@icons/Play.vue'
   import Pause from '@icons/Pause.vue'
   import PlaylistMusic from '@icons/PlaylistMusic.vue'
+  import VolumeHigh from '@icons/VolumeHigh.vue'
+  import VolumeMedium from '@icons/VolumeMedium.vue'
+  import VolumeLow from '@icons/VolumeLow.vue'
+  import VolumeOff from '@icons/VolumeOff.vue'
+  import { t } from '@nextcloud/l10n'
 
   export default defineComponent({
     name: 'MediaControls',
@@ -83,6 +115,10 @@
       Play,
       Pause,
       PlaylistMusic,
+      VolumeHigh,
+      VolumeMedium,
+      VolumeLow,
+      VolumeOff,
     },
     setup() {
       const showQueue = ref(false)
@@ -152,7 +188,22 @@
         stopSeek()
       })
 
+      const volume = computed(() => rawPlayback.volume.value)
+      const isSilent = computed(() => rawPlayback.muted.value || rawPlayback.volume.value === 0)
+      const onVolumeInput = (event: Event) =>
+        rawPlayback.setVolume(Number((event.target as HTMLInputElement).value) / 100)
+      // Unmuting a player turned all the way down brings it back to half volume
+      const toggleMute = () => {
+        if (rawPlayback.volume.value === 0) rawPlayback.setVolume(0.5)
+        else rawPlayback.toggleMute()
+      }
+
       return {
+        volume,
+        isSilent,
+        onVolumeInput,
+        toggleMute,
+        t,
         showQueue,
         toggleQueue: () => {
           showQueue.value = !showQueue.value
@@ -176,71 +227,115 @@
 
 <style lang="scss">
   .jukebox-player {
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 0.5rem;
-  border-top: 1px solid var(--color-border);
-  background: var(--color-background-light);
-  z-index: 1;
-  height: 160px;
-
-  .controls {
+    flex-shrink: 0;
     display: flex;
-    flex-direction: row;
+    flex-direction: column;
     align-items: center;
-    gap: 1rem;
+    padding: 0.5rem;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-background-light);
+    z-index: 1;
+    height: 160px;
 
-    button {
-      border-radius: 50%;
-      height: var(--button-size) !important;
-      width: var(--button-size) !important;
+    .controls {
       display: flex;
+      flex-direction: row;
       align-items: center;
-      justify-content: center;
-    }
+      gap: 1rem;
 
-    .play-button {
-      --button-size: 3.5rem;
-      font-size: 1.25rem;
+      button {
+        border-radius: 50%;
+        height: var(--button-size) !important;
+        width: var(--button-size) !important;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .play-button {
+        --button-size: 3.5rem;
+        font-size: 1.25rem;
+      }
     }
   }
-}
 
-.seekbar-row {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  padding: 0 1rem;
-  gap: 0.5rem;
-}
+  .jukebox-player .volume {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
 
-.seekbar {
-  position: relative;
-  width: 100%;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--color-border);
-  cursor: pointer;
-  flex: 1;
-  user-select: none;
-}
+  .volume-slider {
+    width: 6rem;
+    height: 4px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+    appearance: none;
+    border-radius: 2px;
+    background: linear-gradient(
+      to right,
+      var(--color-primary-element) var(--volume),
+      var(--color-border-dark) var(--volume)
+    );
+    cursor: pointer;
 
-.seekbar-fill {
-  position: absolute;
-  height: 100%;
-  left: 0;
-  top: 0;
-  border-radius: 4px;
-  background: var(--color-primary);
-  pointer-events: none;
-}
+    &::-webkit-slider-thumb {
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--color-primary-element);
+    }
 
-.time {
-  font-size: 0.85rem;
-  width: 3rem;
-  text-align: center;
-  color: var(--color-text-light);
-}
+    &::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border: none;
+      border-radius: 50%;
+      background: var(--color-primary-element);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-primary-element);
+      outline-offset: 4px;
+    }
+  }
+
+  .seekbar-row {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 0 1rem;
+    gap: 0.5rem;
+  }
+
+  .seekbar {
+    position: relative;
+    width: 100%;
+    height: 8px;
+    border-radius: 4px;
+    background: var(--color-border);
+    cursor: pointer;
+    flex: 1;
+    user-select: none;
+  }
+
+  .seekbar-fill {
+    position: absolute;
+    height: 100%;
+    left: 0;
+    top: 0;
+    border-radius: 4px;
+    background: var(--color-primary);
+    pointer-events: none;
+  }
+
+  .time {
+    font-size: 0.85rem;
+    width: 3rem;
+    text-align: center;
+    color: var(--color-text-light);
+  }
 </style>

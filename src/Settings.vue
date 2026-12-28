@@ -25,6 +25,73 @@
         </NcSettingsSection>
 
         <NcSettingsSection
+          id="jukebox-playback-settings"
+          :name="t('jukebox', 'Playback')"
+          :description="
+            t('jukebox', 'How songs in your queue follow each other, and how loud they play.')
+          ">
+          <div class="sections">
+            <fieldset class="choice-group">
+              <legend>{{ t('jukebox', 'Between songs') }}</legend>
+              <NcCheckboxRadioSwitch
+                v-model="musicTransition"
+                value="gapless"
+                name="music_transition"
+                type="radio">
+                {{ t('jukebox', 'Play straight on, without a gap') }}
+              </NcCheckboxRadioSwitch>
+              <NcCheckboxRadioSwitch
+                v-model="musicTransition"
+                value="crossfade"
+                name="music_transition"
+                type="radio">
+                {{ t('jukebox', 'Crossfade: fade each song into the next') }}
+              </NcCheckboxRadioSwitch>
+              <NcSelect
+                v-if="musicTransition === 'crossfade'"
+                v-model="crossfadeSeconds"
+                class="crossfade-length"
+                :input-label="t('jukebox', 'Crossfade length')"
+                :options="crossfadeOptions"
+                :reduce="(option: { value: string }) => option.value"
+                :clearable="false" />
+            </fieldset>
+            <fieldset class="choice-group">
+              <legend>{{ t('jukebox', 'Even out loudness (ReplayGain)') }}</legend>
+              <NcCheckboxRadioSwitch
+                v-model="replayGain"
+                value="album"
+                name="replay_gain"
+                type="radio">
+                {{ t('jukebox', 'By album: keeps each album’s quiet and loud songs as they are') }}
+              </NcCheckboxRadioSwitch>
+              <NcCheckboxRadioSwitch
+                v-model="replayGain"
+                value="track"
+                name="replay_gain"
+                type="radio">
+                {{ t('jukebox', 'By song: every song plays about as loud as the others') }}
+              </NcCheckboxRadioSwitch>
+              <NcCheckboxRadioSwitch
+                v-model="replayGain"
+                value="off"
+                name="replay_gain"
+                type="radio">
+                {{ t('jukebox', 'Off') }}
+              </NcCheckboxRadioSwitch>
+              <p class="hint">
+                {{
+                  t(
+                    'jukebox',
+                    'Uses the ReplayGain tags in your files; songs without them play as they are.',
+                  )
+                }}
+              </p>
+            </fieldset>
+          </div>
+        </NcSettingsSection>
+
+        <NcSettingsSection
           :name="strings.podcastLibrarySettings"
           id="jukebox-podcast-library-settings">
           <div class="sections">
@@ -117,8 +184,9 @@
   import NcButton from '@nextcloud/vue/components/NcButton'
   import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
   import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+  import NcSelect from '@nextcloud/vue/components/NcSelect'
   import { axios } from './axios'
-  import { t } from '@nextcloud/l10n'
+  import { n, t } from '@nextcloud/l10n'
   import { getFilePickerBuilder, showError, showSuccess } from '@nextcloud/dialogs'
 
   export default {
@@ -129,6 +197,7 @@
       NcButton,
       NcCheckboxRadioSwitch,
       NcLoadingIcon,
+      NcSelect,
     },
     data() {
       return {
@@ -139,6 +208,13 @@
         downloadPodcasts: false,
         audiobooksFolder: '',
         videosFolder: '',
+        musicTransition: 'gapless',
+        crossfadeSeconds: '4',
+        replayGain: 'album',
+        crossfadeOptions: ['2', '4', '6', '8', '12'].map((value) => ({
+          value,
+          label: n('jukebox', '%n second', '%n seconds', Number(value)),
+        })),
         strings: {
           musicLibrarySettings: t('jukebox', 'Music Library'),
           podcastLibrarySettings: t('jukebox', 'Podcast Library'),
@@ -172,6 +248,9 @@
           this.podcastFolder = data.podcast_download_path || 'Podcasts'
           this.audiobooksFolder = data.audiobooks_folder_path || 'Audiobooks'
           this.videosFolder = data.videos_folder_path || 'Videos'
+          this.musicTransition = data.music_transition || 'gapless'
+          this.crossfadeSeconds = data.crossfade_seconds || '4'
+          this.replayGain = data.replay_gain || 'album'
         } catch (e) {
           console.error('Failed to fetch settings:', e)
           showError(t('jukebox', 'Couldn’t load your Jukebox settings'))
@@ -193,6 +272,9 @@
             podcast_download_path: this.podcastFolder,
             audiobooks_folder_path: this.audiobooksFolder,
             videos_folder_path: this.videosFolder,
+            music_transition: this.musicTransition,
+            crossfade_seconds: this.crossfadeSeconds,
+            replay_gain: this.replayGain,
           }
           await axios.put('/settings', { data })
           showSuccess(t('jukebox', 'Settings saved'))
@@ -225,6 +307,8 @@
           console.error('Failed to open folder picker:', e)
         }
       },
+      t,
+      n,
       cleanPath(path: string): string {
         return path.startsWith('/') ? path.slice(1) : path
       },
@@ -246,6 +330,27 @@
 
     .folder-button {
       flex-shrink: 0;
+    }
+
+    .choice-group {
+      border: none;
+      padding: 0;
+      margin: 0;
+
+      legend {
+        font-weight: bold;
+        margin-bottom: 0.5rem;
+      }
+    }
+
+    .crossfade-length {
+      margin-top: 0.5rem;
+      max-width: 20rem;
+    }
+
+    .hint {
+      color: var(--color-text-maxcontrast);
+      margin-top: 0.25rem;
     }
 
     .sections {

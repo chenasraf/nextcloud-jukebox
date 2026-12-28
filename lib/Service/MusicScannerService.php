@@ -176,6 +176,8 @@ class MusicScannerService {
 
 			$media->setTrackNumber($tags->trackNumber());
 			$media->setDiscNumber($tags->discNumber());
+			$media->setReplaygainTrack($tags->replayGain('track'));
+			$media->setReplaygainAlbum($tags->replayGain('album'));
 			$media->setDuration((int)($info['playtime_seconds'] ?? 0));
 			$media->setGenre($tags->text('genre'));
 			$media->setYear((int)($tags->text('year', 'date', 'creation_date') ?? 0));
