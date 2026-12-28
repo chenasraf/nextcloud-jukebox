@@ -22,6 +22,14 @@ namespace OCA\Jukebox;
  *   progressMs: ?int,
  * }
  *
+ * @psalm-type JukeboxBookmark = array{
+ *   id: int,
+ *   fileIndex: int,
+ *   positionMs: int,
+ *   note: ?string,
+ *   created: int,
+ * }
+ *
  * @psalm-type JukeboxPodcastSubscription = array{
  *   id: int,
  *   subscription_id: ?int,

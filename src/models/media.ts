@@ -104,6 +104,14 @@ export interface AudiobookSummary {
   progressMs: number | null
 }
 
+export interface AudiobookBookmark {
+  id: number
+  fileIndex: number
+  positionMs: number
+  note: string | null
+  created: number
+}
+
 export interface AudiobookProgress {
   fileIndex: number
   positionMs: number

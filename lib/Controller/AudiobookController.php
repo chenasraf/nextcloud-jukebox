@@ -8,6 +8,8 @@ declare(strict_types=1);
 namespace OCA\Jukebox\Controller;
 
 use OCA\Jukebox\Db\Book;
+use OCA\Jukebox\Db\BookBookmark;
+use OCA\Jukebox\Db\BookBookmarkMapper;
 use OCA\Jukebox\Db\BookChapterMapper;
 use OCA\Jukebox\Db\BookMapper;
 use OCA\Jukebox\Db\BookProgressMapper;
@@ -33,6 +35,7 @@ use OCP\IUserSession;
 
 /**
  * @psalm-import-type JukeboxBookSummary from ResponseDefinitions
+ * @psalm-import-type JukeboxBookmark from ResponseDefinitions
  */
 class AudiobookController extends OCSController {
 	public function __construct(
@@ -44,6 +47,7 @@ class AudiobookController extends OCSController {
 		private JukeboxEntityMapper $entities,
 		private IRootFolder $rootFolder,
 		private BookProgressMapper $progress,
+		private BookBookmarkMapper $bookmarks,
 		private ITimeFactory $time,
 	) {
 		parent::__construct($appName, $request);
@@ -161,6 +165,150 @@ class AudiobookController extends OCSController {
 
 		$saved = $this->progress->save($user->getUID(), $book->getId(), $fileIndex, $positionMs, $before + $positionMs, $this->time->getTime());
 		return new JSONResponse(['bookPositionMs' => $saved->getBookPositionMs()]);
+	}
+
+	/**
+	 * List the places marked in a book
+	 *
+	 * @param int $id Book ID
+	 * @return JSONResponse<Http::STATUS_OK, array{bookmarks: list<JukeboxBookmark>}, array{}>
+	 *                                                                                         |JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: The book's bookmarks, in book order
+	 * 401: Not signed in
+	 * 404: No such book for this user
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/audiobooks/{id}/bookmarks')]
+	public function listBookmarks(int $id): JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		$book = $this->findBook($user->getUID(), $id);
+		if ($book === null) {
+			return new JSONResponse(['message' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+		return new JSONResponse(['bookmarks' => array_map(
+			fn (BookBookmark $b) => $this->bookmarkJson($b),
+			$this->bookmarks->findForBook($user->getUID(), $id),
+		)]);
+	}
+
+	/**
+	 * Mark a place in a book, optionally with a note
+	 *
+	 * @param int $id Book ID
+	 * @param int $fileIndex File index, as listed by the book endpoint
+	 * @param int $positionMs Position in that file, in milliseconds
+	 * @param string|null $note What to remember about this place
+	 * @return JSONResponse<Http::STATUS_CREATED, array{bookmark: JukeboxBookmark}, array{}>
+	 *                                                                                       |JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 201: Bookmark added
+	 * 401: Not signed in
+	 * 404: No such book or file
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/audiobooks/{id}/bookmarks')]
+	public function addBookmark(int $id, int $fileIndex, int $positionMs, ?string $note = null): JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		$book = $this->findBook($user->getUID(), $id);
+		if ($book === null) {
+			return new JSONResponse(['message' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+		[$files] = $this->layout($book);
+		if ($fileIndex < 0 || $fileIndex >= count($files)) {
+			return new JSONResponse(['message' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+
+		$bookmark = new BookBookmark();
+		$bookmark->setUserId($user->getUID());
+		$bookmark->setBookId($id);
+		$bookmark->setFileIndex($fileIndex);
+		$bookmark->setPositionMs(max(0, $positionMs));
+		$bookmark->setNote(self::cleanNote($note));
+		$bookmark->setCreated($this->time->getTime());
+		$bookmark = $this->bookmarks->insert($bookmark);
+		return new JSONResponse(['bookmark' => $this->bookmarkJson($bookmark)], Http::STATUS_CREATED);
+	}
+
+	/**
+	 * Change a bookmark's note
+	 *
+	 * @param int $id Book ID
+	 * @param int $bookmarkId Bookmark ID
+	 * @param string|null $note The new note; empty removes it
+	 * @return JSONResponse<Http::STATUS_OK, array{bookmark: JukeboxBookmark}, array{}>
+	 *                                                                                  |JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: Note saved
+	 * 401: Not signed in
+	 * 404: No such bookmark for this user and book
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'PUT', url: '/api/audiobooks/{id}/bookmarks/{bookmarkId}')]
+	public function updateBookmark(int $id, int $bookmarkId, ?string $note = null): JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		$bookmark = $this->bookmarks->findOne($user->getUID(), $id, $bookmarkId);
+		if ($bookmark === null) {
+			return new JSONResponse(['message' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+		$bookmark->setNote(self::cleanNote($note));
+		$this->bookmarks->update($bookmark);
+		return new JSONResponse(['bookmark' => $this->bookmarkJson($bookmark)]);
+	}
+
+	/**
+	 * Remove a bookmark
+	 *
+	 * @param int $id Book ID
+	 * @param int $bookmarkId Bookmark ID
+	 * @return JSONResponse<Http::STATUS_OK, array{deleted: int}, array{}>
+	 *                                                                     |JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: Removed
+	 * 401: Not signed in
+	 * 404: No such bookmark for this user and book
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'DELETE', url: '/api/audiobooks/{id}/bookmarks/{bookmarkId}')]
+	public function deleteBookmark(int $id, int $bookmarkId): JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		$bookmark = $this->bookmarks->findOne($user->getUID(), $id, $bookmarkId);
+		if ($bookmark === null) {
+			return new JSONResponse(['message' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+		$this->bookmarks->delete($bookmark);
+		return new JSONResponse(['deleted' => $bookmarkId]);
+	}
+
+	/**
+	 * @return JukeboxBookmark
+	 */
+	private function bookmarkJson(BookBookmark $bookmark): array {
+		return [
+			'id' => $bookmark->getId(),
+			'fileIndex' => $bookmark->getFileIndex(),
+			'positionMs' => $bookmark->getPositionMs(),
+			'note' => $bookmark->getNote(),
+			'created' => $bookmark->getCreated(),
+		];
+	}
+
+	/** Notes are short free text; an empty one is no note */
+	private static function cleanNote(?string $note): ?string {
+		$note = trim((string)$note);
+		return $note === '' ? null : mb_substr($note, 0, 2000);
 	}
 
 	/**

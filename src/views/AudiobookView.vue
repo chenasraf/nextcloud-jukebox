@@ -66,6 +66,54 @@
         </div>
       </div>
 
+      <section class="bookmarks">
+        <h3>
+          {{ t('jukebox', 'Bookmarks') }}
+          <NcButton
+            variant="tertiary"
+            :disabled="!here || addingBookmark"
+            :title="here ? '' : t('jukebox', 'Start listening to bookmark a spot')"
+            @click="addBookmark">
+            <template #icon><BookmarkPlus :size="20" /></template>
+            {{ t('jukebox', 'Bookmark this spot') }}
+          </NcButton>
+        </h3>
+        <p v-if="!bookmarks.length" class="muted">
+          {{ t('jukebox', 'Mark places to come back to, with a note if you like.') }}
+        </p>
+        <ul v-else class="bookmark-list">
+          <li v-for="bookmark in bookmarks" :key="bookmark.id" class="bookmark">
+            <button type="button" class="bookmark-jump" @click="jumpTo(bookmark)">
+              <Bookmark :size="20" />
+              <span class="bookmark-place">
+                <span class="chapter-title">{{ bookmarkChapter(bookmark) }}</span>
+                <span class="muted">{{
+                  formatDuration(Math.floor(bookmark.positionMs / 1000))
+                }}</span>
+              </span>
+            </button>
+            <NcTextField
+              v-if="editing === bookmark.id"
+              v-model="noteDraft"
+              class="bookmark-note-field"
+              :label="t('jukebox', 'Note')"
+              autofocus
+              @keydown.enter.prevent="saveNote(bookmark)"
+              @keydown.esc="editing = null"
+              @blur="saveNote(bookmark)" />
+            <button v-else type="button" class="bookmark-note" @click="editNote(bookmark)">
+              {{ bookmark.note || t('jukebox', 'Add note') }}
+            </button>
+            <NcButton
+              variant="tertiary"
+              :aria-label="t('jukebox', 'Remove bookmark')"
+              @click="removeBookmark(bookmark)">
+              <template #icon><Delete :size="20" /></template>
+            </NcButton>
+          </li>
+        </ul>
+      </section>
+
       <h3>{{ n('jukebox', '%n chapter', '%n chapters', details.chapters.length) }}</h3>
       <ol class="chapters">
         <li v-for="(chapter, i) in details.chapters" :key="i">
@@ -92,7 +140,12 @@
   import { useRoute } from 'vue-router'
   import { n, t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
-  import type { AudiobookDetails } from '@/models/media'
+  import type { AudiobookBookmark, AudiobookDetails } from '@/models/media'
+  import { showError } from '@nextcloud/dialogs'
+  import NcTextField from '@nextcloud/vue/components/NcTextField'
+  import Bookmark from '@icons/Bookmark.vue'
+  import BookmarkPlus from '@icons/BookmarkPlus.vue'
+  import Delete from '@icons/Delete.vue'
   import {
     audiobookCoverUrl,
     audiobookToPlayables,
@@ -109,7 +162,16 @@
 
   export default defineComponent({
     name: 'AudiobookView',
-    components: { Page, NcButton, BookOpenVariant, Play },
+    components: {
+      Page,
+      NcButton,
+      NcTextField,
+      BookOpenVariant,
+      Play,
+      Bookmark,
+      BookmarkPlus,
+      Delete,
+    },
     setup() {
       const route = useRoute()
       const details = ref<AudiobookDetails | null>(null)
@@ -125,6 +187,89 @@
       const backLabel = t('jukebox', 'Back to audiobooks')
 
       const cover = computed(() => (details.value ? audiobookCoverUrl(details.value.book) : null))
+
+      const bookId = Number(route.params.id)
+      const bookmarks = ref<AudiobookBookmark[]>([])
+      useLoader(
+        async () => {
+          const res = await axios.get(`/audiobooks/${bookId}/bookmarks`)
+          bookmarks.value = res.data.bookmarks
+        },
+        { label: 'bookmarks', quiet: () => true },
+      )
+
+      // Where you are in this book: the player if it's playing it, else your saved place
+      const here = computed<{ fileIndex: number; positionMs: number } | null>(() => {
+        const media = playback.currentMedia.value
+        if (media?.type === 'audiobook' && media.bookId === bookId) {
+          return {
+            fileIndex: Number(media.fileIndex),
+            positionMs: Math.floor(playback.currentTime.value * 1000),
+          }
+        }
+        const progress = details.value?.progress
+        return progress ? { fileIndex: progress.fileIndex, positionMs: progress.positionMs } : null
+      })
+
+      const sortBookmarks = () =>
+        bookmarks.value.sort((a, b) => a.fileIndex - b.fileIndex || a.positionMs - b.positionMs)
+
+      const addingBookmark = ref(false)
+      const addBookmark = async () => {
+        if (!here.value) return
+        addingBookmark.value = true
+        try {
+          const res = await axios.post(`/audiobooks/${bookId}/bookmarks`, here.value)
+          bookmarks.value.push(res.data.bookmark)
+          sortBookmarks()
+          editNote(res.data.bookmark)
+        } catch (err) {
+          console.error('Failed to add bookmark:', err)
+          showError(t('jukebox', 'Couldn’t add the bookmark'))
+        } finally {
+          addingBookmark.value = false
+        }
+      }
+
+      const editing = ref<number | null>(null)
+      const noteDraft = ref('')
+      const editNote = (bookmark: AudiobookBookmark) => {
+        editing.value = bookmark.id
+        noteDraft.value = bookmark.note ?? ''
+      }
+      const saveNote = async (bookmark: AudiobookBookmark) => {
+        if (editing.value !== bookmark.id) return
+        editing.value = null
+        if ((bookmark.note ?? '') === noteDraft.value.trim()) return
+        try {
+          const res = await axios.put(`/audiobooks/${bookId}/bookmarks/${bookmark.id}`, {
+            note: noteDraft.value,
+          })
+          bookmark.note = res.data.bookmark.note
+        } catch (err) {
+          console.error('Failed to save note:', err)
+          showError(t('jukebox', 'Couldn’t save the note'))
+        }
+      }
+
+      const removeBookmark = async (bookmark: AudiobookBookmark) => {
+        try {
+          await axios.delete(`/audiobooks/${bookId}/bookmarks/${bookmark.id}`)
+          bookmarks.value = bookmarks.value.filter((b) => b.id !== bookmark.id)
+        } catch (err) {
+          console.error('Failed to remove bookmark:', err)
+          showError(t('jukebox', 'Couldn’t remove the bookmark'))
+        }
+      }
+
+      const bookmarkChapter = (bookmark: AudiobookBookmark) => {
+        const chapters = details.value?.chapters ?? []
+        let index = -1
+        chapters.forEach((c, i) => {
+          if (c.fileIndex === bookmark.fileIndex && c.startMs <= bookmark.positionMs) index = i
+        })
+        return index === -1 ? '' : chapterTitle(index)
+      }
       const state = computed<ListeningState>(() =>
         details.value ? listeningState(details.value) : { kind: 'new' },
       )
@@ -147,6 +292,9 @@
         }
       }
 
+      const jumpTo = (bookmark: AudiobookBookmark) =>
+        playFrom(bookmark.fileIndex, bookmark.positionMs / 1000)
+
       const resume = () => {
         const progress = details.value?.progress
         if (progress) {
@@ -164,6 +312,17 @@
         chapterTitle,
         playChapter,
         resume,
+        jumpTo,
+        bookmarks,
+        here,
+        addingBookmark,
+        addBookmark,
+        editing,
+        noteDraft,
+        editNote,
+        saveNote,
+        removeBookmark,
+        bookmarkChapter,
         formatDuration,
         n,
         t,
@@ -217,6 +376,63 @@
 
   .muted {
     color: var(--color-text-maxcontrast);
+  }
+
+  .bookmarks h3 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .bookmark-list {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1.5rem;
+  }
+
+  .bookmark {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--border-radius-element);
+
+    &:hover {
+      background-color: var(--color-background-hover);
+    }
+  }
+
+  .bookmark-jump,
+  .bookmark-note {
+    all: unset;
+    cursor: pointer;
+    border-radius: var(--border-radius-element);
+
+    &:focus-visible {
+      outline: 2px solid var(--color-primary-element);
+    }
+  }
+
+  .bookmark-jump {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 14rem;
+  }
+
+  .bookmark-place {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .bookmark-note {
+    flex: 1;
+    color: var(--color-text-maxcontrast);
+    font-style: italic;
+  }
+
+  .bookmark-note-field {
+    flex: 1;
   }
 
   .chapters {

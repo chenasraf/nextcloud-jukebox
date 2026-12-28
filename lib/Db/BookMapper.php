@@ -21,6 +21,7 @@ class BookMapper extends QBMapper {
 		IDBConnection $db,
 		private BookChapterMapper $chapters,
 		private BookProgressMapper $progress,
+		private BookBookmarkMapper $bookmarks,
 	) {
 		parent::__construct($db, Application::tableName('books'), Book::class);
 	}
@@ -62,6 +63,7 @@ class BookMapper extends QBMapper {
 	public function deleteWithChapters(Book $book): void {
 		$this->chapters->deleteByBookId($book->getId());
 		$this->progress->deleteByBookId($book->getId());
+		$this->bookmarks->deleteByBookId($book->getId());
 		$this->delete($book);
 	}
 
