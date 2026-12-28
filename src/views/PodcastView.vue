@@ -1,5 +1,10 @@
 <template>
-  <Page :loader="loader" :error-message="errorMessage" back-to="/podcasts" :back-label="backLabel">
+  <Page
+    placeholder="detail"
+    :loader="loader"
+    :error-message="errorMessage"
+    back-to="/podcasts"
+    :back-label="backLabel">
     <template #title>
       {{ podcast?.title || 'Podcast' }}
     </template>
@@ -30,7 +35,17 @@
       </NcCheckboxRadioSwitch>
     </div>
 
-    <div v-if="episodes.length">
+    <NcNoteCard v-if="episodesLoader.failed" type="error" class="section-error">
+      <p>{{ t('jukebox', 'Couldn’t load the episodes.') }}</p>
+      <NcButton @click="episodesLoader.reload">
+        <template #icon><Refresh :size="20" /></template>
+        {{ t('jukebox', 'Try again') }}
+      </NcButton>
+    </NcNoteCard>
+
+    <LoadingPlaceholder v-else-if="episodesLoader.loading && !episodes.length" variant="row" />
+
+    <div v-else-if="episodes.length">
       <PodcastEpisodeListItem
         v-for="ep in episodes"
         :key="ep.id"
@@ -57,7 +72,11 @@
   import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
   import { axios } from '@/axios'
   import Page from '@/components/Page.vue'
+  import LoadingPlaceholder from '@/components/LoadingPlaceholder.vue'
+  import NcButton from '@nextcloud/vue/components/NcButton'
   import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+  import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+  import Refresh from '@icons/Refresh.vue'
   import PodcastEpisodeListItem from '@/components/media/PodcastEpisodeListItem.vue'
   import Podcast from '@icons/Podcast.vue'
   import playback, { podcastEpisodeToPlayable } from '@/composables/usePlayback'
@@ -72,6 +91,10 @@
   export default defineComponent({
     name: 'PodcastView',
     components: {
+      LoadingPlaceholder,
+      NcButton,
+      NcNoteCard,
+      Refresh,
       NcEmptyContent,
       NcCheckboxRadioSwitch,
       Page,
@@ -89,18 +112,23 @@
         { value: 'oldest', label: t('jukebox', 'Oldest first') },
       ]
 
+      const id = () => decodeURIComponent(route.params.id as string)
+
+      // The header shows as soon as it arrives; the episode list loads alongside it
       const loader = useLoader(
         async () => {
-          const id = decodeURIComponent(route.params.id as string)
-          const res = await axios.get(`/podcasts/subscriptions/${id}`)
+          const res = await axios.get(`/podcasts/subscriptions/${id()}`)
           podcast.value = res.data.subscription
-
-          const epRes = await axios.get(`/podcasts/subscriptions/${id}/episodes`)
-          episodes.value = (epRes.data.episodes as PodcastEpisode[]).sort(
-            byDate(podcast.value?.episode_order ?? 'newest'),
-          )
         },
         { label: 'podcast' },
+      )
+      const episodesLoader = useLoader(
+        async () => {
+          // Already in the podcast's episode order
+          const res = await axios.get(`/podcasts/subscriptions/${id()}/episodes`)
+          episodes.value = res.data.episodes
+        },
+        { label: 'episodes' },
       )
       const errorMessage = t('jukebox', 'Couldn’t load this podcast')
       const backLabel = t('jukebox', 'Back to podcasts')
@@ -131,6 +159,7 @@
         podcast,
         episodes,
         loader,
+        episodesLoader,
         errorMessage,
         backLabel,
         orderOptions,
@@ -147,6 +176,10 @@
   .episode-order {
     display: flex;
     margin-bottom: 1em;
+  }
+
+  .section-error p {
+    margin-bottom: 0.5rem;
   }
 
   .podcast-info {

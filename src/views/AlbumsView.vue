@@ -1,5 +1,5 @@
 <template>
-  <Page :loader="loader" :error-message="errorMessage">
+  <Page placeholder="album" :loader="loader" :error-message="errorMessage">
     <template #title> Albums </template>
 
     <AlbumListItem

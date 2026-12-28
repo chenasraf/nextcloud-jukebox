@@ -1,5 +1,10 @@
 <template>
-  <Page :loader="loader" :error-message="errorMessage" back-to="/albums" :back-label="backLabel">
+  <Page
+    placeholder="detail"
+    :loader="loader"
+    :error-message="errorMessage"
+    back-to="/albums"
+    :back-label="backLabel">
     <template #title> Album </template>
 
     <div v-if="album" class="album-info">

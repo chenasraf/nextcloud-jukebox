@@ -1,5 +1,5 @@
 <template>
-  <Page :loader="stationsLoader" :error-message="errorMessage">
+  <Page placeholder="card" :loader="stationsLoader" :error-message="errorMessage">
     <template #title> Radio Stations </template>
 
     <SearchRadioStationModal
@@ -57,7 +57,7 @@
     </div>
 
     <NcEmptyContent
-      v-if="!favorites.length && !stations.length"
+      v-if="!favorites.length && !stations.length && !favoritesLoader.loading"
       :name="t('jukebox', 'No stations yet')"
       :description="
         t('jukebox', 'Find radio stations from around the world and keep the ones you like here.')

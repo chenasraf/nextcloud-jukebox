@@ -1,5 +1,10 @@
 <template>
-  <Page :loader="loader" :error-message="errorMessage" back-to="/genres" :back-label="backLabel">
+  <Page
+    placeholder="detail"
+    :loader="loader"
+    :error-message="errorMessage"
+    back-to="/genres"
+    :back-label="backLabel">
     <template #title>{{ genre?.name || t('jukebox', 'Genre') }}</template>
 
     <div v-if="genre">

@@ -18,9 +18,7 @@
         </div>
       </div>
 
-      <div v-else-if="searching" class="loading">
-        <NcLoadingIcon :size="36" />
-      </div>
+      <LoadingPlaceholder v-else-if="searching" variant="card" :count="4" />
 
       <NcEmptyContent
         v-else-if="searchFailed"
@@ -59,7 +57,7 @@
   import NcAppNavigationSearch from '@nextcloud/vue/components/NcAppNavigationSearch'
   import NcButton from '@nextcloud/vue/components/NcButton'
   import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
-  import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+  import LoadingPlaceholder from '@/components/LoadingPlaceholder.vue'
   import AlertCircleOutline from '@icons/AlertCircleOutline.vue'
   import MagnifyRemoveOutline from '@icons/MagnifyRemoveOutline.vue'
   import Radio from '@icons/Radio.vue'
@@ -76,7 +74,7 @@
       RadioStationCardItem,
       NcButton,
       NcEmptyContent,
-      NcLoadingIcon,
+      LoadingPlaceholder,
       AlertCircleOutline,
       MagnifyRemoveOutline,
       Radio,
@@ -95,22 +93,32 @@
       const searching = ref(false)
       const searchFailed = ref(false)
 
+      // Typing fires overlapping searches; only the latest one may write results
+      let latestSearch = 0
+
       const performSearch = async () => {
+        const search = ++latestSearch
         searchFailed.value = false
         if (!searchTerm.value.trim()) {
           searchResults.value = []
+          searching.value = false
           return
         }
 
+        searching.value = true
         try {
           const res = await axios.get(`/radio/search/${encodeURIComponent(searchTerm.value)}`)
+          if (search !== latestSearch) return
           searchResults.value = res.data.stations.filter((station: RadioStation) => {
             return !props.stations.some((s) => s.remoteUuid === station.remoteUuid)
           })
         } catch (err) {
+          if (search !== latestSearch) return
           console.error('Search failed:', err)
           searchResults.value = []
           searchFailed.value = true
+        } finally {
+          if (search === latestSearch) searching.value = false
         }
       }
 
@@ -155,11 +163,5 @@
   .radio-station-list {
     display: flex;
     flex-wrap: wrap;
-  }
-
-  .loading {
-    display: flex;
-    justify-content: center;
-    padding: 2rem;
   }
 </style>

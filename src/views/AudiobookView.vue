@@ -1,5 +1,6 @@
 <template>
   <Page
+    placeholder="detail"
     :loader="loader"
     :error-message="errorMessage"
     back-to="/audiobooks"

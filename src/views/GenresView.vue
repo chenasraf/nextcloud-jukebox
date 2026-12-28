@@ -1,5 +1,5 @@
 <template>
-  <Page :loader="loader" :error-message="errorMessage">
+  <Page placeholder="row" :loader="loader" :error-message="errorMessage">
     <template #title>{{ t('jukebox', 'Genres') }}</template>
 
     <GenreListItem v-for="genre in genres" :key="genre.name" :genre="genre" @select="openGenre" />

@@ -4,7 +4,12 @@
       <slot name="title" />
     </PageTitle>
 
-    <div v-if="isLoading" class="loader-wrapper">
+    <main v-if="isLoading && placeholder" class="page-content">
+      <LoadingPlaceholder v-if="placeholder === 'detail'" variant="header" />
+      <LoadingPlaceholder :variant="placeholder === 'detail' ? 'row' : placeholder" />
+    </main>
+
+    <div v-else-if="isLoading" class="loader-wrapper">
       <NcLoadingIcon :size="64" />
     </div>
 
@@ -46,6 +51,7 @@
   import { computed, defineComponent, type PropType } from 'vue'
   import { t } from '@nextcloud/l10n'
   import PageTitle from '@/components/PageTitle.vue'
+  import LoadingPlaceholder, { type PlaceholderVariant } from '@/components/LoadingPlaceholder.vue'
   import type { Loader } from '@/composables/useLoader'
 
   import NcButton from '@nextcloud/vue/components/NcButton'
@@ -60,6 +66,7 @@
     name: 'Page',
     components: {
       PageTitle,
+      LoadingPlaceholder,
       NcButton,
       NcEmptyContent,
       NcLoadingIcon,
@@ -99,6 +106,14 @@
       },
       backLabel: {
         type: String,
+        default: '',
+      },
+      /**
+       * The page's layout to show while it loads; `detail` is a cover-and-title
+       * header over rows. Without one, the page shows a spinner.
+       */
+      placeholder: {
+        type: String as PropType<PlaceholderVariant | 'detail' | ''>,
         default: '',
       },
     },

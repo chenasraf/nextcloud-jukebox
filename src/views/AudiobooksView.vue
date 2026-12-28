@@ -1,5 +1,5 @@
 <template>
-  <Page :loader="loader" :error-message="errorMessage">
+  <Page placeholder="tile" :loader="loader" :error-message="errorMessage">
     <template #title>{{ t('jukebox', 'Audiobooks') }}</template>
 
     <div v-if="books.length" class="book-grid">

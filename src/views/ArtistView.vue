@@ -1,5 +1,10 @@
 <template>
-  <Page :loader="loader" :error-message="errorMessage" back-to="/artists" :back-label="backLabel">
+  <Page
+    placeholder="detail"
+    :loader="loader"
+    :error-message="errorMessage"
+    back-to="/artists"
+    :back-label="backLabel">
     <template #title>
       {{ artist?.name || 'Artist' }}
     </template>

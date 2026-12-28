@@ -1,5 +1,5 @@
 <template>
-  <Page :loader="subscriptionsLoader" :error-message="errorMessage">
+  <Page placeholder="card" :loader="subscriptionsLoader" :error-message="errorMessage">
     <template #title> Podcasts </template>
 
     <AddPodcastModal
@@ -14,6 +14,12 @@
         {{ t('jukebox', 'Try again') }}
       </NcButton>
     </NcNoteCard>
+
+    <!-- Placeholders only on the first load: a refresh keeps the episodes on screen -->
+    <div v-else-if="episodesLoader.loading && !nextEpisodes.length" class="recent-episodes">
+      <h4>Recently Played / Latest Episodes</h4>
+      <LoadingPlaceholder variant="row" :count="3" />
+    </div>
 
     <div v-else-if="nextEpisodes.length">
       <div class="recent-episodes">
@@ -65,6 +71,7 @@
   import { axios } from '@/axios'
   import { useLoader } from '@/composables/useLoader'
   import Page from '@/components/Page.vue'
+  import LoadingPlaceholder from '@/components/LoadingPlaceholder.vue'
   import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
   import Podcast from '@icons/Podcast.vue'
   import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
@@ -82,6 +89,7 @@
   export default defineComponent({
     name: 'PodcastsView',
     components: {
+      LoadingPlaceholder,
       NcEmptyContent,
       Podcast,
       Page,

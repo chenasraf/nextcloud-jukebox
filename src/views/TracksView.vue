@@ -1,5 +1,5 @@
 <template>
-  <Page :loader="loader" :error-message="errorMessage">
+  <Page placeholder="row" :loader="loader" :error-message="errorMessage">
     <template #title> Tracks </template>
 
     <TrackListItem

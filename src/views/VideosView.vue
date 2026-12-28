@@ -1,5 +1,5 @@
 <template>
-  <Page :loader="loader" :error-message="errorMessage">
+  <Page placeholder="video" :loader="loader" :error-message="errorMessage">
     <template #title> Videos </template>
 
     <div class="video-gallery">
