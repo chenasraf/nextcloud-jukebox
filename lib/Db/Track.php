@@ -24,6 +24,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setReplaygainTrack(?float $replaygainTrack)
  * @method float|null getReplaygainAlbum()
  * @method void setReplaygainAlbum(?float $replaygainAlbum)
+ * @method string|null getLyrics()
+ * @method void setLyrics(?string $lyrics)
  * @method string|null getArtist()
  * @method void setArtist(?string $artist)
  * @method string|null getAlbum()
@@ -58,6 +60,8 @@ class Track extends Entity implements JsonSerializable {
 	protected ?int $discNumber = null;
 	protected ?float $replaygainTrack = null;
 	protected ?float $replaygainAlbum = null;
+	/** Embedded lyrics; the API serves them on their own, not with every track */
+	protected ?string $lyrics = null;
 	protected ?string $artist = null;
 	protected ?string $album = null;
 	protected ?string $albumArtist = null;
@@ -78,6 +82,7 @@ class Track extends Entity implements JsonSerializable {
 		$this->addType('discNumber', 'integer');
 		$this->addType('replaygainTrack', 'float');
 		$this->addType('replaygainAlbum', 'float');
+		$this->addType('lyrics', 'string');
 		$this->addType('artist', 'string');
 		$this->addType('album', 'string');
 		$this->addType('albumArtist', 'string');

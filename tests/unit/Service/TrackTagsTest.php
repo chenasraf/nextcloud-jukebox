@@ -58,6 +58,13 @@ class TrackTagsTest extends TestCase {
 		$this->assertNull($text->replayGain('album'));
 	}
 
+	public function testReadsEmbeddedLyrics(): void {
+		$mp3 = new TrackTags(['tags' => ['id3v2' => ['unsynchronised_lyric' => ["Line one\nLine two"]]]]);
+		$this->assertSame("Line one\nLine two", $mp3->lyrics());
+		$flac = new TrackTags(['tags' => ['vorbiscomment' => ['lyrics' => ['[00:01.00]Hi']]]]);
+		$this->assertSame('[00:01.00]Hi', $flac->lyrics());
+	}
+
 	public function testMissingTagsAreNull(): void {
 		$tags = new TrackTags(['tags' => ['id3v2' => ['title' => ['']]]]);
 		$this->assertNull($tags->text('title'));

@@ -11,6 +11,9 @@ use OCA\Jukebox\Db\Track;
 use OCA\Jukebox\Db\TrackMapper;
 use OCA\Jukebox\Http\PathSlug;
 use OCA\Jukebox\Http\RangedFileResponse;
+use OCA\Jukebox\ResponseDefinitions;
+use OCA\Jukebox\Service\Lyrics;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -21,12 +24,17 @@ use OCP\AppFramework\OCSController;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
+use OCP\Files\NotPermittedException;
 use OCP\IAppConfig;
 use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUserSession;
+use OCP\Lock\LockedException;
 use Psr\Log\LoggerInterface;
 
+/**
+ * @psalm-import-type JukeboxLyrics from ResponseDefinitions
+ */
 class MusicController extends OCSController {
 	public function __construct(
 		string $appName,
@@ -105,6 +113,58 @@ class MusicController extends OCSController {
 			$this->logger->error('Track file not found for ID: ' . $id, ['exception' => $e]);
 			return new JSONResponse(['message' => 'Track not found'], Http::STATUS_NOT_FOUND);
 		}
+	}
+
+	/**
+	 * Get a track's lyrics: a .lrc file of the same name next to it, else the
+	 * lyrics embedded in its tags
+	 *
+	 * @param int $id Track ID
+	 * @return JSONResponse<Http::STATUS_OK, array{lyrics: ?JukeboxLyrics}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: The lyrics, or null when the track has none
+	 * 401: Not signed in
+	 * 404: Track not found
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/music/tracks/{id}/lyrics')]
+	public function lyrics(int $id): JSONResponse {
+		$user = $this->userSession->getUser();
+		if (!$user) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			$track = $this->musicMapper->find($user->getUID(), (string)$id);
+		} catch (DoesNotExistException) {
+			return new JSONResponse(['message' => 'Track not found'], Http::STATUS_NOT_FOUND);
+		}
+
+		$sidecar = $this->readSidecarLyrics($track->getPath());
+		if ($sidecar !== null && ($parsed = Lyrics::parse($sidecar)) !== null) {
+			return new JSONResponse(['lyrics' => ['source' => 'file'] + $parsed]);
+		}
+		$embedded = $track->getLyrics();
+		if ($embedded !== null && ($parsed = Lyrics::parse($embedded)) !== null) {
+			return new JSONResponse(['lyrics' => ['source' => 'embedded'] + $parsed]);
+		}
+		return new JSONResponse(['lyrics' => null]);
+	}
+
+	/**
+	 * The text of `song.lrc` beside `song.mp3`, if there is one
+	 */
+	private function readSidecarLyrics(string $trackPath): ?string {
+		$base = (string)preg_replace('/\.[^.\/]+$/', '', $trackPath);
+		foreach (['.lrc', '.LRC'] as $extension) {
+			try {
+				$file = $this->rootFolder->get($base . $extension);
+				if ($file instanceof File && $file->getSize() <= 512 * 1024) {
+					return $file->getContent();
+				}
+			} catch (NotFoundException|NotPermittedException|LockedException) {
+			}
+		}
+		return null;
 	}
 
 	/**

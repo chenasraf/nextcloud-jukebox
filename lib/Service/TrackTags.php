@@ -51,6 +51,13 @@ final class TrackTags {
 	}
 
 	/**
+	 * Lyrics embedded in the tags (ID3v2 USLT, Vorbis and MP4 lyrics), plain or LRC
+	 */
+	public function lyrics(): ?string {
+		return $this->text('unsynchronised_lyric', 'unsyncedlyrics', 'lyrics', 'LYRICS', 'WM/Lyrics');
+	}
+
+	/**
 	 * ReplayGain adjustment in dB for the track or its album, as getID3 read it
 	 * from the format's own tags, else from a REPLAYGAIN_*_GAIN text tag
 	 *

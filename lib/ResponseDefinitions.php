@@ -30,6 +30,12 @@ namespace OCA\Jukebox;
  *   created: int,
  * }
  *
+ * @psalm-type JukeboxLyrics = array{
+ *   source: 'file'|'embedded',
+ *   synced: bool,
+ *   lines: list<array{time: ?int, text: string}>,
+ * }
+ *
  * @psalm-type JukeboxSearchResult = array{
  *   type: string,
  *   id: string,

@@ -1,5 +1,9 @@
 <template>
   <footer class="jukebox-player">
+    <LyricsPanel
+      v-if="showLyrics && currentTrackId !== null"
+      :track-id="currentTrackId"
+      @close="showLyrics = false" />
     <div class="controls">
       <NcButton
         variant="tertiary"
@@ -46,6 +50,19 @@
           </NcButton>
         </template>
       </QueuePopover>
+
+      <NcButton
+        v-if="currentTrackId !== null"
+        variant="tertiary"
+        size="normal"
+        :pressed="showLyrics"
+        :aria-label="t('jukebox', 'Lyrics')"
+        :title="t('jukebox', 'Lyrics')"
+        @click="showLyrics = !showLyrics">
+        <template #icon>
+          <TextBoxOutline :size="20" />
+        </template>
+      </NcButton>
 
       <div class="volume">
         <NcButton
@@ -99,6 +116,8 @@
   import Pause from '@icons/Pause.vue'
   import PlaylistMusic from '@icons/PlaylistMusic.vue'
   import VolumeHigh from '@icons/VolumeHigh.vue'
+  import TextBoxOutline from '@icons/TextBoxOutline.vue'
+  import LyricsPanel from '@/components/media/LyricsPanel.vue'
   import VolumeMedium from '@icons/VolumeMedium.vue'
   import VolumeLow from '@icons/VolumeLow.vue'
   import VolumeOff from '@icons/VolumeOff.vue'
@@ -116,6 +135,8 @@
       Pause,
       PlaylistMusic,
       VolumeHigh,
+      TextBoxOutline,
+      LyricsPanel,
       VolumeMedium,
       VolumeLow,
       VolumeOff,
@@ -188,6 +209,12 @@
         stopSeek()
       })
 
+      const showLyrics = ref(false)
+      // Lyrics are for songs; the button hides for podcasts, audiobooks and radio
+      const currentTrackId = computed(() => {
+        const media = rawPlayback.currentMedia.value
+        return media?.type === 'track' ? (media.id as number | string) : null
+      })
       const volume = computed(() => rawPlayback.volume.value)
       const isSilent = computed(() => rawPlayback.muted.value || rawPlayback.volume.value === 0)
       const onVolumeInput = (event: Event) =>
@@ -199,6 +226,8 @@
       }
 
       return {
+        showLyrics,
+        currentTrackId,
         volume,
         isSilent,
         onVolumeInput,
@@ -227,6 +256,7 @@
 
 <style lang="scss">
   .jukebox-player {
+    position: relative;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
