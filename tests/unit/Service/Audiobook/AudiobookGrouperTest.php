@@ -77,6 +77,39 @@ class AudiobookGrouperTest extends TestCase {
 		$this->assertSame(100000, $book->chapters[2]['startMs']);
 	}
 
+	public function testFileNamedMarkersBecomeNumberedSections(): void {
+		$folder = self::ROOT . '/Mistborn - The Final Empire - Graphic Audio';
+		$books = $this->grouper->group($folder, [
+			$this->file($folder, 'Mistborn - The Final Empire - Part 1.m4b', [
+				'title' => 'Mistborn - The Final Empire - Part 1',
+				'playtime' => 100.0,
+				'chapters' => [['timestamp' => 0.0, 'title' => 'Prologue'], ['timestamp' => 50.0, 'title' => 'Chapter 1']],
+			]),
+			$this->file($folder, 'Mistborn - The Final Empire - Part 2.m4b', [
+				'title' => 'Mistborn - The Final Empire - Part 2',
+				'playtime' => 100.0,
+				'chapters' => [['timestamp' => 0.0, 'title' => 'MISTBORN0102P01'], ['timestamp' => 50.0, 'title' => 'MISTBORN0102P02']],
+			]),
+		]);
+
+		$this->assertSame(
+			['Prologue', 'Chapter 1', 'Part 2 · 1 of 2', 'Part 2 · 2 of 2'],
+			array_column($books[0]->chapters, 'title'),
+		);
+	}
+
+	public function testFileNamedMarkersInASingleFileBecomeSections(): void {
+		$folder = self::ROOT . '/Single';
+		$books = $this->grouper->group($folder, [
+			$this->file($folder, 'Book.m4b', [
+				'title' => 'Book',
+				'chapters' => [['timestamp' => 0.0, 'title' => 'track_01'], ['timestamp' => 30.0, 'title' => 'track_02']],
+			]),
+		]);
+
+		$this->assertSame(['Section 1 of 2', 'Section 2 of 2'], array_column($books[0]->chapters, 'title'));
+	}
+
 	public function testSeveralBooksInOneSeriesFolder(): void {
 		$folder = self::ROOT . '/Sarah J. Maas - A Court of Thorns and Roses';
 		$books = $this->grouper->group($folder, [

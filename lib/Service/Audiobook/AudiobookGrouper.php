@@ -71,6 +71,15 @@ final class AudiobookGrouper {
 		$multipart = count($parts) > 1;
 		foreach ($parts as $part) {
 			$partChapters = $this->embeddedChapters($part);
+			if (self::hasPlaceholderTitles($partChapters)) {
+				$prefix = $multipart && $this->partNumber($part) !== PHP_INT_MAX
+					? 'Part ' . $this->partNumber($part) . ' · '
+					: 'Section ';
+				$count = count($partChapters);
+				foreach (array_keys($partChapters) as $i) {
+					$partChapters[$i]['title'] = $prefix . ($i + 1) . ' of ' . $count;
+				}
+			}
 			if ($partChapters === []) {
 				$label = $multipart && $this->partNumber($part) !== PHP_INT_MAX
 					? 'Part ' . $this->partNumber($part)
@@ -151,6 +160,24 @@ final class AudiobookGrouper {
 			];
 		}
 		return $chapters;
+	}
+
+	/**
+	 * Some files carry markers named after the audio files they were joined
+	 * from ("MISTBORN0102P01", "track_01"): positions, not chapter names.
+	 *
+	 * @param list<array{title: string, path: string, startMs: int, durationMs: int}> $chapters
+	 */
+	private static function hasPlaceholderTitles(array $chapters): bool {
+		if ($chapters === []) {
+			return false;
+		}
+		foreach ($chapters as $chapter) {
+			if (!preg_match('/^[\p{L}\d_-]*\d+$/u', $chapter['title'])) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** The book title a file belongs to, without part suffix or leading number */
