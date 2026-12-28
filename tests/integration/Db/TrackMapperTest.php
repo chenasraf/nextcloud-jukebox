@@ -79,6 +79,41 @@ class TrackMapperTest extends TestCase {
 		$this->assertSame([['name' => 'Only Track Artist', 'cover' => null, 'genre' => null]], $artists);
 	}
 
+	public function testGenresAreSplitCountedAndCarryACover(): void {
+		$this->mapper->insert($this->genreTrack('a', 'Hip Hop/Rap'));
+		$this->mapper->insert($this->genreTrack('b', 'Hip Hop/Rap; Horrorcore'));
+		$this->mapper->insert($this->genreTrack('c', 'Jazz', withArt: false));
+		$this->mapper->insert($this->genreTrack('d', null));
+
+		$genres = $this->mapper->listGenres(self::USER);
+
+		$this->assertSame(['Hip Hop/Rap', 'Horrorcore', 'Jazz'], array_column($genres, 'name'));
+		$this->assertSame([2, 1, 1], array_column($genres, 'trackCount'));
+		$this->assertSame('data:image/jpeg;base64,' . base64_encode(self::ART), $genres[0]['cover']);
+		$this->assertNull($genres[2]['cover']);
+	}
+
+	public function testFindByGenreMatchesWholeGenresOnly(): void {
+		$this->mapper->insert($this->genreTrack('a', 'Hip Hop/Rap'));
+		$this->mapper->insert($this->genreTrack('b', 'Hip Hop/Rap; Horrorcore'));
+		$this->mapper->insert($this->genreTrack('c', 'Hip Hop'));
+
+		$paths = fn (array $tracks) => array_map(fn (Track $t) => basename($t->getPath()), $tracks);
+
+		$this->assertSame(['a.mp3', 'b.mp3'], $paths($this->mapper->findByGenre(self::USER, 'Hip Hop/Rap')));
+		$this->assertSame(['b.mp3'], $paths($this->mapper->findByGenre(self::USER, 'horrorcore')));
+		$this->assertSame(['c.mp3'], $paths($this->mapper->findByGenre(self::USER, 'Hip Hop')));
+	}
+
+	private function genreTrack(string $name, ?string $genre, bool $withArt = true): Track {
+		$track = $this->track('/' . self::USER . "/files/Music/$name.mp3");
+		$track->setGenre($genre);
+		if (!$withArt) {
+			$track->setAlbumArt(null);
+		}
+		return $track;
+	}
+
 	public function testDeleteMissingRemovesOnlyUnseenTracks(): void {
 		$kept = $this->mapper->insert($this->track('/' . self::USER . '/files/Music/kept.mp3'));
 		$this->mapper->insert($this->track('/' . self::USER . '/files/Music/deleted.mp3'));

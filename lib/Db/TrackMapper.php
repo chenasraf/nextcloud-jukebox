@@ -208,6 +208,80 @@ class TrackMapper extends QBMapper {
 	}
 
 	/**
+	 * Genres in a user's library, with how many tracks carry each and a cover.
+	 *
+	 * @return list<array{name: string, trackCount: int, cover: string|null}>
+	 */
+	public function listGenres(string $userId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('genre')
+			->selectAlias($qb->func()->count('id'), 'track_count')
+			// Same reason as listGroupedArtists: never aggregate the blob itself
+			->selectAlias($qb->createFunction('MIN(CASE WHEN `album_art` IS NOT NULL THEN `id` END)'), 'art_id')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->isNotNull('genre'))
+			->andWhere($qb->expr()->neq('genre', $qb->createNamedParameter('')))
+			->groupBy('genre');
+		$result = $qb->executeQuery();
+		$rows = $result->fetchAll();
+		$result->closeCursor();
+
+		/** @var array<string, array{name: string, trackCount: int, artId: int|null}> $genres */
+		$genres = [];
+		foreach ($rows as $row) {
+			foreach (self::splitGenres((string)$row['genre']) as $name) {
+				$key = mb_strtolower($name);
+				$genres[$key] ??= ['name' => $name, 'trackCount' => 0, 'artId' => null];
+				$genres[$key]['trackCount'] += (int)$row['track_count'];
+				$genres[$key]['artId'] ??= $row['art_id'] === null ? null : (int)$row['art_id'];
+			}
+		}
+		uasort($genres, fn (array $a, array $b) => strnatcasecmp($a['name'], $b['name']));
+
+		$covers = $this->findAlbumArtByIds(array_values(array_filter(array_column($genres, 'artId'))));
+		return array_values(array_map(fn (array $g) => [
+			'name' => $g['name'],
+			'trackCount' => $g['trackCount'],
+			'cover' => $g['artId'] === null ? null : $this->getImageBlobBase64($covers[$g['artId']] ?? null),
+		], $genres));
+	}
+
+	/**
+	 * A user's tracks tagged with a genre, matched case-insensitively against
+	 * each genre in the tag ("Hip Hop" does not match "Hip Hop/Rap").
+	 *
+	 * @return list<Track>
+	 */
+	public function findByGenre(string $userId, string $genre): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->iLike('genre', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($genre) . '%')))
+			->orderBy('path');
+
+		$wanted = mb_strtolower(trim($genre));
+		return array_values(array_filter(
+			$this->findEntities($qb),
+			fn (Track $track) => in_array($wanted, array_map('mb_strtolower', self::splitGenres($track->getGenre())), true),
+		));
+	}
+
+	/**
+	 * Tags often hold several genres separated by ';'. '/' is not a separator:
+	 * names like "Hip Hop/Rap" use it.
+	 *
+	 * @return list<string>
+	 */
+	public static function splitGenres(?string $genre): array {
+		if ($genre === null) {
+			return [];
+		}
+		return array_values(array_filter(array_map('trim', explode(';', $genre)), fn (string $g) => $g !== ''));
+	}
+
+	/**
 	 * @param list<int> $ids
 	 * @return array<int, string|resource> Album art by track id
 	 */

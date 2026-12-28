@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace OCA\Jukebox\Controller;
 
+use OCA\Jukebox\Db\Track;
 use OCA\Jukebox\Db\TrackMapper;
 use OCA\Jukebox\Http\PathSlug;
 use OCA\Jukebox\Http\RangedFileResponse;
@@ -213,6 +214,60 @@ class MusicController extends OCSController {
 			$this->logger->error('Failed to get album by ID', ['exception' => $e]);
 			return new JSONResponse(['message' => 'Internal server error'], Http::STATUS_INTERNAL_SERVER_ERROR);
 		}
+	}
+
+	/**
+	 * List the genres in the current user's library
+	 *
+	 * @return JSONResponse<Http::STATUS_OK, array{genres: list<array{
+	 *   name: string,
+	 *   trackCount: int,
+	 *   cover: string|null
+	 * }>}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
+	 *
+	 * 200: Genres with their track counts
+	 * 401: Not signed in
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/music/genres')]
+	public function listGenres(): JSONResponse {
+		$user = $this->userSession->getUser();
+		if (!$user) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+
+		return new JSONResponse(['genres' => $this->musicMapper->listGenres($user->getUID())]);
+	}
+
+	/**
+	 * Get the tracks of one genre
+	 *
+	 * @param string $genre The genre name as a URL-safe base64 slug
+	 * @return JSONResponse<Http::STATUS_OK, array{name: string, tracks: list<array<string, mixed>>}, array{}>
+	 *                                                                                                         |JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
+	 *
+	 * 200: The genre's tracks
+	 * 400: The slug does not decode to a genre name
+	 * 401: Not signed in
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/music/genres/{genre}')]
+	public function getGenre(string $genre): JSONResponse {
+		$user = $this->userSession->getUser();
+		if (!$user) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+
+		$name = PathSlug::decode($genre);
+		if ($name === false) {
+			return new JSONResponse(['message' => 'Invalid genre encoding'], Http::STATUS_BAD_REQUEST);
+		}
+
+		$tracks = $this->musicMapper->findByGenre($user->getUID(), $name);
+		return new JSONResponse([
+			'name' => $name,
+			'tracks' => array_map(fn (Track $track) => $track->jsonSerialize(), $tracks),
+		]);
 	}
 
 	/**

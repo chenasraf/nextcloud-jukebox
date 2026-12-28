@@ -13,7 +13,8 @@ const routes: RouteRecordRaw[] = [
   // { path: '/audiobooks', component: () => import('@/views/AudiobooksView.vue') },
   { path: '/videos', component: () => import('@/views/VideosView.vue') },
   { path: '/videos/:id', component: () => import('@/views/VideoView.vue') },
-  // { path: '/genres', component: () => import('@/views/GenresView.vue') },
+  { path: '/genres', component: () => import('@/views/GenresView.vue') },
+  { path: '/genres/:id', component: () => import('@/views/GenreView.vue') },
   { path: '/radio', component: () => import('@/views/RadioStationsView.vue') },
 ]
 

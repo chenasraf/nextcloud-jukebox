@@ -77,6 +77,17 @@ export interface Album {
   tracks: Track[]
 }
 
+export interface Genre {
+  name: string
+  trackCount: number
+  cover: string | null
+}
+
+export interface GenreDetails {
+  name: string
+  tracks: Track[]
+}
+
 export interface Artist {
   name: string
   cover: string | null

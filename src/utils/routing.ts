@@ -18,6 +18,10 @@ export function getAlbumPath(artist: string, album: string): string {
   return `/albums/${hashedPath(artist)}/${hashedPath(album)}`
 }
 
+export function getGenrePath(genre: string): string {
+  return `/genres/${hashedPath(genre)}`
+}
+
 export function getRadioStationPath(uuid: string): string {
   return `/radio/${uuid}`
 }
