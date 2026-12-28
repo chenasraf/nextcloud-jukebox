@@ -1,0 +1,1351 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<files psalm-version="7.56.1@76f1cc88c36e5e177ab69f6ffa528c9d895e35a9">
+  <file src="lib/AppInfo/Application.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[Application]]></code>
+    </ClassMustBeFinal>
+    <MissingOverrideAttribute>
+      <code><![CDATA[public function boot(IBootContext $context): void {]]></code>
+      <code><![CDATA[public function register(IRegistrationContext $context): void {]]></code>
+    </MissingOverrideAttribute>
+  </file>
+  <file src="lib/Command/ImportGpodderSync.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[ImportGpodderSync]]></code>
+    </ClassMustBeFinal>
+    <MissingOverrideAttribute>
+      <code><![CDATA[protected function configure(): void {]]></code>
+      <code><![CDATA[protected function execute(InputInterface $input, OutputInterface $output): int {]]></code>
+    </MissingOverrideAttribute>
+    <MixedArgument>
+      <code><![CDATA[$userId]]></code>
+    </MixedArgument>
+    <MixedAssignment>
+      <code><![CDATA[$userId]]></code>
+    </MixedAssignment>
+    <MixedOperand>
+      <code><![CDATA[$userId]]></code>
+    </MixedOperand>
+    <UnusedClass>
+      <code><![CDATA[ImportGpodderSync]]></code>
+    </UnusedClass>
+  </file>
+  <file src="lib/Command/ImportRadioStations.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[ImportRadioStations]]></code>
+    </ClassMustBeFinal>
+    <MissingOverrideAttribute>
+      <code><![CDATA[protected function configure(): void {]]></code>
+      <code><![CDATA[protected function execute(InputInterface $input, OutputInterface $output): int {]]></code>
+    </MissingOverrideAttribute>
+    <MixedArgument>
+      <code><![CDATA[$uid]]></code>
+    </MixedArgument>
+    <MixedAssignment>
+      <code><![CDATA[$uid]]></code>
+    </MixedAssignment>
+    <UnusedClass>
+      <code><![CDATA[ImportRadioStations]]></code>
+    </UnusedClass>
+  </file>
+  <file src="lib/Command/PodcastFetchEpisodes.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[PodcastFetchEpisodes]]></code>
+    </ClassMustBeFinal>
+    <MissingOverrideAttribute>
+      <code><![CDATA[protected function configure(): void {]]></code>
+      <code><![CDATA[protected function execute(InputInterface $input, OutputInterface $output): int {]]></code>
+    </MissingOverrideAttribute>
+    <MixedArgument>
+      <code><![CDATA[$subscriptionId]]></code>
+      <code><![CDATA[$userId]]></code>
+    </MixedArgument>
+    <MixedArgumentTypeCoercion>
+      <code><![CDATA[$episodes]]></code>
+    </MixedArgumentTypeCoercion>
+    <MixedAssignment>
+      <code><![CDATA[$subscriptionId]]></code>
+      <code><![CDATA[$userId]]></code>
+    </MixedAssignment>
+    <MixedOperand>
+      <code><![CDATA[$subscriptionId]]></code>
+      <code><![CDATA[$userId]]></code>
+    </MixedOperand>
+    <RedundantCondition>
+      <code><![CDATA[$sub]]></code>
+    </RedundantCondition>
+    <RiskyTruthyFalsyComparison>
+      <code><![CDATA[!$url]]></code>
+      <code><![CDATA[!$userId]]></code>
+    </RiskyTruthyFalsyComparison>
+    <TypeDoesNotContainType>
+      <code><![CDATA[[]]]></code>
+    </TypeDoesNotContainType>
+    <UnusedClass>
+      <code><![CDATA[PodcastFetchEpisodes]]></code>
+    </UnusedClass>
+  </file>
+  <file src="lib/Command/ScanMusic.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[ScanMusic]]></code>
+    </ClassMustBeFinal>
+    <MissingOverrideAttribute>
+      <code><![CDATA[protected function configure(): void {]]></code>
+      <code><![CDATA[protected function execute(InputInterface $input, OutputInterface $output): int {]]></code>
+    </MissingOverrideAttribute>
+    <MixedArgument>
+      <code><![CDATA[$uid]]></code>
+    </MixedArgument>
+    <MixedAssignment>
+      <code><![CDATA[$uid]]></code>
+    </MixedAssignment>
+    <MixedOperand>
+      <code><![CDATA[$uid]]></code>
+    </MixedOperand>
+    <UnusedClass>
+      <code><![CDATA[ScanMusic]]></code>
+    </UnusedClass>
+  </file>
+  <file src="lib/Command/ScanVideos.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[ScanVideos]]></code>
+    </ClassMustBeFinal>
+    <MissingOverrideAttribute>
+      <code><![CDATA[protected function configure(): void {]]></code>
+      <code><![CDATA[protected function execute(InputInterface $input, OutputInterface $output): int {]]></code>
+    </MissingOverrideAttribute>
+    <MixedArgument>
+      <code><![CDATA[$uid]]></code>
+    </MixedArgument>
+    <MixedAssignment>
+      <code><![CDATA[$uid]]></code>
+    </MixedAssignment>
+    <MixedOperand>
+      <code><![CDATA[$uid]]></code>
+    </MixedOperand>
+    <UnusedClass>
+      <code><![CDATA[ScanVideos]]></code>
+    </UnusedClass>
+  </file>
+  <file src="lib/Controller/MusicController.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[MusicController]]></code>
+    </ClassMustBeFinal>
+    <IncompatibleTypeParameters>
+      <code><![CDATA[new JSONResponse([
+				'album' => $first->getAlbum() ?? '',
+				'albumArtist' => $first->getAlbumArtist() ?? '',
+				'year' => $first->getYear(),
+				'cover' => $first->getAlbumArtBase64(),
+				'genre' => $first->getGenre() ?? '',
+				'tracks' => array_map(fn ($track) => $track->jsonSerialize(), $tracks),
+			])]]></code>
+      <code><![CDATA[new JSONResponse([
+				'name' => $decoded,
+				'cover' => $first->getAlbumArtBase64(),
+				'genre' => $first->getGenre() ?? '',
+				'tracks' => array_map(fn ($track) => $track->jsonSerialize(), $tracks),
+				'albums' => array_values($albums),
+			])]]></code>
+      <code><![CDATA[new JSONResponse(['artists' => $artists])]]></code>
+      <code><![CDATA[new JSONResponse(['tracks' => array_map(fn ($t) => $t->jsonSerialize(), $tracks)])]]></code>
+    </IncompatibleTypeParameters>
+    <InvalidReturnStatement>
+      <code><![CDATA[new JSONResponse(['message' => 'Album not found'], Http::STATUS_NOT_FOUND)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Artist not found'], Http::STATUS_NOT_FOUND)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Internal server error'], Http::STATUS_INTERNAL_SERVER_ERROR)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Internal server error'], Http::STATUS_INTERNAL_SERVER_ERROR)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Internal server error'], Http::STATUS_INTERNAL_SERVER_ERROR)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Invalid album encoding'], Http::STATUS_BAD_REQUEST)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Invalid artist ID encoding'], Http::STATUS_BAD_REQUEST)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Invalid artist encoding'], Http::STATUS_BAD_REQUEST)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED)]]></code>
+      <code><![CDATA[new RangedFileResponse($file, $this->request->getHeader('range'))]]></code>
+    </InvalidReturnStatement>
+    <InvalidReturnType>
+      <code><![CDATA[JSONResponse<Http::STATUS_OK, array{
+	 *     album: string,
+	 *     albumArtist: string,
+	 *     year: int|null,
+	 *     cover: string|null,
+	 *     tracks: list<array<string, mixed>>
+	 * }, array{}>]]></code>
+      <code><![CDATA[JSONResponse<Http::STATUS_OK, array{
+	 *     name: string,
+	 *     cover: string|null,
+	 *     genre: string|null,
+	 *     tracks: list<array<string, mixed>>
+	 * }, array{}>]]></code>
+      <code><![CDATA[JSONResponse<Http::STATUS_OK, array{albums: list<array{
+	 *     album: string,
+	 *     albumArtist: string,
+	 *     year: int|null,
+	 *     cover: string|null,
+	 *     tracks: list<array<string, mixed>>
+	 * }>}, array{}>]]></code>
+      <code><![CDATA[JSONResponse<Http::STATUS_OK, array{artists: list<array{
+	 *   name: string,
+	 *   cover: string|null,
+	 *   genre: string|null
+	 * }>}, array{}>]]></code>
+      <code><![CDATA[JSONResponse<Http::STATUS_OK, array{tracks: list<array<string, mixed>>}, array{}>]]></code>
+      <code><![CDATA[StreamResponse<Http::STATUS_OK|Http::STATUS_PARTIAL_CONTENT|Http::STATUS_REQUEST_RANGE_NOT_SATISFIABLE, array{}>
+	 *                                                                                                                          | JSONResponse<Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
+	 *                                                                                                                          | JSONResponse<Http::STATUS_FORBIDDEN, array{message: string}, array{}>
+	 *                                                                                                                          | JSONResponse<Http::STATUS_NOT_FOUND, array{message: string}, array{}>]]></code>
+    </InvalidReturnType>
+    <MixedReturnTypeCoercion>
+      <code><![CDATA[new JSONResponse(['albums' => array_values($albums)])]]></code>
+    </MixedReturnTypeCoercion>
+    <UnusedClass>
+      <code><![CDATA[MusicController]]></code>
+    </UnusedClass>
+  </file>
+  <file src="lib/Controller/PageController.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[PageController]]></code>
+    </ClassMustBeFinal>
+    <PossiblyUnusedParam>
+      <code><![CDATA[$path]]></code>
+    </PossiblyUnusedParam>
+    <UnusedClass>
+      <code><![CDATA[PageController]]></code>
+    </UnusedClass>
+  </file>
+  <file src="lib/Controller/PodcastController.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[PodcastController]]></code>
+    </ClassMustBeFinal>
+    <DeprecatedConstant>
+      <code><![CDATA[CURLOPT_BINARYTRANSFER]]></code>
+    </DeprecatedConstant>
+    <DeprecatedFunction>
+      <code><![CDATA[curl_close($ch)]]></code>
+    </DeprecatedFunction>
+    <IncompatibleTypeParameters>
+      <code><![CDATA[new JSONResponse(['episodes' => $results], Http::STATUS_OK)]]></code>
+      <code><![CDATA[new JSONResponse(['error' => 'Failed to parse feed'], Http::STATUS_BAD_REQUEST)]]></code>
+      <code><![CDATA[new JSONResponse(['error' => 'Invalid URL'], Http::STATUS_BAD_REQUEST)]]></code>
+      <code><![CDATA[new JSONResponse(['error' => 'Invalid action'], Http::STATUS_BAD_REQUEST)]]></code>
+      <code><![CDATA[new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND)]]></code>
+      <code><![CDATA[new JSONResponse(['error' => 'Subscription not found'], Http::STATUS_NOT_FOUND)]]></code>
+      <code><![CDATA[new JSONResponse(['subscription' => $existing], Http::STATUS_OK)]]></code>
+      <code><![CDATA[new JSONResponse(['subscriptions' => $data], Http::STATUS_OK)]]></code>
+    </IncompatibleTypeParameters>
+    <InvalidDocblock>
+      <code><![CDATA[#[NoAdminRequired]]]></code>
+      <code><![CDATA[#[NoAdminRequired]]]></code>
+    </InvalidDocblock>
+    <InvalidReturnStatement>
+      <code><![CDATA[new JSONResponse([], Http::STATUS_UNAUTHORIZED)]]></code>
+      <code><![CDATA[new JSONResponse([], Http::STATUS_UNAUTHORIZED)]]></code>
+      <code><![CDATA[new JSONResponse([], Http::STATUS_UNAUTHORIZED)]]></code>
+      <code><![CDATA[new JSONResponse([], Http::STATUS_UNAUTHORIZED)]]></code>
+      <code><![CDATA[new JSONResponse([], Http::STATUS_UNAUTHORIZED)]]></code>
+      <code><![CDATA[new JSONResponse([], Http::STATUS_UNAUTHORIZED)]]></code>
+    </InvalidReturnStatement>
+    <InvalidReturnType>
+      <code><![CDATA[JSONResponse<Http::STATUS_CREATED|Http::STATUS_BAD_REQUEST|Http::STATUS_OK, array{
+	 * subscription: array{
+	 *	 id: int,
+	 *	 url: string,
+	 *	 subscribed: bool,
+	 *	 updated: string,
+	 *	 title: string,
+	 *	 author: string,
+	 *	 description: string,
+	 *	 image: string
+	 * }}, array{}>]]></code>
+      <code><![CDATA[JSONResponse<Http::STATUS_OK, array{
+	 *   episodes: list<array{
+	 *     id: int,
+	 *     title: string|null,
+	 *     guid: string|null,
+	 *     pub_date: string|null,
+	 *     duration: int|null,
+	 *     media_url: string|null,
+	 *     description: string|null,
+	 *     subscription_data_id: int
+	 *   }>
+	 * }, array{}>]]></code>
+      <code><![CDATA[JSONResponse<Http::STATUS_OK, list<array{
+	 *     id: int,
+	 *     url: string,
+	 *     subscribed: bool,
+	 *     updated: string
+	 * }>, array{}>]]></code>
+      <code><![CDATA[JSONResponse<Http::STATUS_OK|Http::STATUS_BAD_REQUEST, array{}, array{}>]]></code>
+      <code><![CDATA[JSONResponse<Http::STATUS_OK|Http::STATUS_NOT_FOUND, array{
+	 *   episodes: list<array<string, mixed>>
+	 * }, array{}>]]></code>
+      <code><![CDATA[JSONResponse<Http::STATUS_OK|Http::STATUS_NOT_FOUND, array{
+	 *   subscription: array<string, mixed>
+	 * }, array{}>]]></code>
+    </InvalidReturnType>
+    <InvalidTemplateParam>
+      <code><![CDATA[Http\JSONResponse<int,array|object|stdClass|JsonSerializable,array<string,mixed>>]]></code>
+      <code><![CDATA[Http\JSONResponse<int,array|object|stdClass|JsonSerializable,array<string,mixed>>]]></code>
+    </InvalidTemplateParam>
+    <MissingTypeArguments>
+      <code><![CDATA[JSONResponse]]></code>
+      <code><![CDATA[RangedFileResponse|JSONResponse]]></code>
+      <code><![CDATA[Response]]></code>
+    </MissingTypeArguments>
+    <MixedArgument>
+      <code><![CDATA[$file]]></code>
+      <code><![CDATA[$file->getName()]]></code>
+      <code><![CDATA[$streamWrapper]]></code>
+      <code><![CDATA[$streamWrapper]]></code>
+    </MixedArgument>
+    <MixedAssignment>
+      <code><![CDATA[$current]]></code>
+      <code><![CDATA[$current]]></code>
+      <code><![CDATA[$file]]></code>
+      <code><![CDATA[$streamWrapper]]></code>
+    </MixedAssignment>
+    <MixedMethodCall>
+      <code><![CDATA[fopen]]></code>
+      <code><![CDATA[get]]></code>
+      <code><![CDATA[getName]]></code>
+      <code><![CDATA[getName]]></code>
+      <code><![CDATA[getPath]]></code>
+      <code><![CDATA[newFile]]></code>
+      <code><![CDATA[newFolder]]></code>
+      <code><![CDATA[nodeExists]]></code>
+    </MixedMethodCall>
+    <MixedReturnTypeCoercion>
+      <code><![CDATA[new JSONResponse([
+			'episodes' => array_map(
+				fn ($ep) => array_merge(
+					$ep->jsonSerialize(),
+					['image' => $sub->getImage()]
+				),
+				$episodes
+			)
+		], Http::STATUS_OK)]]></code>
+      <code><![CDATA[new JSONResponse(['subscription' => $sub->jsonSerialize()], Http::STATUS_OK)]]></code>
+      <code><![CDATA[new JSONResponse(['subscription' => $subscription->jsonSerialize()], Http::STATUS_CREATED)]]></code>
+    </MixedReturnTypeCoercion>
+    <PossiblyFalseArgument>
+      <code><![CDATA[$ch]]></code>
+      <code><![CDATA[$ch]]></code>
+      <code><![CDATA[$ch]]></code>
+      <code><![CDATA[$ch]]></code>
+      <code><![CDATA[$ch]]></code>
+      <code><![CDATA[$ch]]></code>
+      <code><![CDATA[$ch]]></code>
+      <code><![CDATA[$ch]]></code>
+      <code><![CDATA[$ch]]></code>
+      <code><![CDATA[$tempStream]]></code>
+      <code><![CDATA[$tempStream]]></code>
+      <code><![CDATA[$tempStream]]></code>
+      <code><![CDATA[$tempStream]]></code>
+    </PossiblyFalseArgument>
+    <PossiblyInvalidArgument>
+      <code><![CDATA[$response]]></code>
+      <code><![CDATA[$response]]></code>
+    </PossiblyInvalidArgument>
+    <PossiblyNullOperand>
+      <code><![CDATA[$play->getPosition()]]></code>
+    </PossiblyNullOperand>
+    <PossiblyUndefinedMethod>
+      <code><![CDATA[newFile]]></code>
+    </PossiblyUndefinedMethod>
+    <PossiblyUnusedParam>
+      <code><![CDATA[$range]]></code>
+    </PossiblyUnusedParam>
+    <RedundantCondition>
+      <code><![CDATA[$rangeHeader !== null]]></code>
+    </RedundantCondition>
+    <RiskyTruthyFalsyComparison>
+      <code><![CDATA[!$duration]]></code>
+      <code><![CDATA[!$mediaUrl]]></code>
+      <code><![CDATA[!$url]]></code>
+    </RiskyTruthyFalsyComparison>
+    <TaintedHeader>
+      <code><![CDATA[curl_setopt($ch, CURLOPT_HTTPHEADER, $headers)]]></code>
+      <code><![CDATA[header($line, true)]]></code>
+    </TaintedHeader>
+    <TaintedHtml>
+      <code><![CDATA[echo $body;]]></code>
+    </TaintedHtml>
+    <TaintedTextWithQuotes>
+      <code><![CDATA[echo $body;]]></code>
+    </TaintedTextWithQuotes>
+    <TypeDoesNotContainType>
+      <code><![CDATA[$headerSize === false]]></code>
+    </TypeDoesNotContainType>
+    <UnusedClass>
+      <code><![CDATA[PodcastController]]></code>
+    </UnusedClass>
+    <UnusedVariable>
+      <code><![CDATA[$statusLine]]></code>
+      <code><![CDATA[$sub]]></code>
+    </UnusedVariable>
+  </file>
+  <file src="lib/Controller/RadioController.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[RadioController]]></code>
+    </ClassMustBeFinal>
+    <IncompatibleTypeParameters>
+      <code><![CDATA[new JSONResponse(['stations' => array_map(fn ($s) => $s->jsonSerialize(), $stations)])]]></code>
+      <code><![CDATA[new JSONResponse(['stations' => array_map(fn ($s) => $s->jsonSerialize(), $stations)])]]></code>
+      <code><![CDATA[new JSONResponse(['stations' => array_map(fn ($s) => $s->jsonSerialize(), $stations)])]]></code>
+    </IncompatibleTypeParameters>
+    <InvalidArgument>
+      <code><![CDATA[$stations]]></code>
+    </InvalidArgument>
+    <InvalidReturnStatement>
+      <code><![CDATA[new JSONResponse(
+				['message' => 'Station has no stream URL'],
+				Http::STATUS_BAD_REQUEST,
+				[]
+			)]]></code>
+      <code><![CDATA[new JSONResponse(
+				['message' => 'Station not found'],
+				Http::STATUS_NOT_FOUND,
+				[]
+			)]]></code>
+      <code><![CDATA[new JSONResponse(
+				['message' => 'Unable to fetch stream'],
+				Http::STATUS_INTERNAL_SERVER_ERROR,
+				[]
+			)]]></code>
+      <code><![CDATA[new JSONResponse(
+				['message' => 'Unauthenticated'],
+				Http::STATUS_UNAUTHORIZED,
+				[]
+			)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Failed to add station'], Http::STATUS_INTERNAL_SERVER_ERROR)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Failed to delete station'], Http::STATUS_INTERNAL_SERVER_ERROR)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Failed to update station'], Http::STATUS_INTERNAL_SERVER_ERROR)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Search failed'], Http::STATUS_INTERNAL_SERVER_ERROR)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Station "' . $uuid . '" not found'], Http::STATUS_NOT_FOUND)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED)]]></code>
+      <code><![CDATA[new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED)]]></code>
+    </InvalidReturnStatement>
+    <InvalidReturnType>
+      <code><![CDATA[JSONResponse<Http::STATUS_OK, array{station: array<string, mixed>}, array{}>]]></code>
+      <code><![CDATA[JSONResponse<Http::STATUS_OK, array{station: array<string, mixed>}, array{}>]]></code>
+      <code><![CDATA[JSONResponse<Http::STATUS_OK, array{station: array<string, mixed>}, array{}>]]></code>
+      <code><![CDATA[JSONResponse<Http::STATUS_OK, array{stations: list<array<string, mixed>>}, array{}>]]></code>
+      <code><![CDATA[JSONResponse<Http::STATUS_OK, array{stations: list<array<string, mixed>>}, array{}>]]></code>
+      <code><![CDATA[JSONResponse<Http::STATUS_OK, array{stations: list<array<string, mixed>>}, array{}>]]></code>
+      <code><![CDATA[JSONResponse<Http::STATUS_OK|Http::STATUS_NOT_FOUND|Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>]]></code>
+      <code><![CDATA[StreamResponse<Http::STATUS_OK, mixed>]]></code>
+    </InvalidReturnType>
+    <InvalidTemplateParam>
+      <code><![CDATA[StreamResponse<Http::STATUS_OK, mixed>]]></code>
+    </InvalidTemplateParam>
+    <MissingClosureParamType>
+      <code><![CDATA[$s]]></code>
+    </MissingClosureParamType>
+    <MissingClosureReturnType>
+      <code><![CDATA[fn ($s) => $s->jsonSerialize()]]></code>
+    </MissingClosureReturnType>
+    <MixedArgument>
+      <code><![CDATA[$item['bitrate'] ?? null]]></code>
+      <code><![CDATA[$item['codec'] ?? null]]></code>
+      <code><![CDATA[$item['country'] ?? null]]></code>
+      <code><![CDATA[$item['homepage'] ?? null]]></code>
+      <code><![CDATA[$item['language'] ?? null]]></code>
+      <code><![CDATA[$item['name'] ?? '']]></code>
+      <code><![CDATA[$item['state'] ?? null]]></code>
+      <code><![CDATA[$item['stationuuid']]]></code>
+      <code><![CDATA[$item['tags'] ?? null]]></code>
+      <code><![CDATA[$item['url_resolved'] ?? '']]></code>
+      <code><![CDATA[$station['bitrate'] ?? null]]></code>
+      <code><![CDATA[$station['bitrate'] ?? null]]></code>
+      <code><![CDATA[$station['codec'] ?? null]]></code>
+      <code><![CDATA[$station['codec'] ?? null]]></code>
+      <code><![CDATA[$station['country'] ?? null]]></code>
+      <code><![CDATA[$station['country'] ?? null]]></code>
+      <code><![CDATA[$station['homepage'] ?? null]]></code>
+      <code><![CDATA[$station['homepage'] ?? null]]></code>
+      <code><![CDATA[$station['language'] ?? null]]></code>
+      <code><![CDATA[$station['language'] ?? null]]></code>
+      <code><![CDATA[$station['name'] ?? '']]></code>
+      <code><![CDATA[$station['name'] ?? '']]></code>
+      <code><![CDATA[$station['remoteUuid']]]></code>
+      <code><![CDATA[$station['state'] ?? null]]></code>
+      <code><![CDATA[$station['state'] ?? null]]></code>
+      <code><![CDATA[$station['streamUrl'] ?? '']]></code>
+      <code><![CDATA[$station['streamUrl'] ?? '']]></code>
+      <code><![CDATA[$station['tags'] ?? null]]></code>
+      <code><![CDATA[$station['tags'] ?? null]]></code>
+    </MixedArgument>
+    <MixedArrayAccess>
+      <code><![CDATA[$item['bitrate']]]></code>
+      <code><![CDATA[$item['codec']]]></code>
+      <code><![CDATA[$item['country']]]></code>
+      <code><![CDATA[$item['homepage']]]></code>
+      <code><![CDATA[$item['language']]]></code>
+      <code><![CDATA[$item['name']]]></code>
+      <code><![CDATA[$item['state']]]></code>
+      <code><![CDATA[$item['stationuuid']]]></code>
+      <code><![CDATA[$item['tags']]]></code>
+      <code><![CDATA[$item['url_resolved']]]></code>
+    </MixedArrayAccess>
+    <MixedAssignment>
+      <code><![CDATA[$data]]></code>
+      <code><![CDATA[$item]]></code>
+    </MixedAssignment>
+    <MixedMethodCall>
+      <code><![CDATA[jsonSerialize]]></code>
+    </MixedMethodCall>
+    <MixedReturnTypeCoercion>
+      <code><![CDATA[new JSONResponse(['station' => $stationEntity->jsonSerialize()])]]></code>
+      <code><![CDATA[new JSONResponse(['station' => $stationEntity->jsonSerialize()])]]></code>
+      <code><![CDATA[new JSONResponse(['stations' => $stations])]]></code>
+    </MixedReturnTypeCoercion>
+    <PossiblyInvalidArgument>
+      <code><![CDATA[$response->getBody()]]></code>
+    </PossiblyInvalidArgument>
+    <TooManyArguments>
+      <code><![CDATA[findFavoritesByUserId]]></code>
+    </TooManyArguments>
+    <UnusedClass>
+      <code><![CDATA[RadioController]]></code>
+    </UnusedClass>
+  </file>
+  <file src="lib/Controller/SettingsController.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[SettingsController]]></code>
+    </ClassMustBeFinal>
+    <InvalidReturnStatement>
+      <code><![CDATA[new DataResponse([], Http::STATUS_UNAUTHORIZED)]]></code>
+    </InvalidReturnStatement>
+    <InvalidReturnType>
+      <code><![CDATA[DataResponse<Http::STATUS_OK, array<string, string>, array{}>]]></code>
+    </InvalidReturnType>
+    <MismatchingDocblockReturnType>
+      <code><![CDATA[DataResponse<Http::STATUS_OK, array<string, string>, array{}>]]></code>
+      <code><![CDATA[DataResponse<Http::STATUS_OK, array{status: non-empty-string}, array{}>]]></code>
+    </MismatchingDocblockReturnType>
+    <MixedArgument>
+      <code><![CDATA[$data['audiobooks_folder_path']]]></code>
+      <code><![CDATA[$data['download_podcast_episodes']]]></code>
+      <code><![CDATA[$data['music_folder_path']]]></code>
+      <code><![CDATA[$data['podcast_download_path']]]></code>
+      <code><![CDATA[$data['videos_folder_path']]]></code>
+    </MixedArgument>
+    <UnusedClass>
+      <code><![CDATA[SettingsController]]></code>
+    </UnusedClass>
+  </file>
+  <file src="lib/Controller/VideoController.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[VideoController]]></code>
+    </ClassMustBeFinal>
+    <IncompatibleTypeParameters>
+      <code><![CDATA[new JSONResponse(['videos' => array_map(fn ($v) => $v->jsonSerialize(), $videos)])]]></code>
+    </IncompatibleTypeParameters>
+    <InvalidDocblock>
+      <code><![CDATA[#[NoAdminRequired]]]></code>
+    </InvalidDocblock>
+    <InvalidReturnStatement>
+      <code><![CDATA[new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED)]]></code>
+      <code><![CDATA[new RangedFileResponse($file, $this->request->getHeader('range'), $mimeType)]]></code>
+    </InvalidReturnStatement>
+    <InvalidReturnType>
+      <code><![CDATA[JSONResponse<Http::STATUS_OK, array{videos: list<array<string, mixed>>}, array{}>]]></code>
+      <code><![CDATA[StreamResponse<Http::STATUS_OK|Http::STATUS_PARTIAL_CONTENT|Http::STATUS_REQUEST_RANGE_NOT_SATISFIABLE, array{}>
+	 *                                                                                                                          | JSONResponse<Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
+	 *                                                                                                                          | JSONResponse<Http::STATUS_NOT_FOUND, array{message: string}, array{}>]]></code>
+    </InvalidReturnType>
+    <MissingTypeArguments>
+      <code><![CDATA[JSONResponse]]></code>
+    </MissingTypeArguments>
+    <UnusedClass>
+      <code><![CDATA[VideoController]]></code>
+    </UnusedClass>
+  </file>
+  <file src="lib/Cron/FetchPodcastEpisodesTask.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[FetchPodcastEpisodesTask]]></code>
+    </ClassMustBeFinal>
+    <MissingOverrideAttribute>
+      <code><![CDATA[protected function run($argument): void {]]></code>
+    </MissingOverrideAttribute>
+    <MissingParamType>
+      <code><![CDATA[$argument]]></code>
+    </MissingParamType>
+    <MixedArgument>
+      <code><![CDATA[$argument['subscriptionId']]]></code>
+      <code><![CDATA[$argument['userId']]]></code>
+      <code><![CDATA[$parsed['episodes']]]></code>
+      <code><![CDATA[$parsed['episodes']]]></code>
+    </MixedArgument>
+    <RedundantCondition>
+      <code><![CDATA[$sub]]></code>
+    </RedundantCondition>
+    <RiskyTruthyFalsyComparison>
+      <code><![CDATA[!$url]]></code>
+      <code><![CDATA[!$userId]]></code>
+    </RiskyTruthyFalsyComparison>
+    <TypeDoesNotContainType>
+      <code><![CDATA[[]]]></code>
+    </TypeDoesNotContainType>
+    <UnusedClass>
+      <code><![CDATA[FetchPodcastEpisodesTask]]></code>
+    </UnusedClass>
+  </file>
+  <file src="lib/Cron/MusicScannerJob.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[MusicScannerJob]]></code>
+    </ClassMustBeFinal>
+    <MissingOverrideAttribute>
+      <code><![CDATA[protected function run($argument): void {]]></code>
+    </MissingOverrideAttribute>
+    <MissingParamType>
+      <code><![CDATA[$argument]]></code>
+    </MissingParamType>
+    <UnusedClass>
+      <code><![CDATA[MusicScannerJob]]></code>
+    </UnusedClass>
+  </file>
+  <file src="lib/Cron/ParsePodcastSubscriptionTask.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[ParsePodcastSubscriptionTask]]></code>
+    </ClassMustBeFinal>
+    <MissingOverrideAttribute>
+      <code><![CDATA[protected function run($argument): void {]]></code>
+    </MissingOverrideAttribute>
+    <MissingParamType>
+      <code><![CDATA[$argument]]></code>
+    </MissingParamType>
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+    </PossiblyUnusedMethod>
+    <UnusedProperty>
+      <code><![CDATA[$gpodderService]]></code>
+      <code><![CDATA[$parser]]></code>
+    </UnusedProperty>
+  </file>
+  <file src="lib/Cron/VideoScannerJob.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[VideoScannerJob]]></code>
+    </ClassMustBeFinal>
+    <MissingOverrideAttribute>
+      <code><![CDATA[protected function run($argument): void {]]></code>
+    </MissingOverrideAttribute>
+    <MissingParamType>
+      <code><![CDATA[$argument]]></code>
+    </MissingParamType>
+    <UnusedClass>
+      <code><![CDATA[VideoScannerJob]]></code>
+    </UnusedClass>
+  </file>
+  <file src="lib/Db/DeletesMissingPaths.php">
+    <MixedArrayOffset>
+      <code><![CDATA[$seen[$row['path']]]]></code>
+    </MixedArrayOffset>
+  </file>
+  <file src="lib/Db/GpodderPodcastEpisodeAction.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[GpodderPodcastEpisodeAction]]></code>
+    </ClassMustBeFinal>
+    <MissingOverrideAttribute>
+      <code><![CDATA[public function jsonSerialize(): array {]]></code>
+    </MissingOverrideAttribute>
+    <PossiblyUnusedProperty>
+      <code><![CDATA[$action]]></code>
+      <code><![CDATA[$episode]]></code>
+      <code><![CDATA[$guid]]></code>
+      <code><![CDATA[$podcast]]></code>
+      <code><![CDATA[$position]]></code>
+      <code><![CDATA[$started]]></code>
+      <code><![CDATA[$timestamp]]></code>
+      <code><![CDATA[$timestampEpoch]]></code>
+      <code><![CDATA[$total]]></code>
+      <code><![CDATA[$userId]]></code>
+    </PossiblyUnusedProperty>
+    <PropertyNotSetInConstructor>
+      <code><![CDATA[GpodderPodcastEpisodeAction]]></code>
+    </PropertyNotSetInConstructor>
+  </file>
+  <file src="lib/Db/GpodderPodcastEpisodeActionMapper.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[GpodderPodcastEpisodeActionMapper]]></code>
+    </ClassMustBeFinal>
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+      <code><![CDATA[find]]></code>
+      <code><![CDATA[findAll]]></code>
+    </PossiblyUnusedMethod>
+    <UnusedDocblockParam>
+      <code><![CDATA[$projectId]]></code>
+    </UnusedDocblockParam>
+  </file>
+  <file src="lib/Db/GpodderPodcastSubscription.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[GpodderPodcastSubscription]]></code>
+    </ClassMustBeFinal>
+    <InvalidArgument>
+      <code><![CDATA['bool']]></code>
+      <code><![CDATA['int']]></code>
+    </InvalidArgument>
+    <MissingOverrideAttribute>
+      <code><![CDATA[public function jsonSerialize(): array {]]></code>
+    </MissingOverrideAttribute>
+    <MissingPropertyType>
+      <code><![CDATA[$subscribed]]></code>
+      <code><![CDATA[$updated]]></code>
+      <code><![CDATA[$url]]></code>
+      <code><![CDATA[$userId]]></code>
+    </MissingPropertyType>
+    <PossiblyUnusedProperty>
+      <code><![CDATA[$subscribed]]></code>
+      <code><![CDATA[$updated]]></code>
+      <code><![CDATA[$url]]></code>
+      <code><![CDATA[$userId]]></code>
+    </PossiblyUnusedProperty>
+    <PropertyNotSetInConstructor>
+      <code><![CDATA[GpodderPodcastSubscription]]></code>
+    </PropertyNotSetInConstructor>
+  </file>
+  <file src="lib/Db/GpodderPodcastSubscriptionMapper.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[GpodderPodcastSubscriptionMapper]]></code>
+    </ClassMustBeFinal>
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+      <code><![CDATA[find]]></code>
+      <code><![CDATA[findAll]]></code>
+      <code><![CDATA[findAllBySubscribed]]></code>
+      <code><![CDATA[findByUrl]]></code>
+      <code><![CDATA[remove]]></code>
+    </PossiblyUnusedMethod>
+    <UnusedDocblockParam>
+      <code><![CDATA[$projectId]]></code>
+    </UnusedDocblockParam>
+  </file>
+  <file src="lib/Db/PodcastEpisode.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[PodcastEpisode]]></code>
+    </ClassMustBeFinal>
+    <MissingOverrideAttribute>
+      <code><![CDATA[public function jsonSerialize(): array {]]></code>
+    </MissingOverrideAttribute>
+    <PossiblyUnusedProperty>
+      <code><![CDATA[$actionId]]></code>
+      <code><![CDATA[$description]]></code>
+      <code><![CDATA[$duration]]></code>
+      <code><![CDATA[$guid]]></code>
+      <code><![CDATA[$mediaUrl]]></code>
+      <code><![CDATA[$pubDate]]></code>
+      <code><![CDATA[$subscriptionId]]></code>
+      <code><![CDATA[$title]]></code>
+      <code><![CDATA[$userId]]></code>
+    </PossiblyUnusedProperty>
+    <PropertyNotSetInConstructor>
+      <code><![CDATA[PodcastEpisode]]></code>
+    </PropertyNotSetInConstructor>
+  </file>
+  <file src="lib/Db/PodcastEpisodeMapper.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[PodcastEpisodeMapper]]></code>
+    </ClassMustBeFinal>
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+      <code><![CDATA[find]]></code>
+      <code><![CDATA[findAll]]></code>
+      <code><![CDATA[findByGpodderId]]></code>
+      <code><![CDATA[findBySubscription]]></code>
+    </PossiblyUnusedMethod>
+  </file>
+  <file src="lib/Db/PodcastEpisodePlay.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[PodcastEpisodePlay]]></code>
+    </ClassMustBeFinal>
+    <InvalidArgument>
+      <code><![CDATA['int']]></code>
+      <code><![CDATA['int']]></code>
+      <code><![CDATA['int']]></code>
+      <code><![CDATA['int']]></code>
+    </InvalidArgument>
+    <MissingOverrideAttribute>
+      <code><![CDATA[public function jsonSerialize(): array {]]></code>
+    </MissingOverrideAttribute>
+    <PossiblyUnusedProperty>
+      <code><![CDATA[$action]]></code>
+      <code><![CDATA[$device]]></code>
+      <code><![CDATA[$episodeGuid]]></code>
+      <code><![CDATA[$episodeId]]></code>
+      <code><![CDATA[$position]]></code>
+      <code><![CDATA[$timestamp]]></code>
+      <code><![CDATA[$total]]></code>
+      <code><![CDATA[$userId]]></code>
+    </PossiblyUnusedProperty>
+    <PropertyNotSetInConstructor>
+      <code><![CDATA[PodcastEpisodePlay]]></code>
+    </PropertyNotSetInConstructor>
+  </file>
+  <file src="lib/Db/PodcastEpisodePlayMapper.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[PodcastEpisodePlayMapper]]></code>
+    </ClassMustBeFinal>
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+      <code><![CDATA[findByUserAndGuid]]></code>
+      <code><![CDATA[findLatestPlay]]></code>
+      <code><![CDATA[findOneByEpisodeId]]></code>
+      <code><![CDATA[getPositionForEpisode]]></code>
+    </PossiblyUnusedMethod>
+    <RedundantCondition>
+      <code><![CDATA[$row?->getPosition()]]></code>
+    </RedundantCondition>
+    <TypeDoesNotContainNull>
+      <code><![CDATA[$row]]></code>
+    </TypeDoesNotContainNull>
+    <UnusedDocblockParam>
+      <code><![CDATA[$id]]></code>
+    </UnusedDocblockParam>
+  </file>
+  <file src="lib/Db/PodcastSubscription.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[PodcastSubscription]]></code>
+    </ClassMustBeFinal>
+    <DocblockTypeContradiction>
+      <code><![CDATA[$this->getUpdated()]]></code>
+    </DocblockTypeContradiction>
+    <MissingOverrideAttribute>
+      <code><![CDATA[public function jsonSerialize(): array {]]></code>
+    </MissingOverrideAttribute>
+    <PossiblyUnusedProperty>
+      <code><![CDATA[$author]]></code>
+      <code><![CDATA[$description]]></code>
+      <code><![CDATA[$image]]></code>
+      <code><![CDATA[$subscribed]]></code>
+      <code><![CDATA[$subscriptionId]]></code>
+      <code><![CDATA[$title]]></code>
+      <code><![CDATA[$updated]]></code>
+      <code><![CDATA[$url]]></code>
+      <code><![CDATA[$userId]]></code>
+    </PossiblyUnusedProperty>
+    <PropertyNotSetInConstructor>
+      <code><![CDATA[PodcastSubscription]]></code>
+    </PropertyNotSetInConstructor>
+    <RedundantConditionGivenDocblockType>
+      <code><![CDATA[$this->getUpdated()?->format(DATE_ATOM)]]></code>
+    </RedundantConditionGivenDocblockType>
+  </file>
+  <file src="lib/Db/PodcastSubscriptionMapper.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[PodcastSubscriptionMapper]]></code>
+    </ClassMustBeFinal>
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+      <code><![CDATA[findAll]]></code>
+      <code><![CDATA[findAllBySubscribed]]></code>
+      <code><![CDATA[findByUrl]]></code>
+    </PossiblyUnusedMethod>
+  </file>
+  <file src="lib/Db/RadioStation.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[RadioStation]]></code>
+    </ClassMustBeFinal>
+    <MissingOverrideAttribute>
+      <code><![CDATA[public function jsonSerialize(): array {]]></code>
+    </MissingOverrideAttribute>
+    <PropertyNotSetInConstructor>
+      <code><![CDATA[RadioStation]]></code>
+    </PropertyNotSetInConstructor>
+  </file>
+  <file src="lib/Db/RadioStationMapper.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[RadioStationMapper]]></code>
+    </ClassMustBeFinal>
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+      <code><![CDATA[find]]></code>
+      <code><![CDATA[findAll]]></code>
+      <code><![CDATA[findByUserId]]></code>
+      <code><![CDATA[findFavoritesByUserId]]></code>
+      <code><![CDATA[findPaginatedByUserId]]></code>
+    </PossiblyUnusedMethod>
+  </file>
+  <file src="lib/Db/Track.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[Track]]></code>
+    </ClassMustBeFinal>
+    <InvalidArgument>
+      <code><![CDATA['int']]></code>
+      <code><![CDATA['int']]></code>
+      <code><![CDATA['int']]></code>
+      <code><![CDATA['int']]></code>
+    </InvalidArgument>
+    <MissingOverrideAttribute>
+      <code><![CDATA[public function jsonSerialize(): array {]]></code>
+    </MissingOverrideAttribute>
+    <PropertyNotSetInConstructor>
+      <code><![CDATA[Track]]></code>
+    </PropertyNotSetInConstructor>
+  </file>
+  <file src="lib/Db/TrackMapper.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[TrackMapper]]></code>
+    </ClassMustBeFinal>
+    <MixedAssignment>
+      <code><![CDATA[$covers[(int)$row['id']]]]></code>
+    </MixedAssignment>
+    <MixedReturnTypeCoercion>
+      <code><![CDATA[$covers]]></code>
+      <code><![CDATA[array<array{name: string, cover: string|null, genre: string|null}>]]></code>
+      <code><![CDATA[array<int, string|resource>]]></code>
+      <code><![CDATA[array_map(fn (array $row) => [
+			'name' => (string)$row['name'],
+			'cover' => $row['art_id'] === null ? null : $this->getImageBlobBase64($covers[(int)$row['art_id']] ?? null),
+			'genre' => $row['genre'] ?? null,
+		], $rows)]]></code>
+    </MixedReturnTypeCoercion>
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+      <code><![CDATA[find]]></code>
+      <code><![CDATA[findAll]]></code>
+      <code><![CDATA[findByAlbum]]></code>
+      <code><![CDATA[findByArtist]]></code>
+      <code><![CDATA[findByUserId]]></code>
+      <code><![CDATA[listGroupedArtists]]></code>
+      <code><![CDATA[searchMusic]]></code>
+    </PossiblyUnusedMethod>
+    <UnusedMethod>
+      <code><![CDATA[findAlbumArtByIds]]></code>
+      <code><![CDATA[getImageBlobBase64]]></code>
+    </UnusedMethod>
+    <UnusedProperty>
+      <code><![CDATA[$logger]]></code>
+    </UnusedProperty>
+  </file>
+  <file src="lib/Db/Video.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[Video]]></code>
+    </ClassMustBeFinal>
+    <InvalidArgument>
+      <code><![CDATA['int']]></code>
+      <code><![CDATA['int']]></code>
+      <code><![CDATA['int']]></code>
+      <code><![CDATA['int']]></code>
+      <code><![CDATA['int']]></code>
+    </InvalidArgument>
+    <MissingOverrideAttribute>
+      <code><![CDATA[public function jsonSerialize(): array {]]></code>
+    </MissingOverrideAttribute>
+    <PropertyNotSetInConstructor>
+      <code><![CDATA[Video]]></code>
+    </PropertyNotSetInConstructor>
+  </file>
+  <file src="lib/Db/VideoMapper.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[VideoMapper]]></code>
+    </ClassMustBeFinal>
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+      <code><![CDATA[find]]></code>
+      <code><![CDATA[findAll]]></code>
+      <code><![CDATA[findByUserId]]></code>
+      <code><![CDATA[searchVideos]]></code>
+    </PossiblyUnusedMethod>
+    <UnusedProperty>
+      <code><![CDATA[$logger]]></code>
+    </UnusedProperty>
+  </file>
+  <file src="lib/Http/RangedFileResponse.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[RangedFileResponse]]></code>
+    </ClassMustBeFinal>
+    <MissingOverrideAttribute>
+      <code><![CDATA[public function callback(IOutput $output): void {]]></code>
+    </MissingOverrideAttribute>
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+      <code><![CDATA[parseRange]]></code>
+    </PossiblyUnusedMethod>
+    <RedundantCast>
+      <code><![CDATA[(bool)(stream_get_meta_data($handle)['seekable'] ?? false)]]></code>
+    </RedundantCast>
+  </file>
+  <file src="lib/Migration/Version1Date20250607001010.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[Version1Date20250607001010]]></code>
+    </ClassMustBeFinal>
+    <MissingOverrideAttribute>
+      <code><![CDATA[public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {]]></code>
+      <code><![CDATA[public function postSchemaChange(IOutput $output, Closure $schemaClosure, array $options): void {]]></code>
+      <code><![CDATA[public function preSchemaChange(IOutput $output, Closure $schemaClosure, array $options): void {]]></code>
+    </MissingOverrideAttribute>
+    <UnanalyzedCode>
+      <code><![CDATA[$epPlays->addColumn('user_id', 'string', [
+			'notnull' => true,
+			'length' => 64,
+		]);]]></code>
+      <code><![CDATA[$eps->addColumn('user_id', 'string', [
+			'notnull' => true,
+			'length' => 64,
+			'default' => '',
+		]);]]></code>
+      <code><![CDATA[$media->addColumn('path', 'string', [
+			'notnull' => true,
+			'length' => 1024,
+		]);]]></code>
+      <code><![CDATA[$radio->addColumn('remote_uuid', 'string', [
+			'notnull' => true,
+			'length' => 255,
+			'default' => '',
+		]);]]></code>
+      <code><![CDATA[$subs->addColumn('user_id', 'string', [
+			'notnull' => true,
+			'length' => 64,
+			'default' => '',
+		]);]]></code>
+      <code><![CDATA[$videos->addColumn('path', 'string', [
+			'notnull' => true,
+			'length' => 1024,
+		]);]]></code>
+    </UnanalyzedCode>
+    <UndefinedDocblockClass>
+      <code><![CDATA[$epPlays]]></code>
+      <code><![CDATA[$eps]]></code>
+      <code><![CDATA[$media]]></code>
+      <code><![CDATA[$radio]]></code>
+      <code><![CDATA[$schema->createTable('jukebox_music')]]></code>
+      <code><![CDATA[$subs]]></code>
+      <code><![CDATA[$videos]]></code>
+    </UndefinedDocblockClass>
+    <UnusedClass>
+      <code><![CDATA[Version1Date20250607001010]]></code>
+    </UnusedClass>
+  </file>
+  <file src="lib/Migration/Version1Date20261228000000.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[Version1Date20261228000000]]></code>
+    </ClassMustBeFinal>
+    <DeprecatedMethod>
+      <code><![CDATA[getUserValue]]></code>
+      <code><![CDATA[setUserValue]]></code>
+    </DeprecatedMethod>
+    <DocblockTypeContradiction>
+      <code><![CDATA[$this->config->getUserValue($userId, Application::APP_ID, $name, null) === null]]></code>
+    </DocblockTypeContradiction>
+    <MissingOverrideAttribute>
+      <code><![CDATA[public function postSchemaChange(IOutput $output, Closure $schemaClosure, array $options): void {]]></code>
+    </MissingOverrideAttribute>
+    <PossiblyInvalidCast>
+      <code><![CDATA[$value]]></code>
+    </PossiblyInvalidCast>
+    <UnusedClass>
+      <code><![CDATA[Version1Date20261228000000]]></code>
+    </UnusedClass>
+  </file>
+  <file src="lib/Sections/JukeboxUserSection.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[JukeboxUserSection]]></code>
+    </ClassMustBeFinal>
+    <MissingOverrideAttribute>
+      <code><![CDATA[public function getID(): string {]]></code>
+      <code><![CDATA[public function getIcon(): string {]]></code>
+      <code><![CDATA[public function getName(): string {]]></code>
+      <code><![CDATA[public function getPriority(): int {]]></code>
+    </MissingOverrideAttribute>
+    <UnusedClass>
+      <code><![CDATA[JukeboxUserSection]]></code>
+    </UnusedClass>
+  </file>
+  <file src="lib/Service/GpodderSyncService.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[GpodderSyncService]]></code>
+    </ClassMustBeFinal>
+    <MissingStrictParameter>
+      <code><![CDATA[in_array($row->getGuid(), $missingEpisodes)]]></code>
+    </MissingStrictParameter>
+    <MixedArgumentTypeCoercion>
+      <code><![CDATA[$episodes]]></code>
+    </MixedArgumentTypeCoercion>
+    <PossiblyNullArgument>
+      <code><![CDATA[$feedUrl]]></code>
+      <code><![CDATA[$row->getGuid()]]></code>
+      <code><![CDATA[$row->getGuid()]]></code>
+      <code><![CDATA[$row->getGuid()]]></code>
+    </PossiblyNullArgument>
+    <PossiblyNullReference>
+      <code><![CDATA[getId]]></code>
+    </PossiblyNullReference>
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+    </PossiblyUnusedMethod>
+    <PossiblyUnusedReturnValue>
+      <code><![CDATA[int]]></code>
+      <code><![CDATA[int]]></code>
+    </PossiblyUnusedReturnValue>
+    <UnusedVariable>
+      <code><![CDATA[$ep]]></code>
+      <code><![CDATA[$qb]]></code>
+      <code><![CDATA[$subscription]]></code>
+    </UnusedVariable>
+  </file>
+  <file src="lib/Service/MusicScannerService.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[MusicScannerService]]></code>
+    </ClassMustBeFinal>
+    <MixedArgument>
+      <code><![CDATA[$album]]></code>
+      <code><![CDATA[$albumArtist]]></code>
+      <code><![CDATA[$info['audio']['dataformat'] ?? null]]></code>
+      <code><![CDATA[$info['comments']['picture'][0]['data']]]></code>
+      <code><![CDATA[$info['tags']['id3v2']['genre'][0] ?? null]]></code>
+      <code><![CDATA[$info['tags']['id3v2']['track_number'][0] ?? null]]></code>
+      <code><![CDATA[$title]]></code>
+      <code><![CDATA[$trackArtist]]></code>
+    </MixedArgument>
+    <MixedArrayAccess>
+      <code><![CDATA[$info['tags']['asf']['WM/AlbumArtist']]]></code>
+      <code><![CDATA[$info['tags']['asf']['WM/AlbumArtist'][0]]]></code>
+      <code><![CDATA[$info['tags']['id3v2']['album'][0]]]></code>
+      <code><![CDATA[$info['tags']['id3v2']['album_artist']]]></code>
+      <code><![CDATA[$info['tags']['id3v2']['album_artist'][0]]]></code>
+      <code><![CDATA[$info['tags']['id3v2']['artist'][0]]]></code>
+      <code><![CDATA[$info['tags']['id3v2']['band'][0]]]></code>
+      <code><![CDATA[$info['tags']['id3v2']['genre'][0]]]></code>
+      <code><![CDATA[$info['tags']['id3v2']['title'][0]]]></code>
+      <code><![CDATA[$info['tags']['id3v2']['track_number'][0]]]></code>
+      <code><![CDATA[$info['tags']['id3v2']['year'][0]]]></code>
+      <code><![CDATA[$info['tags']['quicktime']['album_artist']]]></code>
+      <code><![CDATA[$info['tags']['quicktime']['album_artist'][0]]]></code>
+    </MixedArrayAccess>
+    <MixedAssignment>
+      <code><![CDATA[$album]]></code>
+      <code><![CDATA[$albumArtist]]></code>
+      <code><![CDATA[$sanitizedInfo]]></code>
+      <code><![CDATA[$sanitized[$key]]]></code>
+      <code><![CDATA[$title]]></code>
+      <code><![CDATA[$trackArtist]]></code>
+      <code><![CDATA[$value]]></code>
+    </MixedAssignment>
+    <PossiblyInvalidArgument>
+      <code><![CDATA[(int)($info['audio']['bitrate'] ?? 0) / 1000]]></code>
+    </PossiblyInvalidArgument>
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+    </PossiblyUnusedMethod>
+    <UnusedDocblockParam>
+      <code><![CDATA[$fileId]]></code>
+    </UnusedDocblockParam>
+  </file>
+  <file src="lib/Service/PodcastEpisodeWriterService.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[PodcastEpisodeWriterService]]></code>
+    </ClassMustBeFinal>
+    <PossiblyNullReference>
+      <code><![CDATA[setUserId]]></code>
+    </PossiblyNullReference>
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+    </PossiblyUnusedMethod>
+    <PossiblyUnusedReturnValue>
+      <code><![CDATA[PodcastEpisode[]]]></code>
+    </PossiblyUnusedReturnValue>
+    <RedundantCastGivenDocblockType>
+      <code><![CDATA[(int)$sub->getId()]]></code>
+      <code><![CDATA[(string)$data['guid']]]></code>
+      <code><![CDATA[(string)$data['guid']]]></code>
+    </RedundantCastGivenDocblockType>
+    <RiskyTruthyFalsyComparison>
+      <code><![CDATA[empty($data['guid'])]]></code>
+    </RiskyTruthyFalsyComparison>
+  </file>
+  <file src="lib/Service/PodcastFeedParserService.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[PodcastFeedParserService]]></code>
+    </ClassMustBeFinal>
+    <InvalidDocblock>
+      <code><![CDATA[public function parseEpisodes(string $feedUrl): array {]]></code>
+    </InvalidDocblock>
+    <InvalidOperand>
+      <code><![CDATA[$seconds += ((int)$part) * (60 ** $i)]]></code>
+      <code><![CDATA[((int)$part) * (60 ** $i)]]></code>
+    </InvalidOperand>
+    <InvalidReturnStatement>
+      <code><![CDATA[$seconds]]></code>
+    </InvalidReturnStatement>
+    <InvalidReturnType>
+      <code><![CDATA[int|null]]></code>
+    </InvalidReturnType>
+    <PossiblyFalseArgument>
+      <code><![CDATA[finfo_open()]]></code>
+    </PossiblyFalseArgument>
+    <PossiblyFalseOperand>
+      <code><![CDATA[$mimeType]]></code>
+    </PossiblyFalseOperand>
+    <PossiblyInvalidCast>
+      <code><![CDATA[$feed->error()]]></code>
+      <code><![CDATA[$feed->error()]]></code>
+    </PossiblyInvalidCast>
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+    </PossiblyUnusedMethod>
+    <RiskyTruthyFalsyComparison>
+      <code><![CDATA[$date = $item->get_date('c')]]></code>
+      <code><![CDATA[$feed->error()]]></code>
+    </RiskyTruthyFalsyComparison>
+  </file>
+  <file src="lib/Service/PodcastSubscriptionWriterService.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[PodcastSubscriptionWriterService]]></code>
+    </ClassMustBeFinal>
+    <PossiblyNullArgument>
+      <code><![CDATA[$feed['imageUrl']]]></code>
+      <code><![CDATA[$subscription->getUrl()]]></code>
+    </PossiblyNullArgument>
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+    </PossiblyUnusedMethod>
+    <RiskyTruthyFalsyComparison>
+      <code><![CDATA[empty($imageBase64)]]></code>
+      <code><![CDATA[empty($subscription->getImage())]]></code>
+      <code><![CDATA[empty($subscription->getImage())]]></code>
+    </RiskyTruthyFalsyComparison>
+    <UnusedProperty>
+      <code><![CDATA[$logger]]></code>
+    </UnusedProperty>
+  </file>
+  <file src="lib/Service/RadioSourcesService.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[RadioSourcesService]]></code>
+    </ClassMustBeFinal>
+    <MixedArgument>
+      <code><![CDATA[$data['bitrate'] ?? null]]></code>
+      <code><![CDATA[$data['codec'] ?? null]]></code>
+      <code><![CDATA[$data['country'] ?? null]]></code>
+      <code><![CDATA[$data['favicon']]]></code>
+      <code><![CDATA[$data['favicon']]]></code>
+      <code><![CDATA[$data['homepage'] ?? null]]></code>
+      <code><![CDATA[$data['language'] ?? null]]></code>
+      <code><![CDATA[$data['name'] ?? '']]></code>
+      <code><![CDATA[$data['state'] ?? null]]></code>
+      <code><![CDATA[$data['tags'] ?? null]]></code>
+      <code><![CDATA[$data['url_resolved'] ?? '']]></code>
+      <code><![CDATA[$uuid]]></code>
+    </MixedArgument>
+    <MixedArrayAccess>
+      <code><![CDATA[$data['bitrate']]]></code>
+      <code><![CDATA[$data['codec']]]></code>
+      <code><![CDATA[$data['country']]]></code>
+      <code><![CDATA[$data['homepage']]]></code>
+      <code><![CDATA[$data['language']]]></code>
+      <code><![CDATA[$data['name']]]></code>
+      <code><![CDATA[$data['state']]]></code>
+      <code><![CDATA[$data['stationuuid']]]></code>
+      <code><![CDATA[$data['tags']]]></code>
+      <code><![CDATA[$data['url_resolved']]]></code>
+    </MixedArrayAccess>
+    <MixedAssignment>
+      <code><![CDATA[$data]]></code>
+      <code><![CDATA[$stations]]></code>
+      <code><![CDATA[$uuid]]></code>
+    </MixedAssignment>
+    <PossiblyInvalidArgument>
+      <code><![CDATA[$faviconResponse->getBody()]]></code>
+      <code><![CDATA[$response->getBody()]]></code>
+    </PossiblyInvalidArgument>
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+    </PossiblyUnusedMethod>
+    <RiskyTruthyFalsyComparison>
+      <code><![CDATA[$host]]></code>
+    </RiskyTruthyFalsyComparison>
+    <TooFewArguments>
+      <code><![CDATA[findByRemoteUuid]]></code>
+    </TooFewArguments>
+  </file>
+  <file src="lib/Service/SettingsService.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[SettingsService]]></code>
+    </ClassMustBeFinal>
+    <DeprecatedMethod>
+      <code><![CDATA[getUserValue]]></code>
+      <code><![CDATA[getUserValue]]></code>
+      <code><![CDATA[setUserValue]]></code>
+      <code><![CDATA[setUserValue]]></code>
+    </DeprecatedMethod>
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+      <code><![CDATA[getBool]]></code>
+      <code><![CDATA[getPodcastDownloadPath]]></code>
+      <code><![CDATA[setBool]]></code>
+      <code><![CDATA[setString]]></code>
+    </PossiblyUnusedMethod>
+    <UnusedProperty>
+      <code><![CDATA[$epMapper]]></code>
+      <code><![CDATA[$subsMapper]]></code>
+    </UnusedProperty>
+  </file>
+  <file src="lib/Service/VideoScannerService.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[VideoScannerService]]></code>
+    </ClassMustBeFinal>
+    <MixedArgument>
+      <code><![CDATA[$info['audio']['dataformat'] ?? null]]></code>
+      <code><![CDATA[$info['comments']['picture'][0]['data']]]></code>
+      <code><![CDATA[$info['tags']['quicktime']['genre'][0] ?? null]]></code>
+      <code><![CDATA[$info['video']['dataformat'] ?? null]]></code>
+      <code><![CDATA[$title]]></code>
+    </MixedArgument>
+    <MixedArrayAccess>
+      <code><![CDATA[$info['tags']['id3v2']['title']]]></code>
+      <code><![CDATA[$info['tags']['id3v2']['title'][0]]]></code>
+      <code><![CDATA[$info['tags']['matroska']['title']]]></code>
+      <code><![CDATA[$info['tags']['matroska']['title'][0]]]></code>
+      <code><![CDATA[$info['tags']['quicktime']['genre'][0]]]></code>
+      <code><![CDATA[$info['tags']['quicktime']['title'][0]]]></code>
+      <code><![CDATA[$info['tags']['quicktime']['year'][0]]]></code>
+    </MixedArrayAccess>
+    <MixedAssignment>
+      <code><![CDATA[$sanitizedInfo]]></code>
+      <code><![CDATA[$sanitized[$key]]]></code>
+      <code><![CDATA[$title]]></code>
+      <code><![CDATA[$value]]></code>
+    </MixedAssignment>
+    <PossiblyInvalidArgument>
+      <code><![CDATA[(int)($info['bitrate'] ?? 0) / 1000]]></code>
+    </PossiblyInvalidArgument>
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+    </PossiblyUnusedMethod>
+  </file>
+  <file src="lib/Settings/JukeboxAdmin.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[JukeboxAdmin]]></code>
+    </ClassMustBeFinal>
+    <MissingOverrideAttribute>
+      <code><![CDATA[public function getForm(): TemplateResponse {]]></code>
+      <code><![CDATA[public function getPriority(): int {]]></code>
+      <code><![CDATA[public function getSection(): string {]]></code>
+    </MissingOverrideAttribute>
+    <MissingTypeArguments>
+      <code><![CDATA[TemplateResponse]]></code>
+    </MissingTypeArguments>
+    <UnusedClass>
+      <code><![CDATA[JukeboxAdmin]]></code>
+    </UnusedClass>
+  </file>
+  <file src="lib/Settings/JukeboxUserSettings.php">
+    <ClassMustBeFinal>
+      <code><![CDATA[JukeboxUserSettings]]></code>
+    </ClassMustBeFinal>
+    <MissingOverrideAttribute>
+      <code><![CDATA[public function getForm(): TemplateResponse {]]></code>
+      <code><![CDATA[public function getPriority(): int {]]></code>
+      <code><![CDATA[public function getSection(): string {]]></code>
+    </MissingOverrideAttribute>
+    <UnusedClass>
+      <code><![CDATA[JukeboxUserSettings]]></code>
+    </UnusedClass>
+  </file>
+</files>

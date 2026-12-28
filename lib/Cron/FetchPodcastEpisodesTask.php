@@ -28,12 +28,12 @@ class FetchPodcastEpisodesTask extends TimedJob {
 		$this->setInterval(3600);
 	}
 
-	protected function run($arguments): void {
+	protected function run($argument): void {
 		$this->logger->info('Running FetchPodcastEpisodesTask', [
-			'arguments' => $arguments,
+			'arguments' => $argument,
 		]);
-		if (isset($arguments['userId']) && isset($arguments['subscriptionId'])) {
-			$sub = $this->subMapper->find($arguments['userId'], $arguments['subscriptionId']);
+		if (isset($argument['userId']) && isset($argument['subscriptionId'])) {
+			$sub = $this->subMapper->find($argument['userId'], $argument['subscriptionId']);
 			$allSubs = $sub ? [$sub] : [];
 		} else {
 			$allSubs = $this->subMapper->findAllSubscribed();

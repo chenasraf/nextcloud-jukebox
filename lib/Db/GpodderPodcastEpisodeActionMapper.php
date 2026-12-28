@@ -43,7 +43,7 @@ class GpodderPodcastEpisodeActionMapper extends QBMapper {
 
 	/**
 	 * @param string $projectId
-	 * @return array<GpoddePodcastEpisodeAction>
+	 * @return array<GpodderPodcastEpisodeAction>
 	 */
 	public function findAll(): array {
 		/* @var $qb IQueryBuilder */

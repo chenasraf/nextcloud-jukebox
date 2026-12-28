@@ -37,7 +37,7 @@ It supports music files, podcasts (with gPodder sync), audiobooks, YouTube video
 	<donation title="Support me on Ko-fi">https://ko-fi.com/casraf</donation>
 
 	<dependencies>
-		<nextcloud min-version="29" max-version="31"/>
+		<nextcloud min-version="29" max-version="36"/>
 	</dependencies>
 
 	<background-jobs>

@@ -5,15 +5,26 @@
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xmlns="https://getpsalm.org/schema/config"
     xsi:schemaLocation="https://getpsalm.org/schema/config vendor/vimeo/psalm/config.xsd"
-    findUnusedBaselineEntry="true"
+    errorBaseline="psalm-baseline.xml"
+    findUnusedBaselineEntry="false"
     findUnusedCode="true"
+    findUnusedIssueHandlerSuppression="false"
 >
+    <!--
+        The app is analysed against every supported server version, so a
+        suppression or baseline entry that matches nothing under one set of OCP
+        stubs is still carrying its weight under another. The baseline is the
+        union of every version's findings: new code has to pass without it.
+    -->
     <projectFiles>
         <directory name="lib" />
         <ignoreFiles>
             <directory name="vendor" />
         </ignoreFiles>
     </projectFiles>
+    <stubs>
+        <file name="tests/stubs/oc.phpstub" />
+    </stubs>
 	<extraFiles>
 		<directory name="vendor"/>
 	</extraFiles>
