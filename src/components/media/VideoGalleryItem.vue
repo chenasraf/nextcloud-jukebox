@@ -1,7 +1,13 @@
 <template>
   <div class="video-card" :style="{ width }" @click="handleClick">
     <div class="thumbnail-container">
-      <img v-if="video.thumbnail" :src="video.thumbnail" alt="Thumbnail" class="thumbnail" />
+      <img
+        v-if="video.thumbnail && !posterFailed"
+        :src="video.thumbnail"
+        alt=""
+        loading="lazy"
+        class="thumbnail"
+        @error="posterFailed = true" />
       <VideoIcon v-else :size="96" class="placeholder-icon" />
       <div class="duration-overlay" v-if="video.duration">
         {{ formatDuration(video.duration) }}
@@ -43,7 +49,7 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, type PropType } from 'vue'
+  import { defineComponent, ref, type PropType } from 'vue'
   import { useRouter } from 'vue-router'
   import type { Video } from '@/models/media'
   import playback from '@/composables/usePlayback'
@@ -77,6 +83,7 @@
     },
     setup(props) {
       const router = useRouter()
+      const posterFailed = ref(false)
 
       const formatDuration = (seconds: number): string => {
         const hours = Math.floor(seconds / 3600)
@@ -104,6 +111,7 @@
       }
 
       return {
+        posterFailed,
         formatDuration,
         handleClick,
         onPlayNext,
@@ -116,98 +124,98 @@
 
 <style scoped lang="scss">
   .video-card {
-  padding: 0.75rem;
-  border-radius: var(--border-radius-element);
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  transition: background 0.15s;
-  position: relative;
-
-  &,
-  & * {
-    cursor: pointer;
-  }
-
-  &:hover {
-    background-color: var(--color-background-hover);
-  }
-
-  .thumbnail-container {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    border-radius: 8px;
-    overflow: hidden;
-    background-color: var(--color-background-dark);
+    padding: 0.75rem;
+    border-radius: var(--border-radius-element);
     display: flex;
-    align-items: center;
-    justify-content: center;
+    flex-direction: column;
+    align-items: start;
+    transition: background 0.15s;
+    position: relative;
 
-    .thumbnail {
+    &,
+    & * {
+      cursor: pointer;
+    }
+
+    &:hover {
+      background-color: var(--color-background-hover);
+    }
+
+    .thumbnail-container {
+      position: relative;
       width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    .placeholder-icon {
-      color: var(--color-text-maxcontrast);
-    }
-
-    .duration-overlay {
-      position: absolute;
-      bottom: 0.5rem;
-      right: 0.5rem;
-      background-color: rgba(0, 0, 0, 0.8);
-      color: white;
-      padding: 0.125rem 0.375rem;
-      border-radius: 4px;
-      font-size: 0.75rem;
-      font-weight: 500;
-    }
-
-    .actions-button {
-      position: absolute;
-      top: 0.5rem;
-      right: 0.5rem;
-      transition: opacity 0.3s ease-in-out;
-      opacity: 0;
-      z-index: 10;
-    }
-  }
-
-  &:hover .actions-button {
-    opacity: 1;
-  }
-
-  .metadata {
-    margin-top: 0.5rem;
-    width: 100%;
-
-    .title {
-      font-weight: bold;
-      font-size: 1rem;
+      aspect-ratio: 16 / 9;
+      border-radius: 8px;
       overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .info {
+      background-color: var(--color-background-dark);
       display: flex;
-      gap: 0.5rem;
-      font-size: 0.85rem;
-      color: var(--color-text-maxcontrast);
-      margin-top: 0.25rem;
+      align-items: center;
+      justify-content: center;
 
-      .resolution::after {
-        content: '•';
-        margin-left: 0.5rem;
+      .thumbnail {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
       }
 
-      .resolution:last-child::after {
-        content: '';
+      .placeholder-icon {
+        color: var(--color-text-maxcontrast);
+      }
+
+      .duration-overlay {
+        position: absolute;
+        bottom: 0.5rem;
+        right: 0.5rem;
+        background-color: rgba(0, 0, 0, 0.8);
+        color: white;
+        padding: 0.125rem 0.375rem;
+        border-radius: 4px;
+        font-size: 0.75rem;
+        font-weight: 500;
+      }
+
+      .actions-button {
+        position: absolute;
+        top: 0.5rem;
+        right: 0.5rem;
+        transition: opacity 0.3s ease-in-out;
+        opacity: 0;
+        z-index: 10;
+      }
+    }
+
+    &:hover .actions-button {
+      opacity: 1;
+    }
+
+    .metadata {
+      margin-top: 0.5rem;
+      width: 100%;
+
+      .title {
+        font-weight: bold;
+        font-size: 1rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .info {
+        display: flex;
+        gap: 0.5rem;
+        font-size: 0.85rem;
+        color: var(--color-text-maxcontrast);
+        margin-top: 0.25rem;
+
+        .resolution::after {
+          content: '•';
+          margin-left: 0.5rem;
+        }
+
+        .resolution:last-child::after {
+          content: '';
+        }
       }
     }
   }
-}
 </style>

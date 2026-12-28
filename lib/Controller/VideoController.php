@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace OCA\Jukebox\Controller;
 
+use OCA\Jukebox\Db\Video;
 use OCA\Jukebox\Db\VideoMapper;
 use OCA\Jukebox\Http\RangedFileResponse;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -14,15 +15,20 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\DataDisplayResponse;
+use OCP\AppFramework\Http\FileDisplayResponse;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\StreamResponse;
 use OCP\AppFramework\OCSController;
 use OCP\Files\File;
+use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
 use OCP\IAppConfig;
 use OCP\IL10N;
+use OCP\IPreview;
 use OCP\IRequest;
+use OCP\IURLGenerator;
 use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
@@ -54,6 +60,9 @@ class VideoController extends OCSController {
 		private VideoMapper $videoMapper,
 		private IUserSession $userSession,
 		private IRootFolder $rootFolder,
+		private IPreview $preview,
+		private IMimeTypeDetector $mimeTypeDetector,
+		private IURLGenerator $urlGenerator,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -74,7 +83,7 @@ class VideoController extends OCSController {
 		}
 
 		$videos = $this->videoMapper->findByUserId($user->getUID());
-		return new JSONResponse(['videos' => array_map(fn ($v) => $v->jsonSerialize(), $videos)]);
+		return new JSONResponse(['videos' => array_values(array_map(fn (Video $v) => $this->videoJson($v), $videos))]);
 	}
 
 	/**
@@ -98,7 +107,7 @@ class VideoController extends OCSController {
 
 		try {
 			$video = $this->videoMapper->find($user->getUID(), (string)$id);
-			return new JSONResponse($video->jsonSerialize());
+			return new JSONResponse($this->videoJson($video));
 		} catch (DoesNotExistException) {
 			return new JSONResponse(['message' => 'Video not found'], Http::STATUS_NOT_FOUND);
 		}
@@ -146,5 +155,91 @@ class VideoController extends OCSController {
 			$this->logger->error('Video file not found for ID: ' . $id, ['exception' => $e]);
 			return new JSONResponse(['message' => 'Video not found'], Http::STATUS_NOT_FOUND);
 		}
+	}
+
+	/**
+	 * Get a video's poster: its embedded cover art, else a frame Nextcloud's
+	 * previews make of the file
+	 *
+	 * @param int $id Video ID
+	 *
+	 * @return DataDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|FileDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: The poster image
+	 * 401: User not authenticated
+	 * 404: Video not found, or it has no poster
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/video/{id}/poster')]
+	public function poster(int $id): DataDisplayResponse|FileDisplayResponse|JSONResponse {
+		$user = $this->userSession->getUser();
+		if (!$user) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+
+		try {
+			$video = $this->videoMapper->find($user->getUID(), (string)$id);
+		} catch (DoesNotExistException) {
+			return new JSONResponse(['message' => 'Video not found'], Http::STATUS_NOT_FOUND);
+		}
+
+		$art = $video->getThumbnail();
+		if ($art !== null && $art !== '') {
+			$response = new DataDisplayResponse($art, Http::STATUS_OK, ['Content-Type' => self::imageMime($art)]);
+		} else {
+			try {
+				$file = $this->rootFolder->get($video->getPath());
+				if (!($file instanceof File) || !$this->preview->isAvailable($file)) {
+					return new JSONResponse(['message' => 'No poster'], Http::STATUS_NOT_FOUND);
+				}
+				$image = $this->preview->getPreview($file, 640, 360);
+			} catch (NotFoundException) {
+				return new JSONResponse(['message' => 'No poster'], Http::STATUS_NOT_FOUND);
+			}
+			$response = new FileDisplayResponse($image, Http::STATUS_OK, ['Content-Type' => $image->getMimeType()]);
+		}
+		// The URL carries a version of the poster, so a changed one gets a new URL
+		$response->cacheFor(7 * 24 * 3600, false, true);
+		return $response;
+	}
+
+	/**
+	 * A video as the API returns it: the poster as a URL (null when there's
+	 * none to show), not the image data
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function videoJson(Video $video): array {
+		/** @var array<string, mixed> $json */
+		$json = $video->jsonSerialize();
+		$json['thumbnail'] = $this->posterUrl($video);
+		return $json;
+	}
+
+	private function posterUrl(Video $video): ?string {
+		$art = $video->getThumbnail();
+		if ($art !== null && $art !== '') {
+			$version = substr(hash('xxh128', $art), 0, 12);
+		} elseif ($this->preview->isMimeSupported($this->mimeTypeDetector->detectPath($video->getPath()))) {
+			$version = (string)$video->getMtime();
+		} else {
+			return null;
+		}
+		return $this->urlGenerator->linkToOCSRouteAbsolute('jukebox.video.poster', ['id' => $video->getId()])
+			. '?v=' . $version;
+	}
+
+	private static function imageMime(string $bytes): string {
+		if (str_starts_with($bytes, "\x89PNG")) {
+			return 'image/png';
+		}
+		if (str_starts_with($bytes, 'GIF')) {
+			return 'image/gif';
+		}
+		if (str_starts_with($bytes, 'RIFF') && substr($bytes, 8, 4) === 'WEBP') {
+			return 'image/webp';
+		}
+		return 'image/jpeg';
 	}
 }

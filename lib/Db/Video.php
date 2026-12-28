@@ -80,34 +80,12 @@ class Video extends Entity implements JsonSerializable {
 		$this->addType('favorited', 'boolean');
 	}
 
-	/**
-	 * Returns the base64-encoded version of the thumbnail blob
-	 *
-	 * @return string|null data URI like 'data:image/jpeg;base64,...' or null if no thumbnail
-	 */
-	public function getThumbnailBase64(): ?string {
-		if ($this->thumbnail === null) {
-			return null;
-		}
-
-		// Attempt to detect MIME type, fallback to jpeg
-		$mime = 'image/jpeg';
-		if (str_starts_with($this->thumbnail, "\x89PNG")) {
-			$mime = 'image/png';
-		} elseif (str_starts_with($this->thumbnail, 'GIF')) {
-			$mime = 'image/gif';
-		}
-
-		return 'data:' . $mime . ';base64,' . base64_encode($this->thumbnail);
-	}
-
 	public function jsonSerialize(): array {
 		return [
 			'id' => $this->id,
 			'path' => $this->path,
 			'title' => $this->title,
 			'duration' => $this->duration,
-			'thumbnail' => $this->getThumbnailBase64(),
 			'genre' => $this->genre,
 			'year' => $this->year,
 			'bitrate' => $this->bitrate,

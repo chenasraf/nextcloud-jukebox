@@ -6,9 +6,11 @@
     :bold="false">
     <template #icon>
       <img
-        v-if="video.thumbnail"
+        v-if="video.thumbnail && !posterFailed"
         :src="video.thumbnail"
-        alt="Thumbnail"
+        alt=""
+        loading="lazy"
+        @error="posterFailed = true"
         class="thumbnail"
         width="44"
         height="44" />
@@ -54,7 +56,7 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, computed, type PropType } from 'vue'
+  import { defineComponent, computed, ref, type PropType } from 'vue'
   import { type Video } from '@/models/media'
   import playback from '@/composables/usePlayback'
 
@@ -98,11 +100,12 @@
     setup(props, { emit }) {
       const { currentMedia, addToQueue, addAsNext } = playback
 
-      const isActive = computed(() =>
-        props.video.id === currentMedia.value?.id && currentMedia.value?.type === 'video'
+      const isActive = computed(
+        () => props.video.id === currentMedia.value?.id && currentMedia.value?.type === 'video',
       )
 
       const onPlay = () => emit('play', props.video)
+      const posterFailed = ref(false)
       const onPlayNext = () => addAsNext({ type: 'video', ...props.video })
       const onAddToQueue = () => addToQueue({ type: 'video', ...props.video })
 
@@ -119,6 +122,7 @@
 
       return {
         isActive,
+        posterFailed,
         onPlay,
         onPlayNext,
         onAddToQueue,
@@ -130,7 +134,7 @@
 
 <style scoped lang="scss">
   .thumbnail {
-  border-radius: 4px;
-  object-fit: cover;
-}
+    border-radius: 4px;
+    object-fit: cover;
+  }
 </style>

@@ -116,8 +116,6 @@
       const route = useRoute()
       const isRouterLoading = ref(true)
 
-      // A section is active on its own page and on the detail pages that name it as
-      // their parent; a bare prefix match would also catch e.g. /albumsfoo
       // Typing searches everything: the results page follows the field, from two characters
       const searchValue = ref(typeof route.query.q === 'string' ? route.query.q : '')
       let searchTimer: number | undefined
@@ -144,6 +142,8 @@
         },
       )
 
+      // A section is active on its own page and on the detail pages that name it as
+      // their parent; a bare prefix match would also catch e.g. /albumsfoo
       const isSection = (root: string) =>
         route.path === root || route.meta.parent === root || route.path.startsWith(`${root}/`)
 
