@@ -8,6 +8,7 @@ use OCA\Jukebox\Db\Book;
 use OCA\Jukebox\Db\BookChapter;
 use OCA\Jukebox\Db\BookChapterMapper;
 use OCA\Jukebox\Db\BookMapper;
+use OCA\Jukebox\Db\BookProgressMapper;
 use OCA\Jukebox\Db\JukeboxEntity;
 use OCA\Jukebox\Db\JukeboxEntityMapper;
 use OCP\IDBConnection;
@@ -22,10 +23,12 @@ class BookMapperTest extends TestCase {
 	private BookMapper $books;
 	private BookChapterMapper $chapters;
 	private JukeboxEntityMapper $entities;
+	private BookProgressMapper $progress;
 
 	protected function setUp(): void {
 		parent::setUp();
 		$this->books = Server::get(BookMapper::class);
+		$this->progress = Server::get(BookProgressMapper::class);
 		$this->chapters = Server::get(BookChapterMapper::class);
 		$this->entities = Server::get(JukeboxEntityMapper::class);
 		$this->cleanUp();
@@ -37,18 +40,18 @@ class BookMapperTest extends TestCase {
 	}
 
 	public function testFindOrCreateReturnsOneEntityPerNormalizedName(): void {
-		$first = $this->entities->findOrCreate(JukeboxEntity::TYPE_AUTHOR, 'Brandon Sanderson');
-		$again = $this->entities->findOrCreate(JukeboxEntity::TYPE_AUTHOR, '  brandon SANDERSON ');
-		$narrator = $this->entities->findOrCreate(JukeboxEntity::TYPE_NARRATOR, 'Brandon Sanderson');
+		$first = $this->entities->findOrCreate(JukeboxEntity::TYPE_AUTHOR, 'Jukebox Test Author');
+		$again = $this->entities->findOrCreate(JukeboxEntity::TYPE_AUTHOR, '  jukebox TEST author ');
+		$narrator = $this->entities->findOrCreate(JukeboxEntity::TYPE_NARRATOR, 'Jukebox Test Author');
 
 		$this->assertSame($first->getId(), $again->getId());
-		$this->assertSame('Brandon Sanderson', $again->getName());
+		$this->assertSame('Jukebox Test Author', $again->getName());
 		$this->assertNotSame($first->getId(), $narrator->getId());
 	}
 
 	public function testBookRoundTripsWithCoverAndEntities(): void {
-		$author = $this->entities->findOrCreate(JukeboxEntity::TYPE_AUTHOR, 'Matt Dinniman');
-		$series = $this->entities->findOrCreate(JukeboxEntity::TYPE_SERIES, 'Dungeon Crawler Carl');
+		$author = $this->entities->findOrCreate(JukeboxEntity::TYPE_AUTHOR, 'Jukebox Test Writer');
+		$series = $this->entities->findOrCreate(JukeboxEntity::TYPE_SERIES, 'Jukebox Test Series');
 		$book = $this->books->insert($this->book('A Parade of Horribles', $author->getId(), $series->getId(), '8'));
 
 		$loaded = $this->books->findBySourceHash(self::USER, $book->getSourceHash());
@@ -93,6 +96,41 @@ class BookMapperTest extends TestCase {
 		$this->assertSame([], $this->chapters->findByBookId($book->getId()));
 	}
 
+	public function testProgressIsSavedOncePerBookAndUpdatedInPlace(): void {
+		$book = $this->books->insert($this->book('Resumable'));
+
+		$this->progress->save(self::USER, $book->getId(), 0, 30_000, 30_000, 100);
+		$this->progress->save(self::USER, $book->getId(), 1, 5_000, 3_605_000, 200);
+
+		$saved = $this->progress->findForBook(self::USER, $book->getId());
+		$this->assertNotNull($saved);
+		$this->assertSame(1, $saved->getFileIndex());
+		$this->assertSame(5_000, $saved->getPositionMs());
+		$this->assertSame(3_605_000, $saved->getBookPositionMs());
+		$this->assertSame(200, $saved->getUpdated());
+		$this->assertNull($this->progress->findForBook(self::OTHER_USER, $book->getId()));
+	}
+
+	public function testProgressForManyBooksComesBackByBookId(): void {
+		$first = $this->books->insert($this->book('First'));
+		$second = $this->books->insert($this->book('Second'));
+		$this->progress->save(self::USER, $first->getId(), 0, 1_000, 1_000, 100);
+
+		$found = $this->progress->findForBooks(self::USER, [$first->getId(), $second->getId()]);
+
+		$this->assertSame([$first->getId()], array_keys($found));
+		$this->assertSame(1_000, $found[$first->getId()]->getBookPositionMs());
+	}
+
+	public function testDeletingABookRemovesItsProgress(): void {
+		$book = $this->books->insert($this->book('Gone'));
+		$this->progress->save(self::USER, $book->getId(), 0, 1_000, 1_000, 100);
+
+		$this->books->deleteWithChapters($book);
+
+		$this->assertNull($this->progress->findForBook(self::USER, $book->getId()));
+	}
+
 	public function testDeleteMissingKeepsSeenBooksOnly(): void {
 		$kept = $this->books->insert($this->book('Kept'));
 		$gone = $this->books->insert($this->book('Gone'));
@@ -135,7 +173,7 @@ class BookMapperTest extends TestCase {
 		}
 		$qb = $db->getQueryBuilder();
 		$qb->delete('jukebox_entities')
-			->where($qb->expr()->in('name', $qb->createNamedParameter(['Brandon Sanderson', 'Matt Dinniman', 'Dungeon Crawler Carl'], \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_STR_ARRAY)))
+			->where($qb->expr()->in('name', $qb->createNamedParameter(['Jukebox Test Author', 'Jukebox Test Writer', 'Jukebox Test Series'], \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_STR_ARRAY)))
 			->executeStatement();
 	}
 }

@@ -116,6 +116,41 @@ function trackAction(media: Playable, action: 'play' | 'pause' | 'complete' | 'r
     .catch((err) => console.warn('Tracking failed:', err))
 }
 
+const AUDIOBOOK_SAVE_INTERVAL_MS = 15_000
+let lastAudiobookSave = 0
+
+/**
+ * Remember where the listener is in an audiobook.
+ *
+ * Reads the audio element rather than `currentTime`: when the player switches
+ * files, the old file's pause event arrives after the queue already points at
+ * the new item, and saving then would pair the new file with the old time.
+ *
+ * `keepalive` lets the request outlive the page; axios can't set that.
+ */
+function saveAudiobookProgress(media: Playable | null, keepalive = false) {
+  if (!media || media.type !== 'audiobook') return
+  if (awaitingSeekResume.value || audio.readyState === 0 || audio.src !== getStreamUrl(media)) return
+
+  lastAudiobookSave = Date.now()
+  const url = `${axios.defaults.baseURL}/audiobooks/${media.bookId}/progress`
+  const body = { fileIndex: media.fileIndex, positionMs: Math.floor(audio.currentTime * 1000) }
+  if (keepalive) {
+    fetch(url, {
+      method: 'PUT',
+      keepalive: true,
+      headers: {
+        'Content-Type': 'application/json',
+        'OCS-APIRequest': 'true',
+        requesttoken: document.head.dataset.requesttoken ?? '',
+      },
+      body: JSON.stringify(body),
+    }).catch(() => {})
+    return
+  }
+  axios.put(url, body).catch((err) => console.warn('Saving audiobook position failed:', err))
+}
+
 /** Where an item asked to start, e.g. a chapter inside an audiobook file */
 function requestedStart(media: Playable): number {
   return typeof media.startAt === 'number' && media.startAt > 0 ? media.startAt : 0
@@ -324,17 +359,23 @@ audio.addEventListener('play', () => {
   if (awaitingSeekResume.value) return
 
   trackAction(currentMedia.value!, currentTime.value > 0 ? 'resume' : 'play')
+  saveAudiobookProgress(currentMedia.value)
 })
 audio.addEventListener('pause', () => {
   // console.log('[audio event] pause', { currentMedia: currentMedia.value });
   isPlaying.value = false
   trackAction(currentMedia.value!, 'pause')
+  saveAudiobookProgress(currentMedia.value)
 })
 audio.addEventListener('ended', () => {
   // console.log('[audio event] ended', { currentMedia: currentMedia.value });
   isPlaying.value = false
   trackAction(currentMedia.value!, 'complete')
+  saveAudiobookProgress(currentMedia.value)
   next()
+})
+window.addEventListener('pagehide', () => {
+  if (isPlaying.value) saveAudiobookProgress(currentMedia.value, true)
 })
 audio.addEventListener('waiting', () => {
   // console.log('[audio event] waiting');
@@ -352,6 +393,7 @@ audio.addEventListener('seeked', () => {
   if (!suppressTimeUpdate.value) {
     currentTime.value = audio.currentTime
   }
+  saveAudiobookProgress(currentMedia.value)
 })
 audio.addEventListener('timeupdate', () => {
   if (seekInProgress) return
@@ -361,6 +403,9 @@ audio.addEventListener('timeupdate', () => {
   }
   if (!duration.value && audio.duration) {
     duration.value = audio.duration || 0
+  }
+  if (isPlaying.value && Date.now() - lastAudiobookSave >= AUDIOBOOK_SAVE_INTERVAL_MS) {
+    saveAudiobookProgress(currentMedia.value)
   }
 })
 audio.addEventListener('loadedmetadata', () => {

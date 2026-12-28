@@ -9,9 +9,21 @@
         type="button"
         class="book-card"
         @click="openBook(book)">
-        <img v-if="coverUrl(book)" :src="coverUrl(book)!" alt="" class="cover" loading="lazy" />
-        <div v-else class="cover cover--empty">
-          <BookOpenVariant :size="64" />
+        <div class="cover-wrap">
+          <img v-if="coverUrl(book)" :src="coverUrl(book)!" alt="" class="cover" loading="lazy" />
+          <div v-else class="cover cover--empty">
+            <BookOpenVariant :size="64" />
+          </div>
+          <div
+            v-if="progress(book) !== null"
+            class="progress"
+            role="progressbar"
+            :aria-valuenow="Math.round(progress(book)! * 100)"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-label="t('jukebox', 'Listened')">
+            <div class="progress-fill" :style="{ width: `${progress(book)! * 100}%` }" />
+          </div>
         </div>
         <div class="title">{{ book.title }}</div>
         <div v-if="book.author" class="byline">{{ book.author }}</div>
@@ -38,7 +50,7 @@
   import { t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
   import type { AudiobookSummary } from '@/models/media'
-  import { audiobookCoverUrl } from '@/utils/audiobooks'
+  import { audiobookCoverUrl, progressFraction } from '@/utils/audiobooks'
 
   import Page from '@/components/Page.vue'
   import BookOpenVariant from '@icons/BookOpenVariant.vue'
@@ -64,7 +76,14 @@
 
       const openBook = (book: AudiobookSummary) => router.push(`/audiobooks/${book.id}`)
 
-      return { books, isLoading, openBook, coverUrl: audiobookCoverUrl, t }
+      return {
+        books,
+        isLoading,
+        openBook,
+        coverUrl: audiobookCoverUrl,
+        progress: progressFraction,
+        t,
+      }
     },
   })
 </script>
@@ -94,6 +113,24 @@
     &:focus-visible {
       outline: 2px solid var(--color-primary-element);
     }
+  }
+
+  .cover-wrap {
+    position: relative;
+  }
+
+  .progress {
+    position: absolute;
+    inset: auto 8px 8px;
+    height: 4px;
+    border-radius: 2px;
+    background-color: rgb(0 0 0 / 45%);
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background-color: var(--color-primary-element);
   }
 
   .cover {

@@ -90,6 +90,15 @@ export interface AudiobookSummary {
   seriesIndex: string | null
   duration: number
   hasCover: boolean
+  /** How far into the book the listener is, or null if never started */
+  progressMs: number | null
+}
+
+export interface AudiobookProgress {
+  fileIndex: number
+  positionMs: number
+  bookPositionMs: number
+  updated: number
 }
 
 export interface AudiobookChapter {
@@ -104,6 +113,7 @@ export interface AudiobookDetails {
   book: AudiobookSummary
   files: { index: number; name: string }[]
   chapters: AudiobookChapter[]
+  progress: AudiobookProgress | null
 }
 
 export interface Genre {

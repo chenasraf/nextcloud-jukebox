@@ -30,7 +30,8 @@
                     "series",
                     "seriesIndex",
                     "duration",
-                    "hasCover"
+                    "hasCover",
+                    "progressMs"
                 ],
                 "properties": {
                     "id": {
@@ -62,6 +63,11 @@
                     },
                     "hasCover": {
                         "type": "boolean"
+                    },
+                    "progressMs": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
                     }
                 }
             },
@@ -234,7 +240,8 @@
                                     "required": [
                                         "book",
                                         "files",
-                                        "chapters"
+                                        "chapters",
+                                        "progress"
                                     ],
                                     "properties": {
                                         "book": {
@@ -293,6 +300,34 @@
                                                     }
                                                 }
                                             }
+                                        },
+                                        "progress": {
+                                            "type": "object",
+                                            "nullable": true,
+                                            "required": [
+                                                "fileIndex",
+                                                "positionMs",
+                                                "bookPositionMs",
+                                                "updated"
+                                            ],
+                                            "properties": {
+                                                "fileIndex": {
+                                                    "type": "integer",
+                                                    "format": "int64"
+                                                },
+                                                "positionMs": {
+                                                    "type": "integer",
+                                                    "format": "int64"
+                                                },
+                                                "bookPositionMs": {
+                                                    "type": "integer",
+                                                    "format": "int64"
+                                                },
+                                                "updated": {
+                                                    "type": "integer",
+                                                    "format": "int64"
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -344,6 +379,153 @@
                     },
                     "404": {
                         "description": "No such book for this user",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/jukebox/api/audiobooks/{id}/progress": {
+            "put": {
+                "operationId": "audiobook-save-progress",
+                "summary": "Save where the user is in a book",
+                "tags": [
+                    "audiobook"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "fileIndex",
+                                    "positionMs"
+                                ],
+                                "properties": {
+                                    "fileIndex": {
+                                        "type": "integer",
+                                        "format": "int64",
+                                        "description": "File index, as listed by the book endpoint"
+                                    },
+                                    "positionMs": {
+                                        "type": "integer",
+                                        "format": "int64",
+                                        "description": "Position in that file, in milliseconds"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "Book ID",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Saved; returns the position measured from the start of the book",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "bookPositionMs"
+                                    ],
+                                    "properties": {
+                                        "bookPositionMs": {
+                                            "type": "integer",
+                                            "format": "int64"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not signed in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "message"
+                                            ],
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {}
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such book or file",
                         "content": {
                             "application/json": {
                                 "schema": {

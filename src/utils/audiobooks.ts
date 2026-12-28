@@ -2,6 +2,47 @@ import { axios } from '@/axios'
 import type { AudiobookDetails, AudiobookSummary } from '@/models/media'
 import type { Playable } from '@/composables/usePlayback'
 
+/** This close to the end, a book counts as finished: closing credits rarely get played out */
+const FINISHED_WITHIN_MS = 30_000
+
+export type ListeningState =
+  | { kind: 'new' }
+  | { kind: 'finished' }
+  | { kind: 'started'; chapterIndex: number; chapterOffsetMs: number }
+
+/** Whether the book is unstarted, finished, or somewhere in a chapter */
+export function listeningState(details: AudiobookDetails): ListeningState {
+  const { progress, chapters, book } = details
+  if (!progress) {
+    return { kind: 'new' }
+  }
+  if (progress.bookPositionMs >= book.duration * 1000 - FINISHED_WITHIN_MS) {
+    return { kind: 'finished' }
+  }
+  let chapterIndex = chapters.findIndex((c) => c.fileIndex === progress.fileIndex)
+  if (chapterIndex === -1) {
+    return { kind: 'new' }
+  }
+  chapters.forEach((c, i) => {
+    if (c.fileIndex === progress.fileIndex && c.startMs <= progress.positionMs) {
+      chapterIndex = i
+    }
+  })
+  return {
+    kind: 'started',
+    chapterIndex,
+    chapterOffsetMs: progress.positionMs - chapters[chapterIndex]!.startMs,
+  }
+}
+
+/** Share of the book listened to, 0–1, or null when never started */
+export function progressFraction(book: AudiobookSummary): number | null {
+  if (book.progressMs === null || book.duration <= 0) {
+    return null
+  }
+  return Math.min(1, book.progressMs / (book.duration * 1000))
+}
+
 export function audiobookCoverUrl(book: AudiobookSummary): string | null {
   return book.hasCover ? `${axios.defaults.baseURL}/audiobooks/${book.id}/cover` : null
 }

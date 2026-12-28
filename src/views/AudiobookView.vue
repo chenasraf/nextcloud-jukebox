@@ -23,9 +23,23 @@
             }}
           </p>
           <p class="muted">{{ formatDuration(details.book.duration) }}</p>
-          <NcButton variant="primary" @click="playChapter(0)">
+          <template v-if="state.kind === 'started'">
+            <NcButton variant="primary" @click="resume">
+              <template #icon><Play :size="20" /></template>
+              {{ t('jukebox', 'Resume') }}
+            </NcButton>
+            <p class="muted">
+              {{
+                t('jukebox', '{chapter}, at {time}', {
+                  chapter: chapterTitle(state.chapterIndex),
+                  time: formatDuration(Math.floor(state.chapterOffsetMs / 1000)),
+                })
+              }}
+            </p>
+          </template>
+          <NcButton v-else variant="primary" @click="playChapter(0)">
             <template #icon><Play :size="20" /></template>
-            {{ t('jukebox', 'Play') }}
+            {{ state.kind === 'finished' ? t('jukebox', 'Listen again') : t('jukebox', 'Play') }}
           </NcButton>
         </div>
       </div>
@@ -33,10 +47,13 @@
       <h3>{{ n('jukebox', '%n chapter', '%n chapters', details.chapters.length) }}</h3>
       <ol class="chapters">
         <li v-for="(chapter, i) in details.chapters" :key="i">
-          <button type="button" class="chapter" @click="playChapter(i)">
-            <span class="chapter-title">{{
-              chapter.title || t('jukebox', 'Chapter {n}', { n: i + 1 })
-            }}</span>
+          <button
+            type="button"
+            class="chapter"
+            :class="{ 'chapter--current': state.kind === 'started' && state.chapterIndex === i }"
+            :aria-current="state.kind === 'started' && state.chapterIndex === i ? 'step' : undefined"
+            @click="playChapter(i)">
+            <span class="chapter-title">{{ chapterTitle(i) }}</span>
             <span class="muted">{{ formatDuration(Math.round(chapter.durationMs / 1000)) }}</span>
           </button>
         </li>
@@ -51,7 +68,12 @@
   import { n, t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
   import type { AudiobookDetails } from '@/models/media'
-  import { audiobookCoverUrl, audiobookToPlayables } from '@/utils/audiobooks'
+  import {
+    audiobookCoverUrl,
+    audiobookToPlayables,
+    listeningState,
+    type ListeningState,
+  } from '@/utils/audiobooks'
   import { formatDuration } from '@/utils/time'
   import playback from '@/composables/usePlayback'
 
@@ -80,19 +102,46 @@
       })
 
       const cover = computed(() => (details.value ? audiobookCoverUrl(details.value.book) : null))
+      const state = computed<ListeningState>(() =>
+        details.value ? listeningState(details.value) : { kind: 'new' },
+      )
+
+      const chapterTitle = (index: number) =>
+        details.value?.chapters[index]?.title || t('jukebox', 'Chapter {n}', { n: index + 1 })
+
+      const playFrom = (fileIndex: number, seconds: number) => {
+        if (!details.value) {
+          return
+        }
+        playback.overwriteQueue(audiobookToPlayables(details.value, fileIndex, seconds), fileIndex)
+      }
 
       const playChapter = (index: number) => {
         const chapter = details.value?.chapters[index]
-        if (!details.value || !chapter) {
-          return
+        if (chapter) {
+          playFrom(chapter.fileIndex, chapter.startMs / 1000)
         }
-        playback.overwriteQueue(
-          audiobookToPlayables(details.value, chapter.fileIndex, chapter.startMs / 1000),
-          chapter.fileIndex,
-        )
       }
 
-      return { details, isLoading, cover, playChapter, formatDuration, n, t }
+      const resume = () => {
+        const progress = details.value?.progress
+        if (progress) {
+          playFrom(progress.fileIndex, progress.positionMs / 1000)
+        }
+      }
+
+      return {
+        details,
+        isLoading,
+        cover,
+        state,
+        chapterTitle,
+        playChapter,
+        resume,
+        formatDuration,
+        n,
+        t,
+      }
     },
   })
 </script>
@@ -168,6 +217,11 @@
 
     &:focus-visible {
       outline: 2px solid var(--color-primary-element);
+    }
+
+    &--current {
+      background-color: var(--color-primary-element-light);
+      font-weight: bold;
     }
   }
 

@@ -19,6 +19,7 @@ namespace OCA\Jukebox;
  *   seriesIndex: ?string,
  *   duration: int,
  *   hasCover: bool,
+ *   progressMs: ?int,
  * }
  */
 class ResponseDefinitions {

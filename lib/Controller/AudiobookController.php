@@ -10,6 +10,7 @@ namespace OCA\Jukebox\Controller;
 use OCA\Jukebox\Db\Book;
 use OCA\Jukebox\Db\BookChapterMapper;
 use OCA\Jukebox\Db\BookMapper;
+use OCA\Jukebox\Db\BookProgressMapper;
 use OCA\Jukebox\Db\JukeboxEntity;
 use OCA\Jukebox\Db\JukeboxEntityMapper;
 use OCA\Jukebox\Http\RangedFileResponse;
@@ -23,6 +24,7 @@ use OCP\AppFramework\Http\DataDisplayResponse;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\StreamResponse;
 use OCP\AppFramework\OCSController;
+use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
@@ -41,6 +43,8 @@ class AudiobookController extends OCSController {
 		private BookChapterMapper $chapters,
 		private JukeboxEntityMapper $entities,
 		private IRootFolder $rootFolder,
+		private BookProgressMapper $progress,
+		private ITimeFactory $time,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -64,7 +68,11 @@ class AudiobookController extends OCSController {
 
 		$books = $this->books->findByUserId($user->getUID());
 		$people = $this->entitiesFor($books);
-		return new JSONResponse(['books' => array_map(fn (Book $book) => $this->summary($book, $people), $books)]);
+		$progress = $this->progress->findForBooks($user->getUID(), array_map(fn (Book $book) => $book->getId(), $books));
+		return new JSONResponse(['books' => array_map(
+			fn (Book $book) => $this->summary($book, $people, ($progress[$book->getId()] ?? null)?->getBookPositionMs()),
+			$books,
+		)]);
 	}
 
 	/**
@@ -75,6 +83,7 @@ class AudiobookController extends OCSController {
 	 *   book: JukeboxBookSummary,
 	 *   files: list<array{index: int, name: string}>,
 	 *   chapters: list<array{position: int, title: string|null, fileIndex: int, startMs: int, durationMs: int}>,
+	 *   progress: array{fileIndex: int, positionMs: int, bookPositionMs: int, updated: int}|null,
 	 * }, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
 	 *
 	 * 200: The book
@@ -93,6 +102,73 @@ class AudiobookController extends OCSController {
 			return new JSONResponse(['message' => 'Not found'], Http::STATUS_NOT_FOUND);
 		}
 
+		[$files, $chapters] = $this->layout($book);
+		$progress = $this->progress->findForBook($user->getUID(), $book->getId());
+
+		return new JSONResponse([
+			'book' => $this->summary($book, $this->entitiesFor([$book]), $progress?->getBookPositionMs()),
+			'files' => array_map(fn (string $path, int $index) => ['index' => $index, 'name' => basename($path)], array_keys($files), array_values($files)),
+			'chapters' => $chapters,
+			'progress' => $progress === null ? null : [
+				'fileIndex' => $progress->getFileIndex(),
+				'positionMs' => $progress->getPositionMs(),
+				'bookPositionMs' => $progress->getBookPositionMs(),
+				'updated' => $progress->getUpdated(),
+			],
+		]);
+	}
+
+	/**
+	 * Save where the user is in a book
+	 *
+	 * @param int $id Book ID
+	 * @param int $fileIndex File index, as listed by the book endpoint
+	 * @param int $positionMs Position in that file, in milliseconds
+	 * @return JSONResponse<Http::STATUS_OK, array{bookPositionMs: int}, array{}>
+	 *                                                                            |JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: Saved; returns the position measured from the start of the book
+	 * 401: Not signed in
+	 * 404: No such book or file
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'PUT', url: '/api/audiobooks/{id}/progress')]
+	public function saveProgress(int $id, int $fileIndex, int $positionMs): JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		$book = $this->findBook($user->getUID(), $id);
+		if ($book === null) {
+			return new JSONResponse(['message' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+
+		[$files, $chapters] = $this->layout($book);
+		if ($fileIndex < 0 || $fileIndex >= count($files)) {
+			return new JSONResponse(['message' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+
+		$before = 0;
+		$fileLength = 0;
+		foreach ($chapters as $chapter) {
+			if ($chapter['fileIndex'] < $fileIndex) {
+				$before += $chapter['durationMs'];
+			} elseif ($chapter['fileIndex'] === $fileIndex) {
+				$fileLength += $chapter['durationMs'];
+			}
+		}
+		$positionMs = max(0, $fileLength > 0 ? min($positionMs, $fileLength) : $positionMs);
+
+		$saved = $this->progress->save($user->getUID(), $book->getId(), $fileIndex, $positionMs, $before + $positionMs, $this->time->getTime());
+		return new JSONResponse(['bookPositionMs' => $saved->getBookPositionMs()]);
+	}
+
+	/**
+	 * A book's files, numbered in reading order, and its chapters pointing into them.
+	 *
+	 * @return array{0: array<string, int>, 1: list<array{position: int, title: string|null, fileIndex: int, startMs: int, durationMs: int}>}
+	 */
+	private function layout(Book $book): array {
 		$files = [];
 		$chapters = [];
 		foreach ($this->chapters->findByBookId($book->getId()) as $chapter) {
@@ -108,12 +184,7 @@ class AudiobookController extends OCSController {
 				'durationMs' => $chapter->getDurationMs(),
 			];
 		}
-
-		return new JSONResponse([
-			'book' => $this->summary($book, $this->entitiesFor([$book])),
-			'files' => array_map(fn (string $path, int $index) => ['index' => $index, 'name' => basename($path)], array_keys($files), array_values($files)),
-			'chapters' => $chapters,
-		]);
+		return [$files, $chapters];
 	}
 
 	/**
@@ -224,7 +295,7 @@ class AudiobookController extends OCSController {
 	 * @param array<int, JukeboxEntity> $people
 	 * @return JukeboxBookSummary
 	 */
-	private function summary(Book $book, array $people): array {
+	private function summary(Book $book, array $people, ?int $progressMs = null): array {
 		$name = fn (?int $id): ?string => $id === null ? null : ($people[$id] ?? null)?->getName();
 		return [
 			'id' => $book->getId(),
@@ -235,6 +306,7 @@ class AudiobookController extends OCSController {
 			'seriesIndex' => $book->getSeriesIndex(),
 			'duration' => $book->getDuration(),
 			'hasCover' => $book->getCover() !== null && $book->getCover() !== '',
+			'progressMs' => $progressMs,
 		];
 	}
 }
