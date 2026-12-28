@@ -73,6 +73,12 @@ class YouTube {
 		}
 		$existing = $this->mapper->findByVideoId($userId, $videoId);
 		if ($existing !== null) {
+			// A video that came in from a followed channel becomes the user's
+			// own, so it stays if they unfollow
+			if ($existing->getChannelSubId() !== null) {
+				$existing->setChannelSubId(null);
+				$existing = $this->mapper->update($existing);
+			}
 			return $existing;
 		}
 		$details = $this->describe($videoId);

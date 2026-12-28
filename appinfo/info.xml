@@ -51,6 +51,7 @@
 		<job>OCA\Jukebox\Cron\VideoScannerJob</job>
 		<job>OCA\Jukebox\Cron\GpodderSyncJob</job>
 		<job>OCA\Jukebox\Cron\PodcastDownloadJob</job>
+		<job>OCA\Jukebox\Cron\RefreshYouTubeChannelsJob</job>
 	</background-jobs>
 
 	<commands>

@@ -105,7 +105,20 @@ namespace OCA\Jukebox;
  *   added: int,
  *   position: ?int,
  *   watchedAt: ?int,
+ *   channel: ?int,
+ *   published: ?int,
  *   url: string,
+ * }
+ *
+ * @psalm-type JukeboxYouTubeChannel = array{
+ *   id: int,
+ *   channelId: string,
+ *   title: ?string,
+ *   thumbnail: ?string,
+ *   url: string,
+ *   added: int,
+ *   lastChecked: ?int,
+ *   lastError: ?string,
  * }
  */
 class ResponseDefinitions {

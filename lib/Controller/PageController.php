@@ -48,6 +48,9 @@ class PageController extends Controller {
 		$policy->addAllowedFrameDomain('https://www.youtube-nocookie.com');
 		$policy->addAllowedFrameDomain('https://www.youtube.com');
 		$policy->addAllowedImageDomain('https://i.ytimg.com');
+		// Channel pictures
+		$policy->addAllowedImageDomain('https://yt3.googleusercontent.com');
+		$policy->addAllowedImageDomain('https://yt3.ggpht.com');
 		$response->setContentSecurityPolicy($policy);
 		return $response;
 	}

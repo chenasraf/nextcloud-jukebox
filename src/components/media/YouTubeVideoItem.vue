@@ -19,6 +19,7 @@
         :aria-label="t('jukebox', 'Watched')">
         <div class="watched-fill" :style="{ width: `${watched * 100}%` }" />
       </div>
+      <span v-if="isNew" class="new-badge">{{ t('jukebox', 'New') }}</span>
       <div v-if="video.duration" class="duration-overlay">
         {{ formatDuration(video.duration) }}
       </div>
@@ -116,8 +117,12 @@
           : null,
       )
 
+      // Came in from a followed channel and not watched yet
+      const isNew = computed(() => props.video.channel !== null && props.video.watchedAt === null)
+
       return {
         t,
+        isNew,
         thumbnailFailed,
         open,
         playNext,
@@ -183,6 +188,18 @@
   .watched-fill {
     height: 100%;
     background: var(--color-primary-element);
+  }
+
+  .new-badge {
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+    padding: 0.125rem 0.375rem;
+    border-radius: 4px;
+    background: var(--color-primary-element);
+    color: var(--color-primary-element-text);
+    font-size: 0.75rem;
+    font-weight: bold;
   }
 
   .duration-overlay {

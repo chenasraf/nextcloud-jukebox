@@ -242,6 +242,24 @@ export interface YouTubeVideo {
   /** Where the viewer stopped, in seconds; null if not started or watched to the end */
   position: number | null
   watchedAt: number | null
+  /** The followed channel it came in from; null for a video added by link */
+  channel: number | null
+  /** When YouTube published it (Unix seconds), when its channel's feed said */
+  published: number | null
   /** The video's page on YouTube */
   url: string
+}
+
+/** A YouTube channel the listener follows */
+export interface YouTubeChannel {
+  id: number
+  /** YouTube's UC… id */
+  channelId: string
+  title: string | null
+  thumbnail: string | null
+  url: string
+  added: number
+  lastChecked: number | null
+  /** Why its feed couldn't be read last time; null after a good read */
+  lastError: string | null
 }

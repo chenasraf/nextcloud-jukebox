@@ -6,8 +6,8 @@
       <NcTextField
         v-model="link"
         class="add-form__field"
-        :label="t('jukebox', 'YouTube link')"
-        :placeholder="t('jukebox', 'https://www.youtube.com/watch?v=…')"
+        :label="t('jukebox', 'YouTube video or channel link')"
+        :placeholder="t('jukebox', 'https://www.youtube.com/…')"
         :disabled="adding"
         :error="!!addError"
         :helper-text="addError" />
@@ -16,9 +16,67 @@
           <NcLoadingIcon v-if="adding" :size="20" />
           <Plus v-else :size="20" />
         </template>
-        {{ t('jukebox', 'Add video') }}
+        {{ isChannelLink ? t('jukebox', 'Follow channel') : t('jukebox', 'Add video') }}
+      </NcButton>
+      <NcButton
+        v-if="channels.length"
+        variant="secondary"
+        :disabled="refreshing"
+        :aria-label="t('jukebox', 'Check channels for new videos')"
+        :title="t('jukebox', 'Check channels for new videos')"
+        @click="refresh">
+        <template #icon>
+          <NcLoadingIcon v-if="refreshing" :size="20" />
+          <Refresh v-else :size="20" />
+        </template>
       </NcButton>
     </form>
+
+    <template v-if="channels.length">
+      <h4>{{ t('jukebox', 'Channels') }}</h4>
+      <ul class="channels" :aria-label="t('jukebox', 'Show the videos of one channel')">
+        <li>
+          <NcButton
+            :variant="selectedChannel === null ? 'primary' : 'tertiary'"
+            :pressed="selectedChannel === null"
+            @click="selectedChannel = null">
+            {{ t('jukebox', 'All') }}
+          </NcButton>
+        </li>
+        <li v-for="channel in channels" :key="channel.id" class="channel">
+          <NcButton
+            :variant="selectedChannel === channel.id ? 'primary' : 'tertiary'"
+            :pressed="selectedChannel === channel.id"
+            :title="channel.lastError ?? undefined"
+            @click="selectedChannel = selectedChannel === channel.id ? null : channel.id">
+            <template #icon>
+              <img
+                v-if="channel.thumbnail"
+                :src="channel.thumbnail"
+                alt=""
+                class="channel__avatar"
+                loading="lazy" />
+              <AlertCircleOutline v-else-if="channel.lastError" :size="20" />
+              <Youtube v-else :size="20" />
+            </template>
+            {{ channel.title || channel.channelId }}
+            <span v-if="newCount(channel.id)" class="channel__new">
+              {{ newCount(channel.id) }}
+            </span>
+          </NcButton>
+          <NcActions :aria-label="t('jukebox', 'Channel actions')">
+            <NcActionLink :href="channel.url" target="_blank">
+              <template #icon><OpenInNew :size="20" /></template>
+              {{ t('jukebox', 'Open on YouTube') }}
+            </NcActionLink>
+            <NcActionButton close-after-click @click="unfollow(channel)">
+              <template #icon><Delete :size="20" /></template>
+              {{ t('jukebox', 'Unfollow') }}
+            </NcActionButton>
+          </NcActions>
+        </li>
+      </ul>
+    </template>
 
     <template v-if="inProgress.length">
       <h4>{{ t('jukebox', 'Continue watching') }}</h4>
@@ -29,11 +87,13 @@
           :video="video"
           @remove="remove" />
       </div>
-      <h4>{{ t('jukebox', 'All videos') }}</h4>
     </template>
 
+    <h4 v-if="(inProgress.length || channels.length) && shown.length">
+      {{ selectedTitle ?? t('jukebox', 'All videos') }}
+    </h4>
     <div class="video-gallery">
-      <YouTubeVideoItem v-for="video in videos" :key="video.id" :video="video" @remove="remove" />
+      <YouTubeVideoItem v-for="video in shown" :key="video.id" :video="video" @remove="remove" />
     </div>
 
     <NcEmptyContent
@@ -42,7 +102,7 @@
       :description="
         t(
           'jukebox',
-          'Paste a YouTube link above to add a video. It plays here, in YouTube’s own player.',
+          'Paste a link to a YouTube video to add it, or to a channel to follow it and get its new videos. They play here, in YouTube’s own player.',
         )
       ">
       <template #icon><Youtube /></template>
@@ -52,20 +112,37 @@
 
 <script lang="ts">
   import { computed, defineComponent, ref } from 'vue'
-  import { t } from '@nextcloud/l10n'
+  import { n, t } from '@nextcloud/l10n'
   import { showError, showSuccess } from '@nextcloud/dialogs'
   import NcButton from '@nextcloud/vue/components/NcButton'
   import NcTextField from '@nextcloud/vue/components/NcTextField'
   import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
   import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+  import NcActions from '@nextcloud/vue/components/NcActions'
+  import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+  import NcActionLink from '@nextcloud/vue/components/NcActionLink'
   import Plus from '@icons/Plus.vue'
+  import Refresh from '@icons/Refresh.vue'
   import Youtube from '@icons/Youtube.vue'
+  import OpenInNew from '@icons/OpenInNew.vue'
+  import Delete from '@icons/Delete.vue'
+  import AlertCircleOutline from '@icons/AlertCircleOutline.vue'
   import { axios } from '@/axios'
   import { useLoader } from '@/composables/useLoader'
   import playback from '@/composables/usePlayback'
   import Page from '@/components/Page.vue'
   import YouTubeVideoItem from '@/components/media/YouTubeVideoItem.vue'
-  import type { YouTubeVideo } from '@/models/media'
+  import type { YouTubeChannel, YouTubeVideo } from '@/models/media'
+
+  /** Links that name a channel rather than a video */
+  const CHANNEL_LINK =
+    /(^@[\w.-]+$|\/@|\/channel\/|\/c\/|\/user\/|feeds\/videos\.xml|^UC[\w-]{22}$)/
+
+  const messageOf = (err: unknown, fallback: string) => {
+    const response = (err as { response?: { status?: number; data?: { message?: string } } })
+      .response
+    return response?.status === 400 && response.data?.message ? response.data.message : fallback
+  }
 
   export default defineComponent({
     name: 'YouTubeView',
@@ -75,16 +152,28 @@
       NcTextField,
       NcLoadingIcon,
       NcEmptyContent,
+      NcActions,
+      NcActionButton,
+      NcActionLink,
       Plus,
+      Refresh,
       Youtube,
+      OpenInNew,
+      Delete,
+      AlertCircleOutline,
       YouTubeVideoItem,
     },
     setup() {
       const videos = ref<YouTubeVideo[]>([])
+      const channels = ref<YouTubeChannel[]>([])
+      const loadVideos = async () => {
+        const res = await axios.get('/youtube')
+        videos.value = res.data.videos
+      }
       const loader = useLoader(
         async () => {
-          const res = await axios.get('/youtube')
-          videos.value = res.data.videos
+          const [, res] = await Promise.all([loadVideos(), axios.get('/youtube/channels')])
+          channels.value = res.data.channels
         },
         { label: 'YouTube videos' },
       )
@@ -92,33 +181,84 @@
       const link = ref('')
       const adding = ref(false)
       const addError = ref('')
+      const isChannelLink = computed(() => CHANNEL_LINK.test(link.value.trim()))
       const add = async () => {
         const url = link.value.trim()
         if (!url) return
         adding.value = true
         addError.value = ''
         try {
-          const res = await axios.post('/youtube', { url })
-          const video: YouTubeVideo = res.data
-          if (!videos.value.some((v) => v.id === video.id)) videos.value.unshift(video)
+          if (isChannelLink.value) {
+            const res = await axios.post('/youtube/channels', { url })
+            const channel: YouTubeChannel = res.data
+            if (!channels.value.some((c) => c.id === channel.id)) {
+              channels.value = [...channels.value, channel].sort((a, b) =>
+                (a.title ?? '').localeCompare(b.title ?? ''),
+              )
+            }
+            await loadVideos()
+            selectedChannel.value = channel.id
+            showSuccess(
+              t(
+                'jukebox',
+                'Following {channel}',
+                { channel: channel.title ?? channel.channelId },
+                { escape: false },
+              ),
+            )
+          } else {
+            const res = await axios.post('/youtube', { url })
+            const video: YouTubeVideo = res.data
+            videos.value = [video, ...videos.value.filter((v) => v.id !== video.id)]
+            showSuccess(
+              t(
+                'jukebox',
+                'Added “{title}”',
+                { title: video.title ?? video.videoId },
+                { escape: false },
+              ),
+            )
+          }
           link.value = ''
-          showSuccess(
-            t(
-              'jukebox',
-              'Added “{title}”',
-              { title: video.title ?? video.videoId },
-              { escape: false },
-            ),
-          )
         } catch (err) {
-          const response = (err as { response?: { status?: number; data?: { message?: string } } })
-            .response
-          addError.value =
-            response?.status === 400 && response.data?.message
-              ? response.data.message
-              : t('jukebox', 'Couldn’t add the video')
+          addError.value = messageOf(
+            err,
+            isChannelLink.value
+              ? t('jukebox', 'Couldn’t follow the channel')
+              : t('jukebox', 'Couldn’t add the video'),
+          )
         } finally {
           adding.value = false
+        }
+      }
+
+      const refreshing = ref(false)
+      const refresh = async () => {
+        refreshing.value = true
+        try {
+          const res = await axios.post('/youtube/channels/refresh')
+          const added: number = res.data.added
+          await loader.reload()
+          showSuccess(
+            added
+              ? n('jukebox', '%n new video', '%n new videos', added)
+              : t('jukebox', 'No new videos'),
+          )
+        } catch {
+          showError(t('jukebox', 'Couldn’t check the channels'))
+        } finally {
+          refreshing.value = false
+        }
+      }
+
+      const unfollow = async (channel: YouTubeChannel) => {
+        try {
+          await axios.delete(`/youtube/channels/${channel.id}`)
+          channels.value = channels.value.filter((c) => c.id !== channel.id)
+          if (selectedChannel.value === channel.id) selectedChannel.value = null
+          await loadVideos()
+        } catch {
+          showError(t('jukebox', 'Couldn’t unfollow the channel'))
         }
       }
 
@@ -135,24 +275,52 @@
         }
       }
 
+      const selectedChannel = ref<number | null>(null)
+      const selectedTitle = computed(() => {
+        const channel = channels.value.find((c) => c.id === selectedChannel.value)
+        return channel ? (channel.title ?? channel.channelId) : null
+      })
+      // A channel's videos newest first; all videos as they came in
+      const shown = computed(() =>
+        selectedChannel.value === null
+          ? videos.value
+          : videos.value
+              .filter((v) => v.channel === selectedChannel.value)
+              .sort((a, b) => (b.published ?? 0) - (a.published ?? 0)),
+      )
+      const isNew = (video: YouTubeVideo) => video.channel !== null && video.watchedAt === null
+      const newCount = (channelId: number) =>
+        videos.value.filter((v) => v.channel === channelId && isNew(v)).length
+
       // Started and not finished, the most recently watched first
       const inProgress = computed(() =>
-        videos.value
-          .filter((v) => (v.position ?? 0) > 0)
-          .sort((a, b) => (b.watchedAt ?? 0) - (a.watchedAt ?? 0))
-          .slice(0, 12),
+        selectedChannel.value !== null
+          ? []
+          : videos.value
+              .filter((v) => (v.position ?? 0) > 0)
+              .sort((a, b) => (b.watchedAt ?? 0) - (a.watchedAt ?? 0))
+              .slice(0, 12),
       )
 
       return {
         t,
         videos,
+        channels,
         loader,
         errorMessage: t('jukebox', 'Couldn’t load your YouTube videos'),
         link,
         adding,
         addError,
+        isChannelLink,
         add,
+        refreshing,
+        refresh,
+        unfollow,
         remove,
+        selectedChannel,
+        selectedTitle,
+        shown,
+        newCount,
         inProgress,
       }
     },
@@ -166,13 +334,13 @@
     align-items: flex-start;
     gap: 0.5rem;
     padding: 0 1rem;
-    max-width: 48rem;
+    max-width: 52rem;
 
     .add-form__field {
       flex: 1 1 20rem;
     }
 
-    // Lines the button up with the field, not its helper text
+    // Lines the buttons up with the field, not its helper text
     > .button-vue {
       flex-shrink: 0;
       margin-top: 6px;
@@ -181,6 +349,35 @@
 
   h4 {
     margin: 1rem 1rem 0;
+  }
+
+  .channels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    padding: 0.5rem 1rem 0;
+    list-style: none;
+  }
+
+  .channel {
+    display: flex;
+    align-items: center;
+  }
+
+  .channel__avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
+  .channel__new {
+    margin-inline-start: 0.25rem;
+    padding: 0 0.4rem;
+    border-radius: var(--border-radius-pill);
+    background: var(--color-primary-element-light);
+    color: var(--color-primary-element-light-text);
+    font-size: 0.8em;
   }
 
   .video-gallery {

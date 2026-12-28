@@ -8,9 +8,12 @@ declare(strict_types=1);
 namespace OCA\Jukebox\Controller;
 
 use OCA\Jukebox\Db\PlaylistItemMapper;
+use OCA\Jukebox\Db\YouTubeChannel;
+use OCA\Jukebox\Db\YouTubeChannelMapper;
 use OCA\Jukebox\Db\YouTubeVideo;
 use OCA\Jukebox\Db\YouTubeVideoMapper;
 use OCA\Jukebox\Service\YouTube;
+use OCA\Jukebox\Service\YouTubeChannels;
 use OCA\Jukebox\Service\YouTubeException;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
@@ -23,6 +26,7 @@ use OCP\IUserSession;
 
 /**
  * @psalm-import-type JukeboxYouTubeVideo from \OCA\Jukebox\ResponseDefinitions
+ * @psalm-import-type JukeboxYouTubeChannel from \OCA\Jukebox\ResponseDefinitions
  * @psalm-api The router calls the actions
  */
 class YouTubeController extends OCSController {
@@ -36,6 +40,8 @@ class YouTubeController extends OCSController {
 		private YouTubeVideoMapper $mapper,
 		private YouTube $youTube,
 		private PlaylistItemMapper $playlistItems,
+		private YouTubeChannelMapper $channelMapper,
+		private YouTubeChannels $channels,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -87,6 +93,102 @@ class YouTubeController extends OCSController {
 	}
 
 	/**
+	 * The YouTube channels the user follows
+	 *
+	 * @return JSONResponse<Http::STATUS_OK, array{channels: list<JukeboxYouTubeChannel>}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
+	 *
+	 * 200: The channels, by name
+	 * 401: Not signed in
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/youtube/channels')]
+	public function channels(): JSONResponse {
+		$user = $this->userSession->getUser();
+		if (!$user) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		$channels = array_map(fn (YouTubeChannel $c) => $c->jsonSerialize(), $this->channelMapper->findAll($user->getUID()));
+		return new JSONResponse(['channels' => $channels]);
+	}
+
+	/**
+	 * Follow a YouTube channel: its latest videos come in now, and new ones as
+	 * they're published
+	 *
+	 * Following a channel the user already follows returns that one.
+	 *
+	 * @param string $url A channel link (@handle, /channel/, /c/ or /user/), its feed address, or a UC… channel id
+	 * @return JSONResponse<Http::STATUS_OK, JukeboxYouTubeChannel, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_BAD_REQUEST, array{message: string}, array{}>
+	 *
+	 * 200: The channel
+	 * 400: Not a channel link, or YouTube couldn't be read
+	 * 401: Not signed in
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/youtube/channels')]
+	public function follow(string $url): JSONResponse {
+		$user = $this->userSession->getUser();
+		if (!$user) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			$channel = $this->channels->follow($user->getUID(), $url);
+		} catch (YouTubeException $e) {
+			return new JSONResponse(['message' => $e->getMessage()], Http::STATUS_BAD_REQUEST);
+		}
+		return new JSONResponse($channel->jsonSerialize());
+	}
+
+	/**
+	 * Check the user's channels for new videos now
+	 *
+	 * @return JSONResponse<Http::STATUS_OK, array{added: int}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
+	 *
+	 * 200: Checked; added is how many videos came in
+	 * 401: Not signed in
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/youtube/channels/refresh')]
+	public function refreshChannels(): JSONResponse {
+		$user = $this->userSession->getUser();
+		if (!$user) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		$added = 0;
+		foreach ($this->channelMapper->findAll($user->getUID()) as $channel) {
+			$added += $this->channels->refresh($channel);
+		}
+		return new JSONResponse(['added' => $added]);
+	}
+
+	/**
+	 * Stop following a YouTube channel
+	 *
+	 * Its videos go too, except those in a playlist.
+	 *
+	 * @param int $id The channel's id in Jukebox
+	 * @return JSONResponse<Http::STATUS_OK, array{}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: Unfollowed
+	 * 401: Not signed in
+	 * 404: No such channel
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'DELETE', url: '/api/youtube/channels/{id}', requirements: ['id' => '\d+'])]
+	public function unfollow(int $id): JSONResponse {
+		$user = $this->userSession->getUser();
+		if (!$user) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			$this->channels->unfollow($this->channelMapper->find($user->getUID(), $id));
+		} catch (DoesNotExistException) {
+			return new JSONResponse(['message' => 'Channel not found'], Http::STATUS_NOT_FOUND);
+		}
+		return new JSONResponse([]);
+	}
+
+	/**
 	 * One YouTube video
 	 *
 	 * @param int $id The video's id in Jukebox
@@ -97,7 +199,7 @@ class YouTubeController extends OCSController {
 	 * 404: No such video
 	 */
 	#[NoAdminRequired]
-	#[ApiRoute(verb: 'GET', url: '/api/youtube/{id}')]
+	#[ApiRoute(verb: 'GET', url: '/api/youtube/{id}', requirements: ['id' => '\d+'])]
 	public function show(int $id): JSONResponse {
 		$user = $this->userSession->getUser();
 		if (!$user) {
@@ -121,7 +223,7 @@ class YouTubeController extends OCSController {
 	 * 404: No such video
 	 */
 	#[NoAdminRequired]
-	#[ApiRoute(verb: 'DELETE', url: '/api/youtube/{id}')]
+	#[ApiRoute(verb: 'DELETE', url: '/api/youtube/{id}', requirements: ['id' => '\d+'])]
 	public function destroy(int $id): JSONResponse {
 		$user = $this->userSession->getUser();
 		if (!$user) {
@@ -152,7 +254,7 @@ class YouTubeController extends OCSController {
 	 * 404: No such video
 	 */
 	#[NoAdminRequired]
-	#[ApiRoute(verb: 'PUT', url: '/api/youtube/{id}/progress')]
+	#[ApiRoute(verb: 'PUT', url: '/api/youtube/{id}/progress', requirements: ['id' => '\d+'])]
 	public function saveProgress(int $id, int $position, ?int $duration = null): JSONResponse {
 		$user = $this->userSession->getUser();
 		if (!$user) {
