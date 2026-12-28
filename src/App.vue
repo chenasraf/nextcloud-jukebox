@@ -2,58 +2,22 @@
   <NcContent app-name="jukebox">
     <NcAppNavigation>
       <template #search>
-        <NcAppNavigationSearch v-model="searchValue" label="Search…" />
+        <NcAppNavigationSearch v-model="searchValue" :label="t('jukebox', 'Search…')" />
       </template>
       <template #list>
-        <NcAppNavigationItem name="Tracks" :to="{ path: '/tracks' }" :active="isSection('/tracks')">
-          <template #icon>
-            <Music :size="20" />
-          </template>
-        </NcAppNavigationItem>
-        <NcAppNavigationItem name="Albums" :to="{ path: '/albums' }" :active="isSection('/albums')">
-          <template #icon>
-            <Album :size="20" />
-          </template>
-        </NcAppNavigationItem>
-        <NcAppNavigationItem
-          name="Artists"
-          :to="{ path: '/artists' }"
-          :active="isSection('/artists')">
-          <template #icon>
-            <AccountMusic :size="20" />
-          </template>
-        </NcAppNavigationItem>
-        <NcAppNavigationItem name="Genres" :to="{ path: '/genres' }" :active="isSection('/genres')">
-          <template #icon>
-            <Tag :size="20" />
-          </template>
-        </NcAppNavigationItem>
-        <NcAppNavigationItem
-          name="Podcasts"
-          :to="{ path: '/podcasts' }"
-          :active="isSection('/podcasts')">
-          <template #icon>
-            <Podcast :size="20" />
-          </template>
-        </NcAppNavigationItem>
-        <NcAppNavigationItem
-          name="Audiobooks"
-          :to="{ path: '/audiobooks' }"
-          :active="isSection('/audiobooks')">
-          <template #icon>
-            <Book :size="20" />
-          </template>
-        </NcAppNavigationItem>
-        <NcAppNavigationItem name="Videos" :to="{ path: '/videos' }" :active="isSection('/videos')">
-          <template #icon>
-            <Filmstrip :size="20" />
-          </template>
-        </NcAppNavigationItem>
-        <NcAppNavigationItem name="Radio" :to="{ path: '/radio' }" :active="isSection('/radio')">
-          <template #icon>
-            <RadioTower :size="20" />
-          </template>
-        </NcAppNavigationItem>
+        <template v-for="section in sections" :key="section.caption">
+          <NcAppNavigationCaption :name="section.caption" />
+          <NcAppNavigationItem
+            v-for="item in section.items"
+            :key="item.path"
+            :name="item.name"
+            :to="{ path: item.path }"
+            :active="isSection(item.path)">
+            <template #icon>
+              <component :is="item.icon" :size="20" />
+            </template>
+          </NcAppNavigationItem>
+        </template>
       </template>
       <template #footer> <!-- Add footer controls if needed --> </template>
     </NcAppNavigation>
@@ -73,10 +37,20 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, computed, ref, onBeforeUnmount, onBeforeMount } from 'vue'
+  import {
+    defineComponent,
+    computed,
+    markRaw,
+    ref,
+    onBeforeUnmount,
+    onBeforeMount,
+    type Component,
+  } from 'vue'
   import { useRouter, useRoute } from 'vue-router'
+  import { t } from '@nextcloud/l10n'
 
   import NcAppNavigation from '@nextcloud/vue/components/NcAppNavigation'
+  import NcAppNavigationCaption from '@nextcloud/vue/components/NcAppNavigationCaption'
   import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
   import NcAppNavigationSearch from '@nextcloud/vue/components/NcAppNavigationSearch'
   import NcAppContent from '@nextcloud/vue/components/NcAppContent'
@@ -110,6 +84,7 @@
       NcContent,
       NcAppContent,
       NcAppNavigation,
+      NcAppNavigationCaption,
       NcAppNavigationItem,
       NcAppNavigationSearch,
       NcLoadingIcon,
@@ -145,6 +120,35 @@
       const isSection = (root: string) =>
         route.path === root || route.meta.parent === root || route.path.startsWith(`${root}/`)
 
+      const item = (name: string, path: string, icon: Component) => ({
+        name,
+        path,
+        icon: markRaw(icon),
+      })
+      const sections = [
+        {
+          caption: t('jukebox', 'Music'),
+          items: [
+            item(t('jukebox', 'Tracks'), '/tracks', Music),
+            item(t('jukebox', 'Albums'), '/albums', Album),
+            item(t('jukebox', 'Artists'), '/artists', AccountMusic),
+            item(t('jukebox', 'Genres'), '/genres', Tag),
+          ],
+        },
+        {
+          caption: t('jukebox', 'Videos'),
+          items: [item(t('jukebox', 'Videos'), '/videos', Filmstrip)],
+        },
+        {
+          caption: t('jukebox', 'More'),
+          items: [
+            item(t('jukebox', 'Podcasts'), '/podcasts', Podcast),
+            item(t('jukebox', 'Audiobooks'), '/audiobooks', Book),
+            item(t('jukebox', 'Radio'), '/radio', RadioTower),
+          ],
+        },
+      ]
+
       router.beforeEach(() => {
         isRouterLoading.value = true
       })
@@ -170,6 +174,8 @@
         searchValue: '',
         isRouterLoading,
         isSection,
+        sections,
+        t,
       }
     },
   })
