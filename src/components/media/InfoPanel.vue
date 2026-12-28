@@ -247,7 +247,12 @@
         return index
       })
 
-      const rows = computed<Row[]>(() => {
+      // Someone else's song or video, from a shared playlist: its file, album
+      // and artist are in their library, not yours, so nothing links there
+      const rows = computed<Row[]>(() =>
+        media.value?.shared ? ownRows.value.map(({ to: _to, ...row }) => row) : ownRows.value,
+      )
+      const ownRows = computed<Row[]>(() => {
         const item = media.value
         if (!item) return []
         if (item.type === 'track') {
@@ -446,11 +451,13 @@
 
       const filesLink = computed(() => {
         const item = media.value
+        if (item?.shared) return null
         return item?.type === 'track' || item?.type === 'video' ? filesUrl(item.path) : null
       })
 
       const pageLink = computed(() => {
         const item = media.value
+        if (item?.shared) return null
         if (item?.type === 'video')
           return { to: `/videos/${item.id}`, label: t('jukebox', 'Open video page') }
         if (item?.type === 'youtube')
@@ -465,7 +472,7 @@
       const album = computed(() => {
         const item = media.value
         const details = albumDetails.value
-        if (item?.type !== 'track' || !details) return null
+        if (item?.type !== 'track' || item.shared || !details) return null
         const length = details.tracks.reduce((sum, track) => sum + (track.duration ?? 0), 0)
         return {
           name: details.album,
@@ -483,7 +490,7 @@
 
       const artist = computed(() => {
         const details = artistDetails.value
-        if (media.value?.type !== 'track' || !details) return null
+        if (media.value?.type !== 'track' || media.value.shared || !details) return null
         return {
           name: details.name,
           to: getArtistPath(details.name),

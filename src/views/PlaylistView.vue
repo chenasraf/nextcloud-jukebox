@@ -17,8 +17,19 @@
         {{ t('jukebox', 'From the start') }}
       </NcButton>
       <span class="muted">{{ n('jukebox', '%n item', '%n items', entries.length) }}</span>
+      <span v-if="playlist.shared" class="muted shared-by">
+        <AccountMultiple :size="16" />
+        {{ t('jukebox', 'Shared by {owner}', { owner: playlist.ownerName ?? '' }) }}
+      </span>
       <NcActions :aria-label="t('jukebox', 'Playlist actions')">
-        <NcActionButton v-if="playlist.rules" close-after-click @click="editingRules = true">
+        <NcActionButton v-if="!playlist.shared" close-after-click @click="sharing = true">
+          <template #icon><ShareVariant :size="20" /></template>
+          {{ t('jukebox', 'Share…') }}
+        </NcActionButton>
+        <NcActionButton
+          v-if="playlist.rules && !playlist.shared"
+          close-after-click
+          @click="editingRules = true">
           <template #icon><AutoFix :size="20" /></template>
           {{ t('jukebox', 'Edit rules') }}
         </NcActionButton>
@@ -26,11 +37,11 @@
           <template #icon><FileDownloadOutline :size="20" /></template>
           {{ t('jukebox', 'Download as M3U') }}
         </NcActionLink>
-        <NcActionButton close-after-click @click="rename">
+        <NcActionButton v-if="!playlist.shared" close-after-click @click="rename">
           <template #icon><Pencil :size="20" /></template>
           {{ t('jukebox', 'Rename') }}
         </NcActionButton>
-        <NcActionButton close-after-click @click="remove">
+        <NcActionButton v-if="!playlist.shared" close-after-click @click="remove">
           <template #icon><Delete :size="20" /></template>
           {{ t('jukebox', 'Delete playlist') }}
         </NcActionButton>
@@ -56,7 +67,7 @@
           <component :is="iconFor(entry)" :size="24" />
         </template>
         <template #subname>{{ entrySubtitle(entry) }}</template>
-        <template v-if="!playlist?.rules" #actions>
+        <template v-if="!playlist?.rules && !playlist?.shared" #actions>
           <NcActionButton v-if="index > 0" @click.stop="move(index, -1)">
             <template #icon><ArrowUp :size="20" /></template>
             {{ t('jukebox', 'Move up') }}
@@ -91,6 +102,12 @@
         :label="t('jukebox', 'Name')"
         @keydown.enter.prevent="saveName" />
     </NcDialog>
+
+    <PlaylistShareDialog
+      v-if="sharing && playlist"
+      :playlist-id="playlist.id"
+      :playlist-name="playlist.name"
+      @close="sharing = false" />
 
     <SmartRulesDialog
       v-if="editingRules && playlist?.rules"
@@ -132,6 +149,9 @@
   import type { PlaylistEntry, PlaylistSummary, SmartRules } from '@/models/media'
   import AutoFix from '@icons/AutoFix.vue'
   import SmartRulesDialog from '@/components/media/SmartRulesDialog.vue'
+  import PlaylistShareDialog from '@/components/media/PlaylistShareDialog.vue'
+  import ShareVariant from '@icons/ShareVariant.vue'
+  import AccountMultiple from '@icons/AccountMultiple.vue'
   import { formatDuration } from '@/utils/time'
   import Page from '@/components/Page.vue'
 
@@ -149,6 +169,9 @@
   export default defineComponent({
     name: 'PlaylistView',
     components: {
+      PlaylistShareDialog,
+      ShareVariant,
+      AccountMultiple,
       Page,
       NcActionButton,
       NcActionLink,
@@ -293,6 +316,7 @@
       }
 
       const editingRules = ref(false)
+      const sharing = ref(false)
       const saveRules = async (rules: SmartRules) => {
         try {
           await axios.put(`/playlists/${id}`, { rules })
@@ -337,6 +361,7 @@
       return {
         m3uUrl,
         editingRules,
+        sharing,
         saveRules,
         rulesSummary,
         playlist,
@@ -363,6 +388,12 @@
 </script>
 
 <style scoped lang="scss">
+  .shared-by {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
   .playlist-header {
     display: flex;
     align-items: center;

@@ -11,8 +11,10 @@ use OCA\Jukebox\Db\Playlist;
 use OCA\Jukebox\Db\PlaylistItem;
 use OCA\Jukebox\Db\PlaylistItemMapper;
 use OCA\Jukebox\Db\PlaylistMapper;
+use OCA\Jukebox\Db\PlaylistShareMapper;
 use OCA\Jukebox\ResponseDefinitions;
 use OCA\Jukebox\Service\M3u;
+use OCA\Jukebox\Service\PlaylistAccess;
 use OCA\Jukebox\Service\PlaylistService;
 use OCA\Jukebox\Service\PodcastDownloader;
 use OCA\Jukebox\Service\SmartPlaylistRules;
@@ -25,6 +27,7 @@ use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\OCSController;
 use OCP\IDBConnection;
 use OCP\IRequest;
+use OCP\IURLGenerator;
 use OCP\IUserSession;
 
 /**
@@ -46,16 +49,19 @@ class PlaylistController extends OCSController {
 		private PlaylistItemMapper $items,
 		private PlaylistService $service,
 		private IDBConnection $db,
+		private PlaylistAccess $access,
+		private PlaylistShareMapper $shares,
+		private IURLGenerator $urlGenerator,
 	) {
 		parent::__construct($appName, $request);
 	}
 
 	/**
-	 * Your playlists
+	 * Your playlists, and the playlists others shared with you
 	 *
 	 * @return JSONResponse<Http::STATUS_OK, array{playlists: list<JukeboxPlaylistSummary>}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED, array{error: string}, array{}>
 	 *
-	 * 200: Playlists by name, with how many items each has
+	 * 200: Your playlists by name, then the shared ones by name, with how many items each has
 	 * 401: Not signed in
 	 */
 	#[NoAdminRequired]
@@ -65,10 +71,10 @@ class PlaylistController extends OCSController {
 		if ($userId === null) {
 			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
 		}
-		$playlists = $this->playlists->findAllFor($userId);
+		$playlists = [...$this->playlists->findAllFor($userId), ...$this->access->sharedWith($userId)];
 		$counts = $this->items->countFor(array_map(fn (Playlist $p) => $p->getId(), $playlists));
 		return new JSONResponse([
-			'playlists' => array_map(fn (Playlist $p) => $this->summary($p, $counts[$p->getId()] ?? 0), $playlists),
+			'playlists' => array_map(fn (Playlist $p) => $this->summary($p, $counts[$p->getId()] ?? 0, $userId), $playlists),
 		]);
 	}
 
@@ -183,17 +189,20 @@ class PlaylistController extends OCSController {
 		if ($userId === null) {
 			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
 		}
-		$playlist = $this->playlists->findOne($userId, $id);
+		$playlist = $this->access->readable($userId, $id);
 		if ($playlist === null) {
 			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
 		}
 		$file = PodcastDownloader::safeName($playlist->getName(), 'Playlist') . '.m3u8';
-		return new DataDownloadResponse($this->service->m3uFor($userId, $playlist), $file, 'audio/x-mpegurl');
+		return new DataDownloadResponse($this->service->m3uFor($playlist->getUserId(), $playlist), $file, 'audio/x-mpegurl');
 	}
 
 	/**
-	 * A playlist and what's in it
+	 * A playlist and what's in it, yours or shared with you
 	 *
+	 * In a shared playlist, songs, videos, episodes and stations carry a
+	 * streamPath (and songs and videos an albumArt or thumbnail) that plays
+	 * them through the share.
 	 * @param int $id Playlist ID
 	 * @return JSONResponse<Http::STATUS_OK, array{playlist: JukeboxPlaylistSummary, items: list<array{itemId: int, type: string, media: array<string, mixed>}>}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
 	 *
@@ -208,12 +217,15 @@ class PlaylistController extends OCSController {
 		if ($userId === null) {
 			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
 		}
-		$playlist = $this->playlists->findOne($userId, $id);
+		$playlist = $this->access->readable($userId, $id);
 		if ($playlist === null) {
 			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
 		}
-		$items = $this->service->itemsOf($userId, $playlist);
-		return new JSONResponse(['playlist' => $this->summary($playlist, count($items)), 'items' => $items]);
+		$items = $this->service->itemsOf($playlist->getUserId(), $playlist);
+		if ($playlist->getUserId() !== $userId) {
+			$items = array_map(fn (array $item) => $this->throughShare($id, $item), $items);
+		}
+		return new JSONResponse(['playlist' => $this->summary($playlist, count($items), $userId), 'items' => $items]);
 	}
 
 	/**
@@ -288,6 +300,7 @@ class PlaylistController extends OCSController {
 			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
 		}
 		$this->items->deleteForPlaylist($id);
+		$this->shares->deleteForPlaylist($id);
 		$this->playlists->delete($playlist);
 		return new JSONResponse(['deleted' => true]);
 	}
@@ -446,9 +459,33 @@ class PlaylistController extends OCSController {
 	}
 
 	/**
+	 * A shared playlist's item, set to play through the share
+	 *
+	 * @param array{itemId: int, type: string, media: array<string, mixed>} $item
+	 * @return array{itemId: int, type: string, media: array<string, mixed>}
+	 */
+	private function throughShare(int $playlistId, array $item): array {
+		$type = $item['type'];
+		$mediaId = $type === 'radio' ? (string)($item['media']['remoteUuid'] ?? '') : (string)($item['media']['id'] ?? '');
+		$base = '/playlists/' . $playlistId . '/media/' . $type . '/' . rawurlencode($mediaId);
+		$item['media']['shared'] = true;
+		if (in_array($type, ['track', 'video', 'podcast', 'radio'], true)) {
+			$item['media']['streamPath'] = $base . '/stream';
+		}
+		if ($type === 'track' && ($item['media']['albumArt'] ?? null) !== null) {
+			$item['media']['albumArt'] = $this->urlGenerator->linkToOCSRouteAbsolute('jukebox.playlistShare.art', ['id' => $playlistId, 'type' => $type, 'mediaId' => $mediaId]);
+		}
+		if ($type === 'video') {
+			$item['media']['thumbnail'] = $this->urlGenerator->linkToOCSRouteAbsolute('jukebox.playlistShare.art', ['id' => $playlistId, 'type' => $type, 'mediaId' => $mediaId]);
+		}
+		return $item;
+	}
+
+	/**
 	 * @return JukeboxPlaylistSummary
 	 */
-	private function summary(Playlist $playlist, int $items): array {
+	private function summary(Playlist $playlist, int $items, ?string $viewer = null): array {
+		$shared = $viewer !== null && $playlist->getUserId() !== $viewer;
 		return [
 			'id' => $playlist->getId(),
 			'name' => $playlist->getName(),
@@ -457,6 +494,8 @@ class PlaylistController extends OCSController {
 			'updated' => $playlist->getUpdated(),
 			'lastIndex' => $playlist->getLastIndex(),
 			'rules' => $this->rulesOf($playlist),
+			'shared' => $shared,
+			'ownerName' => $shared ? $this->access->ownerName($playlist) : null,
 		];
 	}
 

@@ -119,11 +119,13 @@ const streamPaths: Record<string, (_media: Playable) => string> = {
 }
 
 function getStreamUrl(media: Playable): string {
+  // Items of a playlist shared with you stream through the share
+  const shared = typeof media.streamPath === 'string' ? media.streamPath : null
   const pathResolver = streamPaths[media.type]
-  if (!pathResolver) {
+  if (!shared && !pathResolver) {
     throw new Error(`Unsupported media type: ${media.type}`)
   }
-  const baseUrl = axios.defaults.baseURL + pathResolver(media)
+  const baseUrl = axios.defaults.baseURL + (shared ?? pathResolver!(media))
 
   // Add cache-busting for radio streams to ensure fresh content
   if (media.type === 'radio') {
@@ -135,6 +137,8 @@ function getStreamUrl(media: Playable): string {
 }
 
 function trackAction(media: Playable, action: 'play' | 'pause' | 'complete' | 'resume') {
+  // Someone else's episode, from a shared playlist: not yours to mark played
+  if (media.shared) return
   const endpoints: Record<
     MediaType,
     { path: string; data: (media: Playable) => unknown } | undefined
@@ -215,6 +219,7 @@ async function getStartPosition(media: Playable): Promise<number> {
     return requested
   }
 
+  if (media.shared) return 0
   const endpoints: Record<MediaType, ((_media: Playable) => string) | undefined> = {
     podcast: (media) => `/podcasts/episodes/${media.id}/position`,
     track: undefined,
@@ -699,7 +704,11 @@ onActive('ended', () => {
   }
   // The whole playlist played through: next time it starts from the top
   const finished = currentMedia.value
-  if (typeof finished?.playlistId === 'number' && currentIndex.value + 1 >= queue.value.length) {
+  if (
+    typeof finished?.playlistId === 'number' &&
+    !finished.shared &&
+    currentIndex.value + 1 >= queue.value.length
+  ) {
     savePlaylistPosition(finished.playlistId, 0)
   }
   next()
@@ -869,7 +878,11 @@ function savePlaylistPosition(playlistId: number, index: number) {
     .catch((err) => console.warn('Saving the playlist position failed:', err))
 }
 watch(currentMedia, (media) => {
-  if (typeof media?.playlistId === 'number' && typeof media.playlistIndex === 'number') {
+  if (
+    typeof media?.playlistId === 'number' &&
+    typeof media.playlistIndex === 'number' &&
+    !media.shared
+  ) {
     savePlaylistPosition(media.playlistId, media.playlistIndex)
   }
 })

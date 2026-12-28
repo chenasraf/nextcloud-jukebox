@@ -117,6 +117,10 @@ export interface PlaylistSummary {
   lastIndex: number
   /** A smart playlist's rules; null for one of chosen items */
   rules: SmartRules | null
+  /** Someone else's playlist, shared with you: read-only */
+  shared: boolean
+  /** Whose it is, for a shared playlist */
+  ownerName: string | null
 }
 
 export interface SmartRules {

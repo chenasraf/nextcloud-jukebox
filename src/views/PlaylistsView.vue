@@ -32,9 +32,9 @@
 
     <SmartRulesDialog v-if="smartOpen" @save="createSmart" @close="smartOpen = false" />
 
-    <ul v-if="playlists.length" class="playlist-list">
+    <ul v-if="ownPlaylists.length" class="playlist-list">
       <NcListItem
-        v-for="playlist in playlists"
+        v-for="playlist in ownPlaylists"
         :key="playlist.id"
         :name="playlist.name"
         :bold="false"
@@ -52,13 +52,36 @@
         </template>
       </NcListItem>
     </ul>
-    <p v-if="playlists.length" class="dav-hint">
+    <p v-if="ownPlaylists.length" class="dav-hint">
       {{ t('jukebox', 'Other players can open these playlists from this WebDAV address:') }}
       <code>{{ davAddress }}</code>
     </p>
 
+    <template v-if="sharedPlaylists.length">
+      <h4 class="shared-heading">{{ t('jukebox', 'Shared with you') }}</h4>
+      <ul class="playlist-list">
+        <NcListItem
+          v-for="playlist in sharedPlaylists"
+          :key="playlist.id"
+          :name="playlist.name"
+          :bold="false"
+          :to="`/playlists/${playlist.id}`">
+          <template #icon>
+            <AccountMultiple :size="32" />
+          </template>
+          <template #subname>
+            {{
+              t('jukebox', 'From {owner}', { owner: playlist.ownerName ?? '' }) +
+              ' · ' +
+              n('jukebox', '%n item', '%n items', playlist.items)
+            }}
+          </template>
+        </NcListItem>
+      </ul>
+    </template>
+
     <NcEmptyContent
-      v-else
+      v-if="!playlists.length"
       :name="t('jukebox', 'No playlists yet')"
       :description="
         t(
@@ -73,7 +96,7 @@
 
 <script lang="ts">
   import { generateRemoteUrl } from '@nextcloud/router'
-  import { defineComponent, ref } from 'vue'
+  import { computed, defineComponent, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import { n, t } from '@nextcloud/l10n'
   import { showError, showSuccess, showWarning } from '@nextcloud/dialogs'
@@ -83,6 +106,7 @@
   import NcListItem from '@nextcloud/vue/components/NcListItem'
   import NcTextField from '@nextcloud/vue/components/NcTextField'
   import PlaylistMusic from '@icons/PlaylistMusic.vue'
+  import AccountMultiple from '@icons/AccountMultiple.vue'
   import Plus from '@icons/Plus.vue'
   import { axios } from '@/axios'
   import { useLoader } from '@/composables/useLoader'
@@ -104,10 +128,13 @@
       NcTextField,
       PlaylistMusic,
       Plus,
+      AccountMultiple,
     },
     setup() {
       const router = useRouter()
       const playlists = ref<PlaylistSummary[]>([])
+      const ownPlaylists = computed(() => playlists.value.filter((p) => !p.shared))
+      const sharedPlaylists = computed(() => playlists.value.filter((p) => p.shared))
       const loader = useLoader(
         async () => {
           const res = await axios.get('/playlists')
@@ -184,6 +211,8 @@
       const davAddress = generateRemoteUrl('dav/jukebox-playlists/')
 
       return {
+        ownPlaylists,
+        sharedPlaylists,
         davAddress,
         playlists,
         loader,
@@ -203,6 +232,10 @@
 </script>
 
 <style scoped lang="scss">
+  .shared-heading {
+    margin: 1.5rem 1rem 0;
+  }
+
   .dav-hint {
     margin-top: 1rem;
     color: var(--color-text-maxcontrast);

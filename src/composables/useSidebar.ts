@@ -25,7 +25,10 @@ watch([open, tab], () => {
 })
 
 /** Lyrics are for songs; podcasts, audiobooks and radio have none */
-const hasLyrics = computed(() => playback.currentMedia.value?.type === 'track')
+// A song from someone else's shared playlist has its lyrics in their files
+const hasLyrics = computed(
+  () => playback.currentMedia.value?.type === 'track' && !playback.currentMedia.value.shared,
+)
 
 // Moving on to something without lyrics leaves the Lyrics tab for the queue
 watch(

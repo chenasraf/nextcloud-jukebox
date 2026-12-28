@@ -98,7 +98,14 @@
         return text(item.title) ?? text(item.name) ?? t('jukebox', 'Untitled')
       })
 
-      const secondLine = computed<Part[]>(() => {
+      // Someone else's song, from a shared playlist: its artist and album are
+      // in their library, not yours
+      const secondLine = computed<Part[]>(() =>
+        media.value?.shared
+          ? ownSecondLine.value.map((part) => ({ text: part.text }))
+          : ownSecondLine.value,
+      )
+      const ownSecondLine = computed<Part[]>(() => {
         const item = media.value
         if (!item) return []
         if (item.type === 'track') {

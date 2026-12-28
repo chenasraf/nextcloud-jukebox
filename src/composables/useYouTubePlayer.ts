@@ -102,7 +102,8 @@ function progressUrl(media: Playable) {
 /** Remembers where the viewer is: every 15 seconds while it plays, on pause, at the end and when the page closes */
 function saveProgress(keepalive = false) {
   const media = current.value
-  if (!player || !media) return
+  // Someone else's video, from a shared playlist, keeps no progress
+  if (!player || !media || media.shared) return
   const position = Math.floor(player.getCurrentTime() || 0)
   const duration = Math.round(player.getDuration() || 0) || undefined
   lastSaved = Date.now()

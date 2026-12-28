@@ -31,6 +31,27 @@ class PlaylistMapper extends QBMapper {
 		return array_values($this->findEntities($qb));
 	}
 
+	public function findById(int $id): ?Playlist {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from($this->getTableName())
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
+		return $this->findEntities($qb)[0] ?? null;
+	}
+
+	/**
+	 * @param list<int> $ids
+	 * @return list<Playlist>
+	 */
+	public function findByIds(array $ids): array {
+		if ($ids === []) {
+			return [];
+		}
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from($this->getTableName())
+			->where($qb->expr()->in('id', $qb->createNamedParameter($ids, IQueryBuilder::PARAM_INT_ARRAY)));
+		return array_values($this->findEntities($qb));
+	}
+
 	public function findOne(string $userId, int $id): ?Playlist {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')->from($this->getTableName())
