@@ -100,6 +100,9 @@ class Track extends Entity implements JsonSerializable {
 		return 'data:' . $mime . ';base64,' . base64_encode($this->albumArt);
 	}
 
+	/**
+	 * @return array<string, mixed>
+	 */
 	public function jsonSerialize(): array {
 		return [
 			'id' => $this->id,

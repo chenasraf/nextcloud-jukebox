@@ -114,11 +114,13 @@ class MusicController extends OCSController {
 	 *     album: string,
 	 *     albumArtist: string,
 	 *     year: int|null,
+	 *     genre: string,
 	 *     cover: string|null,
 	 *     tracks: list<array<string, mixed>>
-	 * }>}, array{}>
+	 * }>}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
 	 *
 	 * 200: Grouped albums and their tracks
+	 * 401: Not signed in
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/music/albums')]

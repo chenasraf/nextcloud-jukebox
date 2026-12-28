@@ -29,9 +29,15 @@
         <!--
             Nothing in this app is wired up by a call psalm can see: classes are
             named in appinfo/info.xml, reached through route attributes, or built
-            by the DI container, and migrations are loaded by class name.
+            by the DI container, and migrations are loaded by class name. So
+            psalm also cannot see the callers of methods those classes use, and
+            controller actions declare every route parameter in their signature.
         -->
         <UnusedClass errorLevel="suppress" />
+        <PossiblyUnusedMethod errorLevel="suppress" />
+        <PossiblyUnusedProperty errorLevel="suppress" />
+        <PossiblyUnusedReturnValue errorLevel="suppress" />
+        <PossiblyUnusedParam errorLevel="suppress" />
     </issueHandlers>
 	<extraFiles>
 		<directory name="vendor"/>
