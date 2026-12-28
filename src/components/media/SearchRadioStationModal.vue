@@ -1,6 +1,7 @@
 <template>
-  <NcModal @close="$emit('close')">
-    <div class="modal">
+  <NcModal close-on-click-outside @close="$emit('close')">
+    <!-- The modal ignores Escape typed into its search field, so catch it as it bubbles -->
+    <div class="modal" @keydown.esc="$emit('close')">
       <h4>Search Radio Stations</h4>
 
       <div class="modal-search-bar">
