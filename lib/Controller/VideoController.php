@@ -9,6 +9,7 @@ namespace OCA\Jukebox\Controller;
 
 use OCA\Jukebox\Db\Video;
 use OCA\Jukebox\Db\VideoMapper;
+use OCA\Jukebox\Http\PathSlug;
 use OCA\Jukebox\Http\RangedFileResponse;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
@@ -84,6 +85,35 @@ class VideoController extends OCSController {
 
 		$videos = $this->videoMapper->findByUserId($user->getUID());
 		return new JSONResponse(['videos' => array_values(array_map(fn (Video $v) => $this->videoJson($v), $videos))]);
+	}
+
+	/**
+	 * A show's episodes, in season and episode order
+	 *
+	 * @param string $slug The show's name as a URL-safe base64 slug
+	 * @return JSONResponse<Http::STATUS_OK, array{series: string, videos: list<array<string, mixed>>}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_BAD_REQUEST|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: The show's episodes
+	 * 400: The slug isn't valid
+	 * 401: Not signed in
+	 * 404: No videos of that show
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/video/series/{slug}')]
+	public function series(string $slug): JSONResponse {
+		$user = $this->userSession->getUser();
+		if (!$user) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		$name = PathSlug::decode($slug);
+		if ($name === false) {
+			return new JSONResponse(['message' => 'Invalid show'], Http::STATUS_BAD_REQUEST);
+		}
+		$videos = $this->videoMapper->findBySeries($user->getUID(), $name);
+		if ($videos === []) {
+			return new JSONResponse(['message' => 'Show not found'], Http::STATUS_NOT_FOUND);
+		}
+		return new JSONResponse(['series' => $name, 'videos' => array_map(fn (Video $v) => $this->videoJson($v), $videos)]);
 	}
 
 	/**

@@ -37,7 +37,13 @@
       </NcActions>
     </div>
     <div class="metadata">
-      <div class="title">{{ video.title || 'Untitled' }}</div>
+      <div class="title">
+        <template v-if="asEpisode && video.episode != null">
+          {{ t('jukebox', 'Episode {number}', { number: video.episode })
+          }}<template v-if="video.episodeTitle"> · {{ video.episodeTitle }}</template>
+        </template>
+        <template v-else>{{ video.title || t('jukebox', 'Untitled') }}</template>
+      </div>
       <div class="info">
         <span v-if="video.width && video.height" class="resolution">
           {{ video.width }}×{{ video.height }}
@@ -51,6 +57,7 @@
 <script lang="ts">
   import { defineComponent, ref, type PropType } from 'vue'
   import { useRouter } from 'vue-router'
+  import { t } from '@nextcloud/l10n'
   import type { Video } from '@/models/media'
   import playback from '@/composables/usePlayback'
 
@@ -71,6 +78,11 @@
       width: {
         type: String,
         default: '200px',
+      },
+      /** On a show's page: name the episode rather than repeating the file's title */
+      asEpisode: {
+        type: Boolean,
+        default: false,
       },
     },
     components: {
@@ -111,6 +123,7 @@
       }
 
       return {
+        t,
         posterFailed,
         formatDuration,
         handleClick,

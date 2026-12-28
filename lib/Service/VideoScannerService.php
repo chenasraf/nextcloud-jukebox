@@ -173,6 +173,11 @@ class VideoScannerService {
 			$video->setPath($path);
 			$video->setMtime($mtime);
 			$video->setTitle($title);
+			$episode = EpisodeName::parse($path);
+			$video->setSeries($episode === null ? null : mb_substr($episode['series'], 0, 255));
+			$video->setSeasonNumber($episode['season'] ?? null);
+			$video->setEpisodeNumber($episode['episode'] ?? null);
+			$video->setEpisodeTitle($episode === null || $episode['title'] === null ? null : mb_substr($episode['title'], 0, 255));
 
 			$video->setDuration((int)($info['playtime_seconds'] ?? 0));
 			$video->setGenre($info['tags']['quicktime']['genre'][0] ?? null);

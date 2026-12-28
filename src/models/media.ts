@@ -185,6 +185,10 @@ export interface Video {
   framerate: number | null
   userId: string
   mtime: number
-  rawData: string | null
   favorited: boolean
+  /** The show, season and episode, when the file's name or folders say */
+  series: string | null
+  season: number | null
+  episode: number | null
+  episodeTitle: string | null
 }

@@ -62,6 +62,23 @@ class VideoMapper extends QBMapper {
 	}
 
 	/**
+	 * A show's episodes, in season and episode order
+	 *
+	 * @return list<Video>
+	 */
+	public function findBySeries(string $userId, string $series): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->eq('series', $qb->createNamedParameter($series)))
+			->orderBy('season_number')
+			->addOrderBy('episode_number')
+			->addOrderBy('path');
+		return array_values($this->findEntities($qb));
+	}
+
+	/**
 	 * @return array<Video>
 	 */
 	public function findAll(): array {

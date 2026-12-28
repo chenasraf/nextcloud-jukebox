@@ -27,6 +27,14 @@ use OCP\AppFramework\Db\Entity;
  * @method void setYear(?int $year)
  * @method int|null getBitrate()
  * @method void setBitrate(?int $bitrate)
+ * @method string|null getSeries()
+ * @method void setSeries(?string $series)
+ * @method int|null getSeasonNumber()
+ * @method void setSeasonNumber(?int $season)
+ * @method int|null getEpisodeNumber()
+ * @method void setEpisodeNumber(?int $episode)
+ * @method string|null getEpisodeTitle()
+ * @method void setEpisodeTitle(?string $title)
  * @method int|null getWidth()
  * @method void setWidth(?int $width)
  * @method int|null getHeight()
@@ -63,6 +71,11 @@ class Video extends Entity implements JsonSerializable {
 	protected int $mtime = 0;
 	protected ?string $rawData = null;
 	protected bool $favorited = false;
+	/** The show, season and episode, when the file's name or folders say */
+	protected ?string $series = null;
+	protected ?int $seasonNumber = null;
+	protected ?int $episodeNumber = null;
+	protected ?string $episodeTitle = null;
 
 	public function __construct() {
 		$this->addType('title', 'string');
@@ -78,6 +91,10 @@ class Video extends Entity implements JsonSerializable {
 		$this->addType('framerate', 'float');
 		$this->addType('rawData', 'string');
 		$this->addType('favorited', 'boolean');
+		$this->addType('series', 'string');
+		$this->addType('seasonNumber', 'integer');
+		$this->addType('episodeNumber', 'integer');
+		$this->addType('episodeTitle', 'string');
 	}
 
 	public function jsonSerialize(): array {
@@ -96,8 +113,11 @@ class Video extends Entity implements JsonSerializable {
 			'framerate' => $this->framerate,
 			'userId' => $this->userId,
 			'mtime' => $this->mtime,
-			'rawData' => $this->rawData,
 			'favorited' => $this->favorited,
+			'series' => $this->series,
+			'season' => $this->seasonNumber,
+			'episode' => $this->episodeNumber,
+			'episodeTitle' => $this->episodeTitle,
 		];
 	}
 }

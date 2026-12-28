@@ -40,6 +40,11 @@ const routes: RouteRecordRaw[] = [
   },
   { path: '/videos', component: () => import('@/views/VideosView.vue') },
   {
+    path: '/videos/series/:slug',
+    component: () => import('@/views/SeriesView.vue'),
+    meta: { parent: '/videos' },
+  },
+  {
     path: '/videos/:id',
     component: () => import('@/views/VideoView.vue'),
     meta: { parent: '/videos' },
