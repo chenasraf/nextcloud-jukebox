@@ -67,7 +67,7 @@ class Video extends Entity implements JsonSerializable {
 	public function __construct() {
 		$this->addType('title', 'string');
 		$this->addType('duration', 'int');
-		$this->addType('thumbnail', 'string');
+		$this->addType('thumbnail', 'blob');
 		$this->addType('genre', 'string');
 		$this->addType('year', 'int');
 		$this->addType('bitrate', 'int');

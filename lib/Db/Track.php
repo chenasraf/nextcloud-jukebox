@@ -70,7 +70,7 @@ class Track extends Entity implements JsonSerializable {
 		$this->addType('album', 'string');
 		$this->addType('albumArtist', 'string');
 		$this->addType('duration', 'int');
-		$this->addType('albumArt', 'string');
+		$this->addType('albumArt', 'blob');
 		$this->addType('genre', 'string');
 		$this->addType('year', 'int');
 		$this->addType('bitrate', 'int');

@@ -63,7 +63,7 @@ class RadioStation extends Entity implements JsonSerializable {
 		$this->addType('name', 'string');
 		$this->addType('streamUrl', 'string');
 		$this->addType('homepage', 'string');
-		$this->addType('favicon', 'string');
+		$this->addType('favicon', 'blob');
 		$this->addType('country', 'string');
 		$this->addType('state', 'string');
 		$this->addType('language', 'string');

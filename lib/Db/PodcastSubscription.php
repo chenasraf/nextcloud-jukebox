@@ -45,7 +45,7 @@ class PodcastSubscription extends Entity implements JsonSerializable {
 		$this->addType('description', 'string');
 		$this->addType('url', 'string');
 		$this->addType('userId', 'string');
-		$this->addType('image', 'string');
+		$this->addType('image', 'blob');
 		$this->addType('subscribed', 'boolean');
 		$this->addType('updated', 'datetime');
 	}

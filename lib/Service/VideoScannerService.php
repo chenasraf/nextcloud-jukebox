@@ -13,7 +13,6 @@ use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
 use OCP\IAppConfig;
-use OCP\IDBConnection;
 use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
@@ -32,7 +31,6 @@ class VideoScannerService {
 		private LoggerInterface $logger,
 		private IAppConfig $appConfig,
 		private VideoMapper $videoMapper,
-		private IDBConnection $db,
 	) {
 		$this->rootFolder = $rootFolder;
 		$this->userSession = $userSession;
@@ -61,8 +59,9 @@ class VideoScannerService {
 	 * @return void
 	 */
 	public function scanUserByUID(string $uid): void {
+		// No transaction around the scan: on PostgreSQL one failed row aborts the
+		// whole transaction, and every file after it would fail too.
 		try {
-			$this->db->beginTransaction();
 			$userFolder = $this->rootFolder->getUserFolder($uid);
 
 			$relativePath = $this->appConfig->getValueString(Application::APP_ID, 'videos_folder_path_' . $uid, 'Videos');
@@ -76,11 +75,9 @@ class VideoScannerService {
 
 			$this->logger->info("Starting video scan for user '$uid' in folder '$relativePath'");
 			$this->traverseFolder($videoFolder, $uid);
-			$this->db->commit();
 		} catch (NotFoundException $e) {
 			$this->logger->error("Could not find video folder for user $uid: " . $e->getMessage());
 		} catch (\Throwable $e) {
-			$this->db->rollBack();
 			$this->logger->error('Scan failed: ' . $e->getMessage());
 		}
 	}

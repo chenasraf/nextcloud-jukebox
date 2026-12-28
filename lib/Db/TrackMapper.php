@@ -209,8 +209,14 @@ class TrackMapper extends QBMapper {
 	 * @param string|null $image An image blob, typically from the database
 	 * @return string|null data URI like 'data:image/jpeg;base64,...' or null if no art
 	 */
-	private function getImageBlobBase64(?string $image): ?string {
-		if ($image === '' || $image === null) {
+	/**
+	 * @param string|resource|null $image Raw image; PostgreSQL returns bytea columns as streams
+	 */
+	private function getImageBlobBase64(mixed $image): ?string {
+		if (is_resource($image)) {
+			$image = stream_get_contents($image);
+		}
+		if (!is_string($image) || $image === '') {
 			return null;
 		}
 		$mime = 'image/jpeg';
