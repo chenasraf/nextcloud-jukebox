@@ -73,6 +73,64 @@ class GpodderPodcastEpisodeActionMapper extends QBMapper {
 		return array_values($this->findEntities($qb));
 	}
 
+	/**
+	 * Record an episode action the way gpoddersync's clients read it. Times
+	 * are in seconds, -1 when unknown.
+	 *
+	 * gpoddersync keeps one row per episode and user (unique on the episode
+	 * URL, and on the GUID), so a newer action replaces the row's values.
+	 */
+	public function upsertAction(
+		string $userId,
+		string $podcastUrl,
+		string $episodeUrl,
+		?string $guid,
+		string $action,
+		int $started,
+		int $position,
+		int $total,
+		int $timestampEpoch,
+	): void {
+		$find = $this->db->getQueryBuilder();
+		$match = $find->expr()->eq('episode', $find->createNamedParameter($episodeUrl));
+		if ($guid !== null && $guid !== '') {
+			$match = $find->expr()->orX($match, $find->expr()->eq('guid', $find->createNamedParameter($guid)));
+		}
+		$find->select('id')->from($this->getTableName())
+			->where($find->expr()->eq('user_id', $find->createNamedParameter($userId)))
+			->andWhere($match)
+			->setMaxResults(1);
+		$result = $find->executeQuery();
+		$id = $result->fetchOne();
+		$result->closeCursor();
+
+		$qb = $this->db->getQueryBuilder();
+		$values = [
+			'podcast' => $qb->createNamedParameter($podcastUrl),
+			'episode' => $qb->createNamedParameter($episodeUrl),
+			'guid' => $qb->createNamedParameter($guid),
+			'action' => $qb->createNamedParameter($action),
+			'started' => $qb->createNamedParameter($started, IQueryBuilder::PARAM_INT),
+			'position' => $qb->createNamedParameter($position, IQueryBuilder::PARAM_INT),
+			'total' => $qb->createNamedParameter($total, IQueryBuilder::PARAM_INT),
+			'timestamp' => $qb->createNamedParameter(gmdate('Y-m-d H:i:s', $timestampEpoch)),
+			'timestamp_epoch' => $qb->createNamedParameter($timestampEpoch, IQueryBuilder::PARAM_INT),
+		];
+
+		if ($id !== false) {
+			$qb->update($this->getTableName());
+			foreach ($values as $column => $value) {
+				$qb->set($column, $value);
+			}
+			$qb->where($qb->expr()->eq('id', $qb->createNamedParameter((int)$id, IQueryBuilder::PARAM_INT)))
+				->executeStatement();
+			return;
+		}
+
+		$values['user_id'] = $qb->createNamedParameter($userId);
+		$qb->insert($this->getTableName())->values($values)->executeStatement();
+	}
+
 	public function findAllByUserId(string $userId): array {
 		/* @var $qb IQueryBuilder */
 		$qb = $this->db->getQueryBuilder();

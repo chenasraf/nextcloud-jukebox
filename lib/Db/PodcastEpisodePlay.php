@@ -29,6 +29,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setTotal(?int $total)
  * @method string|null getDevice()
  * @method void setDevice(?string $device)
+ * @method int|null getGpodderSyncedAt()
+ * @method void setGpodderSyncedAt(?int $time)
  */
 class PodcastEpisodePlay extends Entity implements JsonSerializable {
 	protected string $userId = '';
@@ -39,17 +41,20 @@ class PodcastEpisodePlay extends Entity implements JsonSerializable {
 	protected ?int $position = null;
 	protected ?int $total = null;
 	protected ?string $device = null;
+	/** When this event reached gPodder Sync; null while it's unsent */
+	protected ?int $gpodderSyncedAt = null;
 
 	public function __construct() {
 		$this->addType('id', 'int');
 		$this->addType('userId', 'string');
 		$this->addType('episodeGuid', 'string');
-		$this->addType('episodeId', 'string');
+		$this->addType('episodeId', 'integer');
 		$this->addType('action', 'string');
 		$this->addType('timestamp', 'int');
 		$this->addType('position', 'int');
 		$this->addType('total', 'int');
 		$this->addType('device', 'string');
+		$this->addType('gpodderSyncedAt', 'integer');
 	}
 
 	public function jsonSerialize(): array {

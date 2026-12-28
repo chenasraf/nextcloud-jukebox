@@ -64,9 +64,10 @@ class ImportGpodderSync extends Command {
 
 		$result = $this->gpodderService->syncUser($userId, $full);
 		$output->writeln(sprintf(
-			'<info>%s: %d subscriptions sent to gPodder; %d subscription changes and %d listening actions imported.</info>',
+			'<info>%s: %d subscriptions and %d listening actions sent to gPodder; %d subscription changes and %d listening actions imported.</info>',
 			$userId,
 			$result->subscriptionsSent,
+			$result->playsSent,
 			$result->subscriptionsChanged,
 			$result->actionsImported,
 		));

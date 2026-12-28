@@ -38,6 +38,8 @@ use Psr\Log\LoggerInterface;
 class GpodderSyncService {
 	public const SUBSCRIPTIONS_MARKER = 'gpodder_subscriptions_marker';
 	public const ACTIONS_MARKER = 'gpodder_actions_marker';
+	/** Seconds between play/resume updates sent for one episode */
+	public const SEND_INTERVAL = 30;
 
 	public function __construct(
 		private LoggerInterface $logger,
@@ -88,9 +90,96 @@ class GpodderSyncService {
 	public function syncUser(string $userId, bool $full = false): GpodderSyncResult {
 		// Sent first, so a change made in Jukebox isn't undone by an older phone row
 		$subscriptionsSent = $this->pushPendingSubscriptions($userId);
+		$playsSent = $this->pushPendingPlays($userId);
 		$subscriptionsChanged = $this->syncSubscriptions($userId, $full);
 		[$imported, $deferred] = $this->syncEpisodeActions($userId, $full);
-		return new GpodderSyncResult($subscriptionsChanged, $imported, $deferred, $subscriptionsSent);
+		return new GpodderSyncResult($subscriptionsChanged, $imported, $deferred, $subscriptionsSent, $playsSent);
+	}
+
+	/**
+	 * Send a listening event to gpoddersync as a `play` action, so phone apps
+	 * resume where it stopped. A completed episode reports its full length.
+	 *
+	 * @param bool $throttle Hold back play/resume updates within SEND_INTERVAL
+	 *                       of the last one sent for the episode; the catch-up sends them later.
+	 *                       Pause and complete always go out.
+	 * @return bool Whether it was sent
+	 * @throws \Throwable When gpoddersync's table can't be written; the event
+	 *                    stays unsent for the next sync
+	 */
+	public function pushPlay(PodcastEpisodePlay $play, bool $throttle = true): bool {
+		$userId = $play->getUserId();
+		if ($play->getDevice() === 'gpodder' || !$this->isAvailable($this->userManager->get($userId))) {
+			return false;
+		}
+
+		$now = $this->time->getTime();
+		$action = strtolower($play->getAction());
+		if ($throttle
+			&& !in_array($action, ['pause', 'complete'], true)
+			&& $this->epPlayMapper->wasSentToGpodderSince($userId, $play->getEpisodeGuid(), $now - self::SEND_INTERVAL)) {
+			return false;
+		}
+
+		$episode = $this->epMapper->find($userId, $play->getEpisodeId());
+		$sub = $this->subMapper->find($userId, $episode->getSubscriptionId());
+		$total = $play->getTotal() ?? $episode->getDuration() ?? -1;
+		$position = $action === 'complete' && $total > 0 ? $total : ($play->getPosition() ?? -1);
+
+		$this->gpEpActionMapper->upsertAction(
+			$userId,
+			(string)$sub->getUrl(),
+			(string)$episode->getMediaUrl(),
+			$episode->getGuid(),
+			'play',
+			-1,
+			$position,
+			$total,
+			$play->getTimestamp(),
+		);
+		$play->setGpodderSyncedAt($now);
+		$this->epPlayMapper->update($play);
+		return true;
+	}
+
+	/**
+	 * Send the newest unsent event of each episode; older ones are only marked
+	 * sent, since resuming needs the latest position alone.
+	 *
+	 * @return int Events sent
+	 */
+	private function pushPendingPlays(string $userId): int {
+		if (!$this->isAvailable($this->userManager->get($userId))) {
+			return 0;
+		}
+		try {
+			$pending = $this->epPlayMapper->findGpodderUnsent($userId);
+		} catch (\Throwable $e) {
+			$this->logger->error('Could not list listening events to send to gpoddersync', ['userId' => $userId, 'exception' => $e]);
+			return 0;
+		}
+
+		$sent = 0;
+		$latestSeen = [];
+		foreach ($pending as $play) {
+			$guid = $play->getEpisodeGuid();
+			try {
+				if (isset($latestSeen[$guid])) {
+					$play->setGpodderSyncedAt($this->time->getTime());
+					$this->epPlayMapper->update($play);
+					continue;
+				}
+				$latestSeen[$guid] = true;
+				if ($this->pushPlay($play, throttle: false)) {
+					$sent++;
+				}
+			} catch (\Throwable $e) {
+				$this->logger->error('Could not send a listening event to gpoddersync', [
+					'userId' => $userId, 'episode' => $guid, 'table' => 'gpodder_episode_action', 'exception' => $e,
+				]);
+			}
+		}
+		return $sent;
 	}
 
 	/**
@@ -356,6 +445,8 @@ class GpodderSyncService {
 		$play->setTotal($row->getTotal());
 		$play->setTimestamp($row->getTimestampEpoch());
 		$play->setDevice('gpodder');
+		// It came from gpodder, so there's nothing to send back
+		$play->setGpodderSyncedAt($this->time->getTime());
 		$this->epPlayMapper->insert($play);
 		return 'imported';
 	}

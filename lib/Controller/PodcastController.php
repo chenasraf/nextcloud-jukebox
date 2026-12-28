@@ -285,6 +285,15 @@ class PodcastController extends OCSController {
 
 		$this->playMapper->insert($entry);
 
+		// The play is saved either way; an event that can't be sent now goes out with the next sync
+		try {
+			$this->gpodderSync->pushPlay($entry);
+		} catch (\Throwable $e) {
+			$this->logger->error('Could not send a listening event to gpoddersync', [
+				'userId' => $user->getUID(), 'episode' => $guid, 'exception' => $e,
+			]);
+		}
+
 		return new JSONResponse([], Http::STATUS_OK);
 	}
 

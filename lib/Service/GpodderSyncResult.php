@@ -18,6 +18,8 @@ final class GpodderSyncResult {
 		public readonly int $actionsDeferred,
 		/** Jukebox subscription changes sent to gpoddersync */
 		public readonly int $subscriptionsSent = 0,
+		/** Jukebox listening events sent to gpoddersync */
+		public readonly int $playsSent = 0,
 	) {
 	}
 }

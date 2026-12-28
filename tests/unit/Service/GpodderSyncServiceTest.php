@@ -306,6 +306,92 @@ class GpodderSyncServiceTest extends TestCase {
 		$this->assertSame(1_800_000_000, $working->getGpodderSyncedAt());
 	}
 
+	public function testAPauseInJukeboxIsSentAsAPlayActionAndMarkedSent(): void {
+		$this->useEpisodeLookup();
+		$play = $this->jukeboxPlay('pause', 720, 3600, 1_799_999_000);
+		$this->gpActions->expects($this->once())->method('upsertAction')
+			->with(self::USER, self::FEED, 'https://example.com/1.mp3', 'guid-1', 'play', -1, 720, 3600, 1_799_999_000);
+
+		$this->assertTrue($this->service()->pushPlay($play));
+		$this->assertSame(1_800_000_000, $play->getGpodderSyncedAt());
+	}
+
+	public function testAFinishedEpisodeIsSentAtItsFullLength(): void {
+		$this->useEpisodeLookup();
+		$this->gpActions->expects($this->once())->method('upsertAction')
+			->with($this->anything(), $this->anything(), $this->anything(), $this->anything(), 'play', -1, 3600, 3600, $this->anything());
+
+		$this->service()->pushPlay($this->jukeboxPlay('complete', 3590, 3600, 1_799_999_000));
+	}
+
+	public function testPlayUpdatesAreHeldBackRightAfterOneWasSentButPausesAreNot(): void {
+		$this->useEpisodeLookup();
+		$this->playMapper->method('wasSentToGpodderSince')->willReturn(true);
+		$this->gpActions->expects($this->once())->method('upsertAction');
+
+		$this->assertFalse($this->service()->pushPlay($this->jukeboxPlay('play', 100, 3600, 1_799_999_990)));
+		$this->assertTrue($this->service()->pushPlay($this->jukeboxPlay('pause', 130, 3600, 1_799_999_995)));
+	}
+
+	public function testProgressThatCameFromGpodderIsNeverSentBack(): void {
+		$play = $this->jukeboxPlay('play', 100, 3600, 1_799_999_990);
+		$play->setDevice('gpodder');
+		$this->gpActions->expects($this->never())->method('upsertAction');
+
+		$this->assertFalse($this->service()->pushPlay($play));
+	}
+
+	public function testOnSyncOnlyTheLatestUnsentEventOfAnEpisodeIsSent(): void {
+		$this->useEpisodeLookup();
+		$latest = $this->jukeboxPlay('pause', 900, 3600, 1_799_999_900);
+		$older = $this->jukeboxPlay('pause', 300, 3600, 1_799_999_000);
+		$this->playMapper->method('findGpodderUnsent')->willReturn([$latest, $older]);
+		$this->gpSubs->method('findChangedSince')->willReturn([]);
+		$this->gpActions->expects($this->once())->method('upsertAction')
+			->with($this->anything(), $this->anything(), $this->anything(), $this->anything(), 'play', -1, 900, 3600, 1_799_999_900);
+
+		$result = $this->service()->syncUser(self::USER);
+
+		$this->assertSame(1, $result->playsSent);
+		$this->assertSame(1_800_000_000, $older->getGpodderSyncedAt());
+	}
+
+	public function testAnEventThatCantBeSentWaitsForTheNextSync(): void {
+		$this->useEpisodeLookup();
+		$play = $this->jukeboxPlay('pause', 900, 3600, 1_799_999_900);
+		$this->playMapper->method('findGpodderUnsent')->willReturn([$play]);
+		$this->gpSubs->method('findChangedSince')->willReturn([]);
+		$this->gpActions->method('upsertAction')->willThrowException(new \RuntimeException('no such table'));
+		$this->logger->expects($this->atLeastOnce())->method('error');
+
+		$result = $this->service()->syncUser(self::USER);
+
+		$this->assertSame(0, $result->playsSent);
+		$this->assertNull($play->getGpodderSyncedAt());
+	}
+
+	private function useEpisodeLookup(): void {
+		$episode = $this->episode(11, 'guid-1');
+		$episode->setSubscriptionId(1);
+		$episode->setMediaUrl('https://example.com/1.mp3');
+		$episode->setDuration(3600);
+		$this->episodes->method('find')->willReturn($episode);
+		$this->subs->method('find')->willReturn($this->jukeboxSub(1, self::FEED, gpodderId: 7));
+	}
+
+	private function jukeboxPlay(string $action, int $position, int $total, int $timestamp): PodcastEpisodePlay {
+		$play = new PodcastEpisodePlay();
+		$play->setUserId(self::USER);
+		$play->setEpisodeId(11);
+		$play->setEpisodeGuid('guid-1');
+		$play->setAction($action);
+		$play->setPosition($position);
+		$play->setTotal($total);
+		$play->setTimestamp($timestamp);
+		$play->setDevice('web');
+		return $play;
+	}
+
 	private function service(): GpodderSyncService {
 		$time = $this->createMock(ITimeFactory::class);
 		$time->method('getTime')->willReturn(1_800_000_000);

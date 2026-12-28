@@ -111,6 +111,44 @@ class PodcastEpisodePlayMapper extends QBMapper {
 	}
 
 	/**
+	 * The user's listening events not yet sent to gPodder Sync, newest first.
+	 * Events that came from gpodder are never sent back.
+	 *
+	 * @return list<PodcastEpisodePlay>
+	 */
+	public function findGpodderUnsent(string $userId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->isNull('gpodder_synced_at'))
+			->andWhere($qb->expr()->orX(
+				$qb->expr()->isNull('device'),
+				$qb->expr()->neq('device', $qb->createNamedParameter('gpodder')),
+			))
+			->orderBy('timestamp', 'DESC')
+			->addOrderBy('id', 'DESC');
+		return array_values($this->findEntities($qb));
+	}
+
+	/**
+	 * Whether an event for this episode reached gPodder Sync at or after `$since`
+	 */
+	public function wasSentToGpodderSince(string $userId, string $guid, int $since): bool {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->eq('episode_guid', $qb->createNamedParameter($guid)))
+			->andWhere($qb->expr()->gte('gpodder_synced_at', $qb->createNamedParameter($since, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)))
+			->setMaxResults(1);
+		$result = $qb->executeQuery();
+		$found = $result->fetchOne() !== false;
+		$result->closeCursor();
+		return $found;
+	}
+
+	/**
 	 * Find an existing match in the gpodder database for a user, episode GUID, and timestamp
 	 * @param string $userId
 	 * @param string $guid
