@@ -5,20 +5,23 @@ SPDX-License-Identifier: CC0-1.0
 
 # Jukebox
 
-**Jukebox** is a Nextcloud app for playing your music, podcasts, videos and internet radio in one
-place.
+**Jukebox** is a Nextcloud app for playing your music, podcasts, audiobooks, videos and internet
+radio in one place.
 
 ## Features
 
 - 🎵 Play the music in your Nextcloud files, browsing by track, album, artist or genre, with cover
   art from the files' tags
-- 🎙️ Subscribe to podcasts, pick up the next episode of each show, and import your subscriptions and
-  listening progress from the [gPodder Sync](https://apps.nextcloud.com/apps/gpoddersync) app
+- 🎙️ Subscribe to podcasts and pick up the next episode of each show, newest first or from the start
+  as you choose per show. Subscriptions and listening progress from phone apps that use the
+  [gPodder Sync](https://apps.nextcloud.com/apps/gpoddersync) app come in on their own
+- 📚 Listen to the audiobooks in your files, .m4b or folders of audio files, jump between chapters,
+  and pick up where you left off
 - 🎬 Watch the videos in your Nextcloud files, MKV included
 - 📻 Find internet radio stations through [radio-browser.info](https://www.radio-browser.info/) and
   keep your favorites
-- 🔄 Your library follows your files: new music and videos show up on their own, and files you
-  delete leave the library
+- 🔄 Your library follows your files: new music, audiobooks and videos show up on their own, and
+  files you delete leave the library
 
 ## Installation
 
