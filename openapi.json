@@ -270,7 +270,8 @@
                     "last_fetch_error",
                     "auto_download",
                     "keep_latest",
-                    "skip_intro"
+                    "skip_intro",
+                    "notify_new_episodes"
                 ],
                 "properties": {
                     "id": {
@@ -335,6 +336,9 @@
                     "skip_intro": {
                         "type": "integer",
                         "format": "int64"
+                    },
+                    "notify_new_episodes": {
+                        "type": "boolean"
                     }
                 }
             },

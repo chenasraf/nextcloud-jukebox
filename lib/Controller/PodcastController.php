@@ -1079,7 +1079,11 @@ class PodcastController extends OCSController {
 			$response = $this->clientService->newClient()->get($url, ['timeout' => 10, 'headers' => ['User-Agent' => 'Nextcloud Jukebox']]);
 			$type = strtolower(trim(explode(';', $response->getHeader('Content-Type'))[0]));
 			$body = $response->getBody();
-			$bytes = is_resource($body) ? (string)stream_get_contents($body, PodcastChapters::MAX_IMAGE_BYTES + 1) : (string)$body;
+			if (is_resource($body)) {
+				$body = stream_get_contents($body, PodcastChapters::MAX_IMAGE_BYTES + 1);
+			}
+			// Typed string on older Nextcloud, string|null on newer
+			$bytes = is_string($body) ? $body : '';
 		} catch (\Throwable $e) {
 			return new JSONResponse(['error' => 'Couldn’t fetch the image'], Http::STATUS_BAD_GATEWAY);
 		}

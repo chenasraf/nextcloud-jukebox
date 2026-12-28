@@ -50,7 +50,7 @@ class PodcastChapters {
 		try {
 			$response = $this->clientService->newClient()->get($url, ['timeout' => 10, 'headers' => ['Accept' => 'application/json+chapters, application/json']]);
 			$body = $response->getBody();
-			$text = is_resource($body) ? stream_get_contents($body, self::MAX_FILE_BYTES + 1) : (string)$body;
+			$text = is_resource($body) ? stream_get_contents($body, self::MAX_FILE_BYTES + 1) : $body;
 		} catch (\Throwable $e) {
 			// Not kept: the server may answer next time
 			$this->logger->info('Couldn’t fetch podcast chapters: ' . $e->getMessage(), ['episodeId' => $episode->getId()]);
