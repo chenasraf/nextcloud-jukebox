@@ -18,14 +18,14 @@ use OCP\Migration\SimpleMigrationStep;
  * this removes them from installs on databases that accepted them, keeping one
  * schema everywhere. Lookups filter on the indexed `user_id` as well.
  */
-class Version1Date20261228000001 extends SimpleMigrationStep {
+final class Version1Date20261228000001 extends SimpleMigrationStep {
 	private const PATH_INDEXES = [
 		'jukebox_music' => 'media_path_idx',
 		'jukebox_videos' => 'videos_path_idx',
 	];
 
+	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {
-		/** @var ISchemaWrapper $schema */
 		$schema = $schemaClosure();
 		$changed = false;
 

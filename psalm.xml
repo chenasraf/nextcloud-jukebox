@@ -25,6 +25,14 @@
     <stubs>
         <file name="tests/stubs/oc.phpstub" />
     </stubs>
+    <issueHandlers>
+        <!--
+            Nothing in this app is wired up by a call psalm can see: classes are
+            named in appinfo/info.xml, reached through route attributes, or built
+            by the DI container, and migrations are loaded by class name.
+        -->
+        <UnusedClass errorLevel="suppress" />
+    </issueHandlers>
 	<extraFiles>
 		<directory name="vendor"/>
 	</extraFiles>
