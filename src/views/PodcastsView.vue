@@ -139,6 +139,7 @@
 </template>
 
 <script lang="ts">
+  import { usePendingEpisodes } from '@/composables/usePendingEpisodes'
   import { computed, defineComponent, onMounted, ref } from 'vue'
   import { usePodcastCache, type PodcastsView } from '@/composables/usePodcastCache'
   import NcActions from '@nextcloud/vue/components/NcActions'
@@ -307,10 +308,14 @@
       }
 
       // The next episode of that podcast takes its place
+      // Each podcast shows one episode here, so only that one visibly changes
+      const { whilePending } = usePendingEpisodes()
       const markPlayed = async (episode: PodcastEpisode, upToHere: boolean) => {
         try {
-          await axios.post(`/podcasts/episodes/${episode.id}/played`, { played: true, upToHere })
-          fetchEpisodes()
+          await whilePending([episode.id], async () => {
+            await axios.post(`/podcasts/episodes/${episode.id}/played`, { played: true, upToHere })
+            await fetchEpisodes()
+          })
         } catch (err) {
           console.error('Failed to mark episode:', err)
           showError(t('jukebox', 'Couldn’t mark the episode as played'))

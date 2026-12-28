@@ -164,6 +164,7 @@
 </template>
 
 <script lang="ts">
+  import { usePendingEpisodes } from '@/composables/usePendingEpisodes'
   import { computed, defineComponent, ref } from 'vue'
   import { useLoader } from '@/composables/useLoader'
   import { usePodcastCache } from '@/composables/usePodcastCache'
@@ -288,12 +289,25 @@
         }
       }
 
+      // The episodes the mark will change, as the server works them out
+      const affected = (episode: PodcastEpisode, played: boolean, upToHere: boolean) => {
+        if (!upToHere || episode.pub_date === null) return [episode.id]
+        const until = Date.parse(episode.pub_date)
+        return episodes.value
+          .filter(
+            (ep) =>
+              ep.id === episode.id ||
+              (ep.played !== played && ep.pub_date !== null && Date.parse(ep.pub_date) <= until),
+          )
+          .map((ep) => ep.id)
+      }
+
+      const { whilePending } = usePendingEpisodes()
       const markPlayed = async (episode: PodcastEpisode, played: boolean, upToHere: boolean) => {
         try {
-          const res = await axios.post(`/podcasts/episodes/${episode.id}/played`, {
-            played,
-            upToHere,
-          })
+          const res = await whilePending(affected(episode, played, upToHere), () =>
+            axios.post(`/podcasts/episodes/${episode.id}/played`, { played, upToHere }),
+          )
           const changed = new Set<number>(res.data.changed)
           for (const ep of episodes.value) {
             if (changed.has(ep.id)) {

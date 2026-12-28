@@ -5,7 +5,11 @@
       <div v-else class="cover-image cover-image--empty">
         <Podcast :size="56" />
       </div>
+      <span v-if="pending" class="pending-overlay" :title="t('jukebox', 'Updating…')">
+        <NcLoadingIcon :size="28" appearance="light" />
+      </span>
       <NcButton
+        v-else
         class="play-button"
         variant="tertiary-no-background"
         :aria-label="
@@ -41,11 +45,11 @@
       </div>
 
       <NcActions class="card-actions" @click.stop>
-        <NcActionButton close-after-click @click.stop="mark(false)">
+        <NcActionButton :disabled="pending" close-after-click @click.stop="mark(false)">
           <template #icon><Check :size="20" /></template>
           {{ t('jukebox', 'Mark as played') }}
         </NcActionButton>
-        <NcActionButton close-after-click @click.stop="mark(true)">
+        <NcActionButton :disabled="pending" close-after-click @click.stop="mark(true)">
           <template #icon><CheckAll :size="20" /></template>
           {{ t('jukebox', 'Mark as played up to here') }}
         </NcActionButton>
@@ -60,6 +64,8 @@
   import NcActionButton from '@nextcloud/vue/components/NcActionButton'
   import NcActions from '@nextcloud/vue/components/NcActions'
   import NcButton from '@nextcloud/vue/components/NcButton'
+  import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+  import { usePendingEpisodes } from '@/composables/usePendingEpisodes'
   import Check from '@icons/Check.vue'
   import CheckAll from '@icons/CheckAll.vue'
   import Play from '@icons/Play.vue'
@@ -90,6 +96,7 @@
       mark: (_episode: PodcastEpisode, _upToHere: boolean) => true,
     },
     components: {
+      NcLoadingIcon,
       Check,
       CheckAll,
       Play,
@@ -100,6 +107,8 @@
     },
     setup(props, { emit }) {
       const onClick = () => emit('click')
+      const { isPending } = usePendingEpisodes()
+      const pending = computed(() => isPending(props.episode.id))
       const mark = (upToHere: boolean) => emit('mark', props.episode, upToHere)
       const progress = computed(() => {
         const { position, duration } = props.episode
@@ -108,6 +117,7 @@
       })
 
       return {
+        pending,
         progress,
         onClick,
         mark,
@@ -176,6 +186,17 @@
     }
 
     // A dark disc with a light ring: the disc shows on light covers, the ring on dark ones
+    // Dark enough to show the spinner on any artwork, or on the placeholder
+    .pending-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: inherit;
+      background: rgb(0 0 0 / 55%);
+    }
+
     .play-button {
       position: absolute;
       top: 50%;

@@ -6,14 +6,19 @@
     @click.prevent="onPlay"
     :bold="false">
     <template #icon>
-      <img
-        v-if="episode.image"
-        :src="episode.image"
-        alt="Podcast cover"
-        class="cover"
-        width="44"
-        height="44" />
-      <Podcast v-else :size="44" />
+      <span class="cover-wrap">
+        <img
+          v-if="episode.image"
+          :src="episode.image"
+          alt="Podcast cover"
+          class="cover"
+          width="44"
+          height="44" />
+        <Podcast v-else :size="44" />
+        <span v-if="pending" class="pending-overlay" :title="t('jukebox', 'Updating…')">
+          <NcLoadingIcon :size="20" appearance="light" />
+        </span>
+      </span>
     </template>
 
     <template #subname>
@@ -72,15 +77,23 @@
       </NcActionButton>
 
       <template v-if="markable">
-        <NcActionButton v-if="!episode.played" close-after-click @click.stop="mark(true, false)">
+        <NcActionButton
+          v-if="!episode.played"
+          :disabled="pending"
+          close-after-click
+          @click.stop="mark(true, false)">
           <template #icon><Check :size="20" /></template>
           {{ t('jukebox', 'Mark as played') }}
         </NcActionButton>
-        <NcActionButton close-after-click @click.stop="mark(true, true)">
+        <NcActionButton :disabled="pending" close-after-click @click.stop="mark(true, true)">
           <template #icon><CheckAll :size="20" /></template>
           {{ t('jukebox', 'Mark as played up to here') }}
         </NcActionButton>
-        <NcActionButton v-if="episode.played" close-after-click @click.stop="mark(false, false)">
+        <NcActionButton
+          v-if="episode.played"
+          :disabled="pending"
+          close-after-click
+          @click.stop="mark(false, false)">
           <template #icon><Undo :size="20" /></template>
           {{ t('jukebox', 'Mark as unplayed') }}
         </NcActionButton>
@@ -116,6 +129,7 @@
   import NcListItem from '@nextcloud/vue/components/NcListItem'
   import NcActionButton from '@nextcloud/vue/components/NcActionButton'
   import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+  import { usePendingEpisodes } from '@/composables/usePendingEpisodes'
   import EpisodeDetailsDialog from '@/components/media/EpisodeDetailsDialog.vue'
   import TextBoxOutline from '@icons/TextBoxOutline.vue'
   import Download from '@icons/Download.vue'
@@ -198,10 +212,13 @@
       const detailsOpen = ref(false)
       const onPlayNext = () => addAsNext(podcastEpisodeToPlayable(props.episode))
       const onAddToQueue = () => addToQueue(podcastEpisodeToPlayable(props.episode))
+      const { isPending } = usePendingEpisodes()
+      const pending = computed(() => isPending(props.episode.id))
       const mark = (played: boolean, upToHere: boolean) =>
         emit('mark', props.episode, played, upToHere)
 
       return {
+        pending,
         addToPlaylist: useAddToPlaylist().addToPlaylist,
         detailsOpen,
         isActive,
@@ -221,6 +238,22 @@
   .cover {
     border-radius: 4px;
     object-fit: cover;
+  }
+
+  .cover-wrap {
+    position: relative;
+    display: flex;
+  }
+
+  // Dark enough to show the spinner on any artwork, or on the placeholder icon
+  .pending-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.55);
   }
 
   .episode--played {
