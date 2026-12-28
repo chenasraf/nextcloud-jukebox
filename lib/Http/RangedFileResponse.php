@@ -104,8 +104,9 @@ class RangedFileResponse extends StreamResponse {
 			return;
 		}
 
-		if ($this->start > 0 && fseek($handle, $this->start) !== 0) {
-			// Non-seekable storage stream: skip ahead by reading
+		$seekable = (bool)(stream_get_meta_data($handle)['seekable'] ?? false);
+		if ($this->start > 0 && !($seekable && fseek($handle, $this->start) === 0)) {
+			// Some storage backends hand out non-seekable streams: skip ahead by reading
 			$toSkip = $this->start;
 			while ($toSkip > 0 && !feof($handle)) {
 				$skipped = fread($handle, min(self::CHUNK_SIZE, $toSkip));

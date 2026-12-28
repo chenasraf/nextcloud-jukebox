@@ -1,0 +1,25 @@
+name: PHPUnit PostgreSQL
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: phpunit-pgsql-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  phpunit-pgsql:
+    uses: chenasraf/workflows/.github/workflows/nextcloud-phpunit-pgsql.yml@nextcloud-latest
+    secrets: inherit
+    with:
+      # Runs whatever changed. A filtered-out job reports success, so a commit
+      # touching nothing it watches would paint over the previous commit's red.
+      path-filters: |
+        - '**'

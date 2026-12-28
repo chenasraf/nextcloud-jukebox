@@ -6,6 +6,7 @@
 
 /.php-cs-fixer.cache
 /tests/.phpunit.cache
+/tests/.phpunit.result.cache
 
 /node_modules/
 /dist

@@ -42,6 +42,10 @@ composer_bin := $(if $(composer),$(composer),php $(composer_phar))
 pnpm_wrapper=$(build_tools_directory)/pnpm.sh
 pnpm_cmd=$(if $(pnpm),$(pnpm),$(pnpm_wrapper))
 
+# Optional: Set path to Nextcloud installation for local testing
+# Can be overridden by environment variable: NEXTCLOUD_ROOT=/path make test
+NEXTCLOUD_ROOT ?=
+
 # Default target: install deps & build JS (and PHP if composer.json exists)
 all: build
 
@@ -195,17 +199,77 @@ appstore:
 	tar czf $(appstore_package_name).tar.gz ../$(app_name)
 
 # test:
-#   - Run PHP unit tests (standard + optional integration config)
+#   - Run PHP unit tests locally with a configured Nextcloud installation
+#   - Requires: A fully configured and installed Nextcloud instance with database
+#   - Auto-detects Nextcloud installation or uses NEXTCLOUD_ROOT (Makefile var or env var)
+#   - RECOMMENDED: Use 'make test-docker' instead (works in any environment)
 .PHONY: test
 test: composer
-	$(CURDIR)/vendor/phpunit/phpunit/phpunit -c tests/phpunit.xml
-	( test ! -f tests/phpunit.integration.xml ) || $(CURDIR)/vendor/phpunit/phpunit/phpunit -c tests/phpunit.integration.xml
+	@NC_ROOT="$(NEXTCLOUD_ROOT)"; \
+	if [ -n "$$NC_ROOT" ]; then \
+		NC_ROOT=$$(echo "$$NC_ROOT" | sed "s|^\\\~|$$HOME|" | sed "s|^~|$$HOME|"); \
+	fi; \
+	if [ -z "$$NC_ROOT" ]; then \
+		if [ -d "$(CURDIR)/../../../tests/bootstrap.php" ]; then \
+			NC_ROOT="$(CURDIR)/../../.."; \
+		fi; \
+	fi; \
+	if [ -z "$$NC_ROOT" ]; then \
+		echo "\x1b[33mCould not find Nextcloud installation.\x1b[0m"; \
+		echo ""; \
+		echo "Local testing requires a fully configured Nextcloud instance."; \
+		echo ""; \
+		echo "Options:"; \
+		echo "  1. Use Docker tests (recommended): \x1b[32mmake test-docker\x1b[0m"; \
+		echo "  2. Set NEXTCLOUD_ROOT in Makefile (line 47) or as env var:"; \
+		echo "     \x1b[32mNEXTCLOUD_ROOT=/path/to/nextcloud make test\x1b[0m"; \
+		echo ""; \
+		exit 1; \
+	fi; \
+	echo "\x1b[32mUsing Nextcloud root: $$NC_ROOT\x1b[0m"; \
+	NEXTCLOUD_ROOT="$$NC_ROOT" $(CURDIR)/vendor/phpunit/phpunit/phpunit -c tests/phpunit.xml; \
+	UNIT_EXIT=$$?; \
+	INTEG_EXIT=0; \
+	if [ -f tests/phpunit.integration.xml ]; then \
+		NEXTCLOUD_ROOT="$$NC_ROOT" $(CURDIR)/vendor/phpunit/phpunit/phpunit -c tests/phpunit.integration.xml; \
+		INTEG_EXIT=$$?; \
+	fi; \
+	exit $$((UNIT_EXIT + INTEG_EXIT))
 
 # test-docker:
 #  - Run PHP unit tests inside a Nextcloud Docker container
+#  - Automatically finds the running Nextcloud container and app directory
+#  - Works with various Nextcloud dev environments (nextcloud-dev, custom setups, etc.)
 .PHONY: test-docker
 test-docker:
-	docker-compose exec nextcloud phpunit -c apps-shared/jukebox/tests/phpunit.xml
+	@echo "\x1b[33mSearching for Nextcloud container...\x1b[0m"; \
+	CONTAINER_ID=$$(docker ps --format "{{.ID}}\t{{.Image}}" | grep -iE 'nextcloud.*php|php.*nextcloud' | head -1 | cut -f1); \
+	if [ -z "$$CONTAINER_ID" ]; then \
+		CONTAINER_ID=$$(docker ps --format "{{.ID}}\t{{.Image}}" | grep -i nextcloud | head -1 | cut -f1); \
+	fi; \
+	if [ -z "$$CONTAINER_ID" ]; then \
+		CONTAINER_ID=$$(docker ps --format "{{.ID}}\t{{.Names}}" | grep -i nextcloud | head -1 | cut -f1); \
+	fi; \
+	if [ -z "$$CONTAINER_ID" ]; then \
+		echo "\x1b[31mError: No running Nextcloud container found\x1b[0m"; \
+		echo "Looking for containers with 'nextcloud' in image or container name"; \
+		exit 1; \
+	fi; \
+	if ! docker exec $$CONTAINER_ID which phpunit >/dev/null 2>&1; then \
+		echo "\x1b[31mError: Container $$CONTAINER_ID does not have phpunit installed\x1b[0m"; \
+		echo "Found container but it may not be the Nextcloud PHP container"; \
+		exit 1; \
+	fi; \
+	APP_DIR=$$(basename $(CURDIR)); \
+	if ! docker exec $$CONTAINER_ID test -d "apps-shared/$$APP_DIR/tests"; then \
+		echo "\x1b[31mError: App directory apps-shared/$$APP_DIR not found in container\x1b[0m"; \
+		exit 1; \
+	fi; \
+	echo "\x1b[33mRunning tests in container $$CONTAINER_ID for app $$APP_DIR\x1b[0m"; \
+	docker exec $(DOCKER_TEST_ENV) $$CONTAINER_ID phpunit -c apps-shared/$$APP_DIR/tests/$(PHPUNIT_CONFIG)
+
+PHPUNIT_CONFIG ?= phpunit.docker.xml
+DOCKER_TEST_ENV ?=
 
 # lint:
 #   - Lint JS via pnpm and PHP via composer script "lint"

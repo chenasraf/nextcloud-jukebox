@@ -86,10 +86,12 @@ Installs dependencies and compiles frontend/backend assets.
 #### Run Tests
 
 ```bash
-make test
+make test-docker                                   # inside a running Nextcloud dev container
+NEXTCLOUD_ROOT=/path/to/nextcloud/server make test # against a local Nextcloud checkout
 ```
 
-Runs unit and integration tests (if available).
+Tests boot a real Nextcloud: `tests/unit` holds unit tests, and `tests/integration` holds tests that
+use the server's database. CI runs both against MySQL and PostgreSQL.
 
 #### Format & Lint
 
