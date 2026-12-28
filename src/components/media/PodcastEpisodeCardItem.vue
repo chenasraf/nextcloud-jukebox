@@ -218,9 +218,11 @@
       }
     }
 
+    // min-width lets long titles and links shrink to the row rather than widen it
     .metadata-container {
       display: flex;
-      width: 100%;
+      flex: 1;
+      min-width: 0;
       gap: 0.5rem;
     }
 

@@ -10,70 +10,67 @@
 
     <div v-if="subscriptions.length" class="podcasts-container">
       <div :class="['podcasts-layout', `podcasts-layout--${layout}`, `podcasts-layout--${order}`]">
-        <!-- Only shown when there's room for two columns; narrow screens always use one -->
-        <div class="view-controls">
-          <NcActions :aria-label="t('jukebox', 'View options')" :name="t('jukebox', 'View')">
-            <template #icon><ViewSplitVertical :size="20" /></template>
-            <NcActionCaption :name="t('jukebox', 'Layout')" />
-            <NcActionRadio
-              name="podcasts-layout"
-              value="columns"
-              :model-value="layout"
-              @update:model-value="setView('podcasts_layout', 'columns')">
-              {{ t('jukebox', 'Side by side') }}
-            </NcActionRadio>
-            <NcActionRadio
-              name="podcasts-layout"
-              value="stacked"
-              :model-value="layout"
-              @update:model-value="setView('podcasts_layout', 'stacked')">
-              {{ t('jukebox', 'Stacked') }}
-            </NcActionRadio>
-            <NcActionCaption :name="t('jukebox', 'Order')" />
-            <NcActionRadio
-              name="podcasts-order"
-              value="podcasts-first"
-              :model-value="order"
-              @update:model-value="setView('podcasts_order', 'podcasts-first')">
-              {{ t('jukebox', 'Podcasts first') }}
-            </NcActionRadio>
-            <NcActionRadio
-              name="podcasts-order"
-              value="episodes-first"
-              :model-value="order"
-              @update:model-value="setView('podcasts_order', 'episodes-first')">
-              {{ t('jukebox', 'Episodes first') }}
-            </NcActionRadio>
-          </NcActions>
-        </div>
-
         <section class="podcasts-section podcasts-section--podcasts">
           <h4>
             {{ t('jukebox', 'My podcasts') }}
-            <NcButton @click="isAddModalOpen = true">
-              <template #icon>
-                <Plus />
-              </template>
-              {{ t('jukebox', 'Add') }}
-            </NcButton>
-            <NcButton variant="tertiary" :disabled="refreshQueued" @click="refreshAll">
-              <template #icon><Refresh :size="20" /></template>
-              {{ t('jukebox', 'Refresh all') }}
-            </NcButton>
-            <NcActions :aria-label="t('jukebox', 'More')">
-              <NcActionButton close-after-click @click="isAddModalOpen = true">
-                <template #icon><FileUploadOutline :size="20" /></template>
-                {{ t('jukebox', 'Import from a file (OPML)') }}
-              </NcActionButton>
-              <NcActionLink :href="opmlUrl" download="podcasts.opml">
-                <template #icon><FileDownloadOutline :size="20" /></template>
-                {{ t('jukebox', 'Export to a file (OPML)') }}
-              </NcActionLink>
-            </NcActions>
+            <span class="heading-actions">
+              <NcButton @click="isAddModalOpen = true">
+                <template #icon>
+                  <Plus />
+                </template>
+                {{ t('jukebox', 'Add') }}
+              </NcButton>
+              <NcButton variant="tertiary" :disabled="refreshQueued" @click="refreshAll">
+                <template #icon><Refresh :size="20" /></template>
+                {{ t('jukebox', 'Refresh all') }}
+              </NcButton>
+              <NcActions :aria-label="t('jukebox', 'More')">
+                <NcActionButton close-after-click @click="isAddModalOpen = true">
+                  <template #icon><FileUploadOutline :size="20" /></template>
+                  {{ t('jukebox', 'Import from a file (OPML)') }}
+                </NcActionButton>
+                <NcActionLink :href="opmlUrl" download="podcasts.opml">
+                  <template #icon><FileDownloadOutline :size="20" /></template>
+                  {{ t('jukebox', 'Export to a file (OPML)') }}
+                </NcActionLink>
+                <NcActionSeparator />
+                <NcActionCaption :name="t('jukebox', 'Layout on wide screens')" />
+                <NcActionRadio
+                  name="podcasts-layout"
+                  value="columns"
+                  :model-value="layout"
+                  @update:model-value="setView('podcasts_layout', 'columns')">
+                  {{ t('jukebox', 'Side by side') }}
+                </NcActionRadio>
+                <NcActionRadio
+                  name="podcasts-layout"
+                  value="stacked"
+                  :model-value="layout"
+                  @update:model-value="setView('podcasts_layout', 'stacked')">
+                  {{ t('jukebox', 'Stacked') }}
+                </NcActionRadio>
+                <NcActionCaption :name="t('jukebox', 'Order')" />
+                <NcActionRadio
+                  name="podcasts-order"
+                  value="podcasts-first"
+                  :model-value="order"
+                  @update:model-value="setView('podcasts_order', 'podcasts-first')">
+                  {{ t('jukebox', 'Podcasts first') }}
+                </NcActionRadio>
+                <NcActionRadio
+                  name="podcasts-order"
+                  value="episodes-first"
+                  :model-value="order"
+                  @update:model-value="setView('podcasts_order', 'episodes-first')">
+                  {{ t('jukebox', 'Episodes first') }}
+                </NcActionRadio>
+              </NcActions>
+            </span>
           </h4>
           <div class="podcast-sub-list">
             <PodcastSubscriptionCardItem
               v-for="sub in subscriptions"
+              width="auto"
               :key="sub.id"
               :subscription="sub"
               @click="openSubscription(sub.id)"
@@ -145,7 +142,7 @@
   import NcActions from '@nextcloud/vue/components/NcActions'
   import NcActionCaption from '@nextcloud/vue/components/NcActionCaption'
   import NcActionRadio from '@nextcloud/vue/components/NcActionRadio'
-  import ViewSplitVertical from '@icons/ViewSplitVertical.vue'
+  import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
   import { axios } from '@/axios'
   import { useLoader } from '@/composables/useLoader'
   import Page from '@/components/Page.vue'
@@ -190,7 +187,7 @@
       NcActionLink,
       FileUploadOutline,
       FileDownloadOutline,
-      ViewSplitVertical,
+      NcActionSeparator,
     },
     setup() {
       // Shown straight from the session cache on a return visit, then refreshed quietly
@@ -376,9 +373,10 @@
 </script>
 
 <style scoped lang="scss">
+  // As many cards a row as the column has room for
   .podcast-sub-list {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
   }
 
   .section-error p {
@@ -387,8 +385,16 @@
 
   h4 {
     display: flex;
-    gap: 1rem;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
     align-items: center;
+  }
+
+  // The buttons wrap below the heading together, not one at a time
+  .heading-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
   }
 
   // Sized by the content area, so opening the sidebar can collapse it too
@@ -400,12 +406,6 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 1.5rem;
-  }
-
-  .view-controls {
-    display: none;
-    grid-column: 1 / -1;
-    justify-content: flex-end;
   }
 
   .podcasts-section--podcasts {
@@ -427,10 +427,6 @@
   }
 
   @container (min-width: 900px) {
-    .view-controls {
-      display: flex;
-    }
-
     .podcasts-layout--columns {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       align-items: start;

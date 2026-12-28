@@ -83,7 +83,11 @@
       background-color: var(--color-background-hover);
     }
 
+    // Fills the card, so the grid's cards line up whatever their width
     .cover {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1;
       border-radius: 8px;
       object-fit: cover;
     }
@@ -91,6 +95,7 @@
     .metadata-container {
       display: flex;
       width: 100%;
+      min-width: 0;
       gap: 0.5rem;
     }
 
