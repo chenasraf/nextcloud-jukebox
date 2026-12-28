@@ -14,7 +14,9 @@ use OCA\Jukebox\Db\PodcastEpisodePlay;
 use OCA\Jukebox\Db\PodcastEpisodePlayMapper;
 use OCA\Jukebox\Db\PodcastSubscription;
 use OCA\Jukebox\Db\PodcastSubscriptionMapper;
+use OCA\Jukebox\Http\DataUrlImage;
 use OCA\Jukebox\Http\RangedFileResponse;
+use OCA\Jukebox\ResponseDefinitions;
 use OCA\Jukebox\Service\NextEpisodePicker;
 use OCA\Jukebox\Service\PodcastFeedParserService;
 use OCA\Jukebox\Service\SettingsService;
@@ -22,6 +24,7 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\DataDisplayResponse;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\Response;
 use OCP\AppFramework\OCSController;
@@ -31,11 +34,14 @@ use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
 use OCP\IRequest;
+use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
 /**
+ * @psalm-import-type JukeboxPodcastSubscription from ResponseDefinitions
+ * @psalm-import-type JukeboxPodcastEpisode from ResponseDefinitions
  * @psalm-api The router calls the actions, so psalm sees no caller for them or the code they reach
  */
 class PodcastController extends OCSController {
@@ -53,6 +59,7 @@ class PodcastController extends OCSController {
 		private IRootFolder $rootFolder,
 		private IMimeTypeDetector $mimeTypeDetector,
 		private NextEpisodePicker $nextEpisodePicker,
+		private IURLGenerator $urlGenerator,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -60,25 +67,22 @@ class PodcastController extends OCSController {
 	/**
 	 * Get all podcast subscriptions for the current user
 	 *
-	 * @return JSONResponse<Http::STATUS_OK, list<array{
-	 *     id: int,
-	 *     url: string,
-	 *     subscribed: bool,
-	 *     updated: string
-	 * }>, array{}>
+	 * @return JSONResponse<Http::STATUS_OK, array{subscriptions: list<JukeboxPodcastSubscription>}, array{}>
+	 *                                                                                                        |JSONResponse<Http::STATUS_UNAUTHORIZED, array{error: string}, array{}>
 	 *
 	 * 200: Subscriptions listed
+	 * 401: Not signed in
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/podcasts/subscriptions')]
 	public function getSubscriptions(): JSONResponse {
 		$user = $this->userSession->getUser();
 		if ($user === null) {
-			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
 		}
 
 		$subscriptions = $this->subMapper->findAllBySubscribed($user->getUID(), true);
-		$data = array_map(static fn (PodcastSubscription $s) => $s->jsonSerialize(), $subscriptions);
+		$data = array_values(array_map(fn (PodcastSubscription $s) => $this->subscriptionJson($s), $subscriptions));
 
 		return new JSONResponse(['subscriptions' => $data], Http::STATUS_OK);
 	}
@@ -87,28 +91,20 @@ class PodcastController extends OCSController {
 	 * Subscribe to a podcast by URL
 	 *
 	 * @param string $url The podcast feed URL
-	 * @return JSONResponse<Http::STATUS_CREATED|Http::STATUS_BAD_REQUEST|Http::STATUS_OK, array{
-	 * subscription: array{
-	 *	 id: int,
-	 *	 url: string,
-	 *	 subscribed: bool,
-	 *	 updated: string,
-	 *	 title: string,
-	 *	 author: string,
-	 *	 description: string,
-	 *	 image: string
-	 * }}, array{}>
+	 * @return JSONResponse<Http::STATUS_CREATED|Http::STATUS_OK, array{subscription: JukeboxPodcastSubscription}, array{}>
+	 *                                                                                                                      |JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED, array{error: string}, array{}>
 	 *
 	 * 201: Subscription created
-	 * 200: Subscription updated
-	 * 400: Invalid request
+	 * 200: Already subscribed
+	 * 400: Invalid URL, or the feed could not be read
+	 * 401: Not signed in
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'POST', url: '/api/podcasts/subscriptions')]
 	public function subscribe(string $url): JSONResponse {
 		$user = $this->userSession->getUser();
 		if ($user === null) {
-			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
 		}
 		$userId = $user->getUID();
 
@@ -127,7 +123,7 @@ class PodcastController extends OCSController {
 			$this->subMapper->update($existing);
 
 			$this->logger->info('Podcast subscription updated', ['url' => $url, 'userId' => $userId]);
-			return new JSONResponse(['subscription' => $existing], Http::STATUS_OK);
+			return new JSONResponse(['subscription' => $this->subscriptionJson($existing)], Http::STATUS_OK);
 		}
 
 		try {
@@ -156,7 +152,7 @@ class PodcastController extends OCSController {
 		$this->subMapper->insert($subscription);
 		$this->logger->info('Podcast subscription created', ['url' => $url, 'userId' => $userId]);
 		$this->jobList->add(FetchPodcastEpisodesTask::class, ['userId' => $userId, 'subscriptionId' => $subscription->getId()]);
-		return new JSONResponse(['subscription' => $subscription->jsonSerialize()], Http::STATUS_CREATED);
+		return new JSONResponse(['subscription' => $this->subscriptionJson($subscription)], Http::STATUS_CREATED);
 	}
 
 	/**
@@ -340,11 +336,11 @@ class PodcastController extends OCSController {
 	 * Get a single podcast subscription
 	 *
 	 * @param int $id the subscription ID
-	 * @return JSONResponse<Http::STATUS_OK|Http::STATUS_NOT_FOUND, array{
-	 *   subscription: array<string, mixed>
-	 * }, array{}>
+	 * @return JSONResponse<Http::STATUS_OK, array{subscription: JukeboxPodcastSubscription}, array{}>
+	 *                                                                                                 |JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
 	 *
 	 * 200: Subscription found
+	 * 401: Not signed in
 	 * 404: Subscription not found
 	 */
 	#[NoAdminRequired]
@@ -353,12 +349,12 @@ class PodcastController extends OCSController {
 		$this->logger->debug('Fetching podcast subscription', ['id' => $id]);
 		$user = $this->userSession->getUser();
 		if ($user === null) {
-			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
 		}
 
 		try {
 			$sub = $this->subMapper->find($user->getUID(), $id);
-			return new JSONResponse(['subscription' => $sub->jsonSerialize()], Http::STATUS_OK);
+			return new JSONResponse(['subscription' => $this->subscriptionJson($sub)], Http::STATUS_OK);
 		} catch (\OCP\AppFramework\Db\DoesNotExistException) {
 			$this->logger->error('Podcast subscription not found', ['id' => $id, 'userId' => $user->getUID()]);
 			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
@@ -369,11 +365,11 @@ class PodcastController extends OCSController {
 	 * Get all episodes for a podcast subscription
 	 *
 	 * @param int $id the subscription ID
-	 * @return JSONResponse<Http::STATUS_OK|Http::STATUS_NOT_FOUND, array{
-	 *   episodes: list<array<string, mixed>>
-	 * }, array{}>
+	 * @return JSONResponse<Http::STATUS_OK, array{episodes: list<JukeboxPodcastEpisode>}, array{}>
+	 *                                                                                              |JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
 	 *
-	 * 200: Episodes listed
+	 * 200: Episodes listed, in the subscription's episode order
+	 * 401: Not signed in
 	 * 404: Subscription not found
 	 */
 	#[NoAdminRequired]
@@ -382,7 +378,7 @@ class PodcastController extends OCSController {
 		$this->logger->debug('Fetching podcast episodes for subscription', ['id' => $id]);
 		$user = $this->userSession->getUser();
 		if ($user === null) {
-			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
 		}
 
 		$sub = null;
@@ -400,15 +396,93 @@ class PodcastController extends OCSController {
 			=> $direction * (($a->getPubDate()?->getTimestamp() ?? 0) <=> ($b->getPubDate()?->getTimestamp() ?? 0))
 		);
 
+		$cover = $this->coverUrl($sub);
 		return new JSONResponse([
-			'episodes' => array_map(
-				fn ($ep) => array_merge(
-					$ep->jsonSerialize(),
-					['image' => $sub->getImage()]
-				),
-				$episodes
-			)
+			'episodes' => array_values(array_map(fn (PodcastEpisode $ep) => $this->episodeJson($ep, $cover), $episodes)),
 		], Http::STATUS_OK);
+	}
+
+	/**
+	 * Get a podcast's cover image
+	 *
+	 * @param int $id the subscription ID
+	 * @return DataDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: The cover image
+	 * 401: Not signed in
+	 * 404: No such subscription, or it has no usable cover
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/podcasts/subscriptions/{id}/cover')]
+	public function cover(int $id): DataDisplayResponse|JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			$image = DataUrlImage::parse($this->subMapper->find($user->getUID(), $id)->getImage());
+		} catch (\OCP\AppFramework\Db\DoesNotExistException) {
+			$image = null;
+		}
+		if ($image === null) {
+			return new JSONResponse(['message' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+
+		$response = new DataDisplayResponse($image->bytes, Http::STATUS_OK, ['Content-Type' => $image->mime]);
+		// The URL carries a version of the image, so a changed cover gets a new URL
+		$response->cacheFor(7 * 24 * 3600, false, true);
+		return $response;
+	}
+
+	/**
+	 * A subscription as the API returns it: the cover as a URL, not the image data
+	 *
+	 * @return JukeboxPodcastSubscription
+	 */
+	private function subscriptionJson(PodcastSubscription $sub): array {
+		return [
+			'id' => $sub->getId(),
+			'subscription_id' => $sub->getSubscriptionId(),
+			'title' => $sub->getTitle(),
+			'author' => $sub->getAuthor(),
+			'description' => $sub->getDescription(),
+			'url' => $sub->getUrl(),
+			'user_id' => $sub->getUserId(),
+			'subscribed' => $sub->getSubscribed(),
+			'image' => $this->coverUrl($sub),
+			'updated' => $sub->getUpdated()?->format(DATE_ATOM),
+			'episode_order' => $sub->getEpisodeOrder(),
+		];
+	}
+
+	/**
+	 * @return JukeboxPodcastEpisode
+	 */
+	private function episodeJson(PodcastEpisode $ep, ?string $cover): array {
+		return [
+			'id' => $ep->getId(),
+			'action_id' => $ep->getActionId(),
+			'subscription_id' => $ep->getSubscriptionId(),
+			'title' => $ep->getTitle(),
+			'guid' => $ep->getGuid(),
+			'pub_date' => $ep->getPubDate()?->format(DATE_ATOM),
+			'duration' => $ep->getDuration(),
+			'media_url' => $ep->getMediaUrl(),
+			'description' => $ep->getDescription(),
+			'user_id' => $ep->getUserId(),
+			'image' => $cover,
+		];
+	}
+
+	/** Versioned by the image itself, so a changed cover gets a new URL and skips the cache */
+	private function coverUrl(PodcastSubscription $sub): ?string {
+		$image = $sub->getImage();
+		if ($image === null || $image === '') {
+			return null;
+		}
+		return $this->urlGenerator->linkToOCSRouteAbsolute('jukebox.podcast.cover', ['id' => $sub->getId()])
+			. '?v=' . substr(hash('xxh128', $image), 0, 12);
 	}
 
 	/**

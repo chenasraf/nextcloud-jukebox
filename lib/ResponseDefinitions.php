@@ -21,6 +21,34 @@ namespace OCA\Jukebox;
  *   hasCover: bool,
  *   progressMs: ?int,
  * }
+ *
+ * @psalm-type JukeboxPodcastSubscription = array{
+ *   id: int,
+ *   subscription_id: ?int,
+ *   title: ?string,
+ *   author: ?string,
+ *   description: ?string,
+ *   url: ?string,
+ *   user_id: ?string,
+ *   subscribed: bool,
+ *   image: ?string,
+ *   updated: ?string,
+ *   episode_order: string,
+ * }
+ *
+ * @psalm-type JukeboxPodcastEpisode = array{
+ *   id: int,
+ *   action_id: ?int,
+ *   subscription_id: ?int,
+ *   title: ?string,
+ *   guid: ?string,
+ *   pub_date: ?string,
+ *   duration: ?int,
+ *   media_url: ?string,
+ *   description: ?string,
+ *   user_id: ?string,
+ *   image: ?string,
+ * }
  */
 class ResponseDefinitions {
 }

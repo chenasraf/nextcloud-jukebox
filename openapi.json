@@ -94,6 +94,132 @@
                         "type": "string"
                     }
                 }
+            },
+            "PodcastEpisode": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "action_id",
+                    "subscription_id",
+                    "title",
+                    "guid",
+                    "pub_date",
+                    "duration",
+                    "media_url",
+                    "description",
+                    "user_id",
+                    "image"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "action_id": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
+                    },
+                    "subscription_id": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
+                    },
+                    "title": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "guid": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "pub_date": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "duration": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
+                    },
+                    "media_url": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "user_id": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "image": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                }
+            },
+            "PodcastSubscription": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "subscription_id",
+                    "title",
+                    "author",
+                    "description",
+                    "url",
+                    "user_id",
+                    "subscribed",
+                    "image",
+                    "updated",
+                    "episode_order"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "subscription_id": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
+                    },
+                    "title": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "author": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "url": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "user_id": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "subscribed": {
+                        "type": "boolean"
+                    },
+                    "image": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "updated": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "episode_order": {
+                        "type": "string"
+                    }
+                }
             }
         }
     },
@@ -1784,28 +1910,15 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "type": "object",
-                                        "required": [
-                                            "id",
-                                            "url",
-                                            "subscribed",
-                                            "updated"
-                                        ],
-                                        "properties": {
-                                            "id": {
-                                                "type": "integer",
-                                                "format": "int64"
-                                            },
-                                            "url": {
-                                                "type": "string"
-                                            },
-                                            "subscribed": {
-                                                "type": "boolean"
-                                            },
-                                            "updated": {
-                                                "type": "string"
+                                    "type": "object",
+                                    "required": [
+                                        "subscriptions"
+                                    ],
+                                    "properties": {
+                                        "subscriptions": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/PodcastSubscription"
                                             }
                                         }
                                     }
@@ -1814,29 +1927,44 @@
                         }
                     },
                     "401": {
-                        "description": "Current user is not logged in",
+                        "description": "Not signed in",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "required": [
-                                        "ocs"
-                                    ],
-                                    "properties": {
-                                        "ocs": {
+                                    "anyOf": [
+                                        {
                                             "type": "object",
                                             "required": [
-                                                "meta",
-                                                "data"
+                                                "error"
                                             ],
                                             "properties": {
-                                                "meta": {
-                                                    "$ref": "#/components/schemas/OCSMeta"
-                                                },
-                                                "data": {}
+                                                "error": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {}
+                                                    }
+                                                }
                                             }
                                         }
-                                    }
+                                    ]
                                 }
                             }
                         }
@@ -1900,99 +2028,7 @@
                                     ],
                                     "properties": {
                                         "subscription": {
-                                            "type": "object",
-                                            "required": [
-                                                "id",
-                                                "url",
-                                                "subscribed",
-                                                "updated",
-                                                "title",
-                                                "author",
-                                                "description",
-                                                "image"
-                                            ],
-                                            "properties": {
-                                                "id": {
-                                                    "type": "integer",
-                                                    "format": "int64"
-                                                },
-                                                "url": {
-                                                    "type": "string"
-                                                },
-                                                "subscribed": {
-                                                    "type": "boolean"
-                                                },
-                                                "updated": {
-                                                    "type": "string"
-                                                },
-                                                "title": {
-                                                    "type": "string"
-                                                },
-                                                "author": {
-                                                    "type": "string"
-                                                },
-                                                "description": {
-                                                    "type": "string"
-                                                },
-                                                "image": {
-                                                    "type": "string"
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "Invalid request",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "required": [
-                                        "subscription"
-                                    ],
-                                    "properties": {
-                                        "subscription": {
-                                            "type": "object",
-                                            "required": [
-                                                "id",
-                                                "url",
-                                                "subscribed",
-                                                "updated",
-                                                "title",
-                                                "author",
-                                                "description",
-                                                "image"
-                                            ],
-                                            "properties": {
-                                                "id": {
-                                                    "type": "integer",
-                                                    "format": "int64"
-                                                },
-                                                "url": {
-                                                    "type": "string"
-                                                },
-                                                "subscribed": {
-                                                    "type": "boolean"
-                                                },
-                                                "updated": {
-                                                    "type": "string"
-                                                },
-                                                "title": {
-                                                    "type": "string"
-                                                },
-                                                "author": {
-                                                    "type": "string"
-                                                },
-                                                "description": {
-                                                    "type": "string"
-                                                },
-                                                "image": {
-                                                    "type": "string"
-                                                }
-                                            }
+                                            "$ref": "#/components/schemas/PodcastSubscription"
                                         }
                                     }
                                 }
@@ -2000,7 +2036,7 @@
                         }
                     },
                     "200": {
-                        "description": "Subscription updated",
+                        "description": "Already subscribed",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2010,44 +2046,25 @@
                                     ],
                                     "properties": {
                                         "subscription": {
-                                            "type": "object",
-                                            "required": [
-                                                "id",
-                                                "url",
-                                                "subscribed",
-                                                "updated",
-                                                "title",
-                                                "author",
-                                                "description",
-                                                "image"
-                                            ],
-                                            "properties": {
-                                                "id": {
-                                                    "type": "integer",
-                                                    "format": "int64"
-                                                },
-                                                "url": {
-                                                    "type": "string"
-                                                },
-                                                "subscribed": {
-                                                    "type": "boolean"
-                                                },
-                                                "updated": {
-                                                    "type": "string"
-                                                },
-                                                "title": {
-                                                    "type": "string"
-                                                },
-                                                "author": {
-                                                    "type": "string"
-                                                },
-                                                "description": {
-                                                    "type": "string"
-                                                },
-                                                "image": {
-                                                    "type": "string"
-                                                }
-                                            }
+                                            "$ref": "#/components/schemas/PodcastSubscription"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid URL, or the feed could not be read",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "error"
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
                                         }
                                     }
                                 }
@@ -2055,29 +2072,44 @@
                         }
                     },
                     "401": {
-                        "description": "Current user is not logged in",
+                        "description": "Not signed in",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "required": [
-                                        "ocs"
-                                    ],
-                                    "properties": {
-                                        "ocs": {
+                                    "anyOf": [
+                                        {
                                             "type": "object",
                                             "required": [
-                                                "meta",
-                                                "data"
+                                                "error"
                                             ],
                                             "properties": {
-                                                "meta": {
-                                                    "$ref": "#/components/schemas/OCSMeta"
-                                                },
-                                                "data": {}
+                                                "error": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {}
+                                                    }
+                                                }
                                             }
                                         }
-                                    }
+                                    ]
                                 }
                             }
                         }
@@ -2411,12 +2443,52 @@
                                     ],
                                     "properties": {
                                         "subscription": {
-                                            "type": "object",
-                                            "additionalProperties": {
-                                                "type": "object"
-                                            }
+                                            "$ref": "#/components/schemas/PodcastSubscription"
                                         }
                                     }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not signed in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "error"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {}
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
                                 }
                             }
                         }
@@ -2428,42 +2500,11 @@
                                 "schema": {
                                     "type": "object",
                                     "required": [
-                                        "subscription"
+                                        "error"
                                     ],
                                     "properties": {
-                                        "subscription": {
-                                            "type": "object",
-                                            "additionalProperties": {
-                                                "type": "object"
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Current user is not logged in",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "required": [
-                                        "ocs"
-                                    ],
-                                    "properties": {
-                                        "ocs": {
-                                            "type": "object",
-                                            "required": [
-                                                "meta",
-                                                "data"
-                                            ],
-                                            "properties": {
-                                                "meta": {
-                                                    "$ref": "#/components/schemas/OCSMeta"
-                                                },
-                                                "data": {}
-                                            }
+                                        "error": {
+                                            "type": "string"
                                         }
                                     }
                                 }
@@ -2772,7 +2813,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Episodes listed",
+                        "description": "Episodes listed, in the subscription's episode order",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2784,13 +2825,53 @@
                                         "episodes": {
                                             "type": "array",
                                             "items": {
-                                                "type": "object",
-                                                "additionalProperties": {
-                                                    "type": "object"
-                                                }
+                                                "$ref": "#/components/schemas/PodcastEpisode"
                                             }
                                         }
                                     }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not signed in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "error"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {}
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
                                 }
                             }
                         }
@@ -2802,45 +2883,124 @@
                                 "schema": {
                                     "type": "object",
                                     "required": [
-                                        "episodes"
+                                        "error"
                                     ],
                                     "properties": {
-                                        "episodes": {
-                                            "type": "array",
-                                            "items": {
-                                                "type": "object",
-                                                "additionalProperties": {
-                                                    "type": "object"
-                                                }
-                                            }
+                                        "error": {
+                                            "type": "string"
                                         }
                                     }
                                 }
                             }
                         }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/jukebox/api/podcasts/subscriptions/{id}/cover": {
+            "get": {
+                "operationId": "podcast-cover",
+                "summary": "Get a podcast's cover image",
+                "tags": [
+                    "podcast"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "the subscription ID",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The cover image",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
                     },
                     "401": {
-                        "description": "Current user is not logged in",
+                        "description": "Not signed in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "message"
+                                            ],
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {}
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such subscription, or it has no usable cover",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "required": [
-                                        "ocs"
+                                        "message"
                                     ],
                                     "properties": {
-                                        "ocs": {
-                                            "type": "object",
-                                            "required": [
-                                                "meta",
-                                                "data"
-                                            ],
-                                            "properties": {
-                                                "meta": {
-                                                    "$ref": "#/components/schemas/OCSMeta"
-                                                },
-                                                "data": {}
-                                            }
+                                        "message": {
+                                            "type": "string"
                                         }
                                     }
                                 }

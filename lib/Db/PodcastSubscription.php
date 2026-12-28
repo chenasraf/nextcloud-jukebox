@@ -24,7 +24,7 @@ use OCP\AppFramework\Db\Entity;
  * @method void setImage(?string $image)
  * @method bool getSubscribed()
  * @method void setSubscribed(bool $value)
- * @method \DateTimeInterface getUpdated()
+ * @method \DateTimeInterface|null getUpdated()
  * @method void setUpdated(\DateTimeInterface $dt)
  * @method string getEpisodeOrder()
  * @method void setEpisodeOrder(string $order)
