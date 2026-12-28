@@ -22,6 +22,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setCreated(int $created)
  * @method int getUpdated()
  * @method void setUpdated(int $updated)
+ * @method string|null getRules()
+ * @method void setRules(?string $json)
  * @method int getLastIndex()
  * @method void setLastIndex(int $index)
  */
@@ -33,6 +35,8 @@ class Playlist extends Entity {
 	protected int $updated = 0;
 	/** The item the listener last played, to carry on from */
 	protected int $lastIndex = 0;
+	/** A smart playlist's rules as JSON: it fills itself instead of holding chosen items */
+	protected ?string $rules = null;
 
 	public function __construct() {
 		$this->addType('userId', 'string');
@@ -41,5 +45,6 @@ class Playlist extends Entity {
 		$this->addType('created', 'integer');
 		$this->addType('updated', 'integer');
 		$this->addType('lastIndex', 'integer');
+		$this->addType('rules', 'string');
 	}
 }

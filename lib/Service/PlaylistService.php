@@ -10,6 +10,7 @@ namespace OCA\Jukebox\Service;
 use OCA\Jukebox\AppInfo\Application;
 use OCA\Jukebox\Db\PlaylistItem;
 use OCA\Jukebox\Db\PodcastEpisode;
+use OCA\Jukebox\Db\PodcastEpisodePlayMapper;
 use OCA\Jukebox\Db\RadioStation;
 use OCA\Jukebox\Db\Track;
 use OCA\Jukebox\Db\Video;
@@ -20,10 +21,14 @@ use OCP\IDBConnection;
  * Turns playlist items into the media they name, the way the player plays them.
  * Items whose media is gone (a deleted file, an unsubscribed podcast's episode
  * that was removed) are left out.
+ *
+ * @psalm-import-type SmartRules from SmartPlaylistRules
  */
 class PlaylistService {
 	public function __construct(
 		private IDBConnection $db,
+		private PodcastEpisodePlayMapper $plays,
+		private NextEpisodePicker $picker,
 	) {
 	}
 
@@ -53,6 +58,148 @@ class PlaylistService {
 	}
 
 	/**
+	 * What a smart playlist's rules pick out right now
+	 *
+	 * @param SmartRules $rules
+	 * @return list<array{itemId: int, type: string, media: array<string, mixed>}> Item ids are 0: the entries aren't stored
+	 */
+	public function evaluate(string $userId, array $rules): array {
+		$type = $rules['type'];
+		$ids = $type === 'podcast' ? $this->matchingEpisodes($userId, $rules) : $this->matchingFiles($userId, $rules);
+		$found = $this->lookUp($userId, $type, array_map('strval', $ids));
+		$items = [];
+		foreach ($ids as $id) {
+			$media = $found[$id] ?? null;
+			if ($media !== null) {
+				$items[] = ['itemId' => 0, 'type' => $type, 'media' => $media];
+			}
+		}
+		return $items;
+	}
+
+	/**
+	 * Songs or videos matching the rules, in the rules' order
+	 *
+	 * @param SmartRules $rules
+	 * @return list<int>
+	 */
+	private function matchingFiles(string $userId, array $rules): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id')
+			->from(Application::tableName($rules['type'] === 'video' ? 'videos' : 'music'))
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
+		if ($rules['genre'] !== null) {
+			$qb->andWhere($qb->expr()->iLike('genre', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($rules['genre']) . '%')));
+		}
+		if ($rules['artist'] !== null) {
+			$like = $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($rules['artist']) . '%');
+			$qb->andWhere($qb->expr()->orX($qb->expr()->iLike('artist', $like), $qb->expr()->iLike('album_artist', $like)));
+		}
+		if ($rules['yearFrom'] !== null) {
+			$qb->andWhere($qb->expr()->gte('year', $qb->createNamedParameter($rules['yearFrom'], IQueryBuilder::PARAM_INT)));
+		}
+		if ($rules['yearTo'] !== null) {
+			$qb->andWhere($qb->expr()->lte('year', $qb->createNamedParameter($rules['yearTo'], IQueryBuilder::PARAM_INT)));
+		}
+		if ($rules['addedWithinDays'] !== null) {
+			$qb->andWhere($qb->expr()->gte('mtime', $qb->createNamedParameter(time() - $rules['addedWithinDays'] * 86400, IQueryBuilder::PARAM_INT)));
+		}
+		$this->order($qb, $rules, 'mtime', 'title');
+		return $this->ids($qb, $rules);
+	}
+
+	/**
+	 * Episodes of subscribed podcasts matching the rules, in the rules' order
+	 *
+	 * @param SmartRules $rules
+	 * @return list<int>
+	 */
+	private function matchingEpisodes(string $userId, array $rules): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('e.id', 'e.guid', 'e.duration')
+			->from(Application::tableName('podcast_eps'), 'e')
+			->innerJoin('e', Application::tableName('podcast_subs'), 's', $qb->expr()->eq('s.id', 'e.subscription_id'))
+			->where($qb->expr()->eq('e.user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->eq('s.subscribed', $qb->createNamedParameter(true, IQueryBuilder::PARAM_BOOL)));
+		if ($rules['addedWithinDays'] !== null) {
+			// Dates are compared as text, which sorts the same as the dates
+			$since = gmdate('Y-m-d H:i:s', time() - $rules['addedWithinDays'] * 86400);
+			$qb->andWhere($qb->expr()->gte('e.pub_date', $qb->createNamedParameter($since)));
+		}
+		$this->order($qb, $rules, 'e.pub_date', 'e.title');
+		$ids = $this->ids($qb, $rules, $rules['unplayedOnly'] ? 5 : 1);
+		if (!$rules['unplayedOnly'] || $ids === []) {
+			return array_slice($ids, 0, $rules['limit']);
+		}
+		// Played is worked out from listening history, as everywhere else
+		$episodes = $this->lookUpEpisodes($userId, $ids);
+		$plays = $this->plays->findLatestPlays($userId, array_values(array_filter(array_map(fn (PodcastEpisode $e) => (string)$e->getGuid(), $episodes))));
+		$unplayed = [];
+		foreach ($ids as $id) {
+			$episode = $episodes[$id] ?? null;
+			$play = $episode !== null ? ($plays[(string)$episode->getGuid()] ?? null) : null;
+			if ($episode !== null && ($play === null || !$this->picker->isFinished($episode, $play))) {
+				$unplayed[] = $id;
+			}
+		}
+		return array_slice($unplayed, 0, $rules['limit']);
+	}
+
+	/**
+	 * @param SmartRules $rules
+	 */
+	private function order(IQueryBuilder $qb, array $rules, string $dateColumn, string $titleColumn): void {
+		match ($rules['sort']) {
+			'title' => $qb->orderBy($titleColumn, 'ASC'),
+			// Random picks are shuffled once the matches are in
+			'random' => $qb->orderBy($dateColumn, 'DESC'),
+			default => $qb->orderBy($dateColumn, 'DESC'),
+		};
+	}
+
+	/**
+	 * @param SmartRules $rules
+	 * @param int $factor How many more than the limit to fetch, for filtering afterwards
+	 * @return list<int>
+	 */
+	private function ids(IQueryBuilder $qb, array $rules, int $factor = 1): array {
+		// A random pick draws from a wide pool, not just the newest
+		$qb->setMaxResults($rules['sort'] === 'random' ? 5000 : $rules['limit'] * $factor);
+		$result = $qb->executeQuery();
+		$ids = [];
+		while (($row = $result->fetch()) !== false) {
+			$ids[] = (int)$row['id'];
+		}
+		$result->closeCursor();
+		if ($rules['sort'] === 'random') {
+			shuffle($ids);
+			$ids = array_slice($ids, 0, $rules['limit'] * $factor);
+		}
+		return $ids;
+	}
+
+	/**
+	 * @param list<int> $ids
+	 * @return array<int, PodcastEpisode>
+	 */
+	private function lookUpEpisodes(string $userId, array $ids): array {
+		$episodes = [];
+		foreach (array_chunk($ids, 500) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('*')
+				->from(Application::tableName('podcast_eps'))
+				->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+				->andWhere($qb->expr()->in('id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			$result = $qb->executeQuery();
+			while (($row = $result->fetch()) !== false) {
+				$episodes[(int)$row['id']] = PodcastEpisode::fromRow($row);
+			}
+			$result->closeCursor();
+		}
+		return $episodes;
+	}
+
+	/**
 	 * Whether the user has this media, so only real things go in a playlist
 	 */
 	public function exists(string $userId, string $type, string $id): bool {
@@ -61,7 +208,7 @@ class PlaylistService {
 
 	/**
 	 * @param list<string> $ids
-	 * @return array<string, array<string, mixed>> Media JSON by id
+	 * @return array<array-key, array<string, mixed>> Media JSON by id (numeric ids come back as int keys)
 	 */
 	private function lookUp(string $userId, string $type, array $ids): array {
 		/** @var array{0: string, 1: string, 2: class-string<Track|PodcastEpisode|Video|RadioStation>}|null $spec */

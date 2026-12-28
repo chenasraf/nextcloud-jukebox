@@ -13,6 +13,7 @@ use OCA\Jukebox\Db\PlaylistItemMapper;
 use OCA\Jukebox\Db\PlaylistMapper;
 use OCA\Jukebox\ResponseDefinitions;
 use OCA\Jukebox\Service\PlaylistService;
+use OCA\Jukebox\Service\SmartPlaylistRules;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -25,6 +26,7 @@ use OCP\IUserSession;
 /**
  * @psalm-api The router calls the actions
  * @psalm-import-type JukeboxPlaylistSummary from ResponseDefinitions
+ * @psalm-import-type SmartRules from SmartPlaylistRules
  */
 class PlaylistController extends OCSController {
 	private const MAX_NAME = 255;
@@ -69,6 +71,7 @@ class PlaylistController extends OCSController {
 	 *
 	 * @param string $name What to call it
 	 * @param list<array{type: string, id: string|int}> $items Things to put in it right away
+	 * @param array<string, mixed>|null $rules Make it a smart playlist that fills itself: type (track, podcast, video), genre, artist, yearFrom, yearTo, addedWithinDays, unplayedOnly, sort (newest, title, random), limit
 	 * @return JSONResponse<Http::STATUS_CREATED, array{playlist: JukeboxPlaylistSummary}, array{}>|JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED, array{error: string}, array{}>
 	 *
 	 * 201: Made
@@ -77,7 +80,7 @@ class PlaylistController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'POST', url: '/api/playlists')]
-	public function create(string $name, array $items = []): JSONResponse {
+	public function create(string $name, array $items = [], ?array $rules = null): JSONResponse {
 		$userId = $this->userId();
 		if ($userId === null) {
 			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
@@ -91,8 +94,11 @@ class PlaylistController extends OCSController {
 		$playlist->setName($name);
 		$playlist->setCreated(time());
 		$playlist->setUpdated(time());
+		if ($rules !== null) {
+			$playlist->setRules((string)json_encode(SmartPlaylistRules::clean($rules)));
+		}
 		$this->playlists->insert($playlist);
-		$added = $this->addAll($userId, $playlist, $items);
+		$added = $rules === null ? $this->addAll($userId, $playlist, $items) : count($this->service->evaluate($userId, $this->rulesOf($playlist) ?? SmartPlaylistRules::clean([])));
 		return new JSONResponse(['playlist' => $this->summary($playlist, $added)], Http::STATUS_CREATED);
 	}
 
@@ -117,7 +123,10 @@ class PlaylistController extends OCSController {
 		if ($playlist === null) {
 			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
 		}
-		$items = $this->service->resolve($userId, $this->items->findForPlaylist($id));
+		$rules = $this->rulesOf($playlist);
+		$items = $rules !== null
+			? $this->service->evaluate($userId, $rules)
+			: $this->service->resolve($userId, $this->items->findForPlaylist($id));
 		return new JSONResponse(['playlist' => $this->summary($playlist, count($items)), 'items' => $items]);
 	}
 
@@ -128,6 +137,7 @@ class PlaylistController extends OCSController {
 	 * @param string|null $name A new name
 	 * @param string|null $description A new description; empty clears it
 	 * @param int|null $lastIndex The item last played, to carry on from
+	 * @param array<string, mixed>|null $rules A smart playlist's new rules
 	 * @return JSONResponse<Http::STATUS_OK, array{playlist: JukeboxPlaylistSummary}, array{}>|JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
 	 *
 	 * 200: Saved
@@ -137,7 +147,7 @@ class PlaylistController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'PUT', url: '/api/playlists/{id}')]
-	public function update(int $id, ?string $name = null, ?string $description = null, ?int $lastIndex = null): JSONResponse {
+	public function update(int $id, ?string $name = null, ?string $description = null, ?int $lastIndex = null, ?array $rules = null): JSONResponse {
 		$userId = $this->userId();
 		if ($userId === null) {
 			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
@@ -161,6 +171,10 @@ class PlaylistController extends OCSController {
 		}
 		if ($lastIndex !== null) {
 			$playlist->setLastIndex(max(0, $lastIndex));
+		}
+		if ($rules !== null && $playlist->getRules() !== null) {
+			$playlist->setRules((string)json_encode(SmartPlaylistRules::clean($rules)));
+			$playlist->setUpdated(time());
 		}
 		$this->playlists->update($playlist);
 		return new JSONResponse(['playlist' => $this->summary($playlist, $this->items->countFor([$id])[$id] ?? 0)]);
@@ -197,9 +211,10 @@ class PlaylistController extends OCSController {
 	 *
 	 * @param int $id Playlist ID
 	 * @param list<array{type: string, id: string|int}> $items Each by type (track, podcast, video, radio) and id (a station's Radio Browser UUID)
-	 * @return JSONResponse<Http::STATUS_OK, array{added: int, playlist: JukeboxPlaylistSummary}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
+	 * @return JSONResponse<Http::STATUS_OK, array{added: int, playlist: JukeboxPlaylistSummary}, array{}>|JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
 	 *
 	 * 200: Added; things that aren't in your library are skipped
+	 * 400: It's a smart playlist
 	 * 401: Not signed in
 	 * 404: No such playlist
 	 */
@@ -213,6 +228,9 @@ class PlaylistController extends OCSController {
 		$playlist = $this->playlists->findOne($userId, $id);
 		if ($playlist === null) {
 			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+		if ($playlist->getRules() !== null) {
+			return new JSONResponse(['error' => 'A smart playlist fills itself'], Http::STATUS_BAD_REQUEST);
 		}
 		$added = $this->addAll($userId, $playlist, $items);
 		return new JSONResponse([
@@ -352,7 +370,21 @@ class PlaylistController extends OCSController {
 			'items' => $items,
 			'updated' => $playlist->getUpdated(),
 			'lastIndex' => $playlist->getLastIndex(),
+			'rules' => $this->rulesOf($playlist),
 		];
+	}
+
+	/**
+	 * @return SmartRules|null Null for a playlist of chosen items
+	 */
+	private function rulesOf(Playlist $playlist): ?array {
+		$json = $playlist->getRules();
+		if ($json === null) {
+			return null;
+		}
+		/** @var mixed $decoded */
+		$decoded = json_decode($json, true);
+		return SmartPlaylistRules::clean(is_array($decoded) ? $decoded : []);
 	}
 
 	private static function cleanName(string $name): string {

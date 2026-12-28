@@ -43,6 +43,7 @@ namespace OCA\Jukebox;
  *   items: int,
  *   updated: int,
  *   lastIndex: int,
+ *   rules: ?array<string, mixed>,
  * }
  *
  * @psalm-type JukeboxSearchResult = array{

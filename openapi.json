@@ -175,7 +175,8 @@
                     "description",
                     "items",
                     "updated",
-                    "lastIndex"
+                    "lastIndex",
+                    "rules"
                 ],
                 "properties": {
                     "id": {
@@ -200,6 +201,13 @@
                     "lastIndex": {
                         "type": "integer",
                         "format": "int64"
+                    },
+                    "rules": {
+                        "type": "object",
+                        "nullable": true,
+                        "additionalProperties": {
+                            "type": "object"
+                        }
                     }
                 }
             },
@@ -3004,6 +3012,15 @@
                                                 }
                                             }
                                         }
+                                    },
+                                    "rules": {
+                                        "type": "object",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Make it a smart playlist that fills itself: type (track, podcast, video), genre, artist, yearFrom, yearTo, addedWithinDays, unplayedOnly, sort (newest, title, random), limit",
+                                        "additionalProperties": {
+                                            "type": "object"
+                                        }
                                     }
                                 }
                             }
@@ -3290,6 +3307,15 @@
                                         "nullable": true,
                                         "default": null,
                                         "description": "The item last played, to carry on from"
+                                    },
+                                    "rules": {
+                                        "type": "object",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "A smart playlist's new rules",
+                                        "additionalProperties": {
+                                            "type": "object"
+                                        }
                                     }
                                 }
                             }
@@ -3634,6 +3660,24 @@
                                         },
                                         "playlist": {
                                             "$ref": "#/components/schemas/PlaylistSummary"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "It's a smart playlist",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "error"
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
                                         }
                                     }
                                 }

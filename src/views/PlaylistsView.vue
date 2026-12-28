@@ -14,7 +14,13 @@
         <template #icon><Plus :size="20" /></template>
         {{ t('jukebox', 'Create') }}
       </NcButton>
+      <NcButton variant="secondary" @click="smartOpen = true">
+        <template #icon><AutoFix :size="20" /></template>
+        {{ t('jukebox', 'New smart playlist') }}
+      </NcButton>
     </form>
+
+    <SmartRulesDialog v-if="smartOpen" @save="createSmart" @close="smartOpen = false" />
 
     <ul v-if="playlists.length" class="playlist-list">
       <NcListItem
@@ -23,8 +29,17 @@
         :name="playlist.name"
         :bold="false"
         :to="`/playlists/${playlist.id}`">
-        <template #icon><PlaylistMusic :size="32" /></template>
-        <template #subname>{{ n('jukebox', '%n item', '%n items', playlist.items) }}</template>
+        <template #icon>
+          <AutoFix v-if="playlist.rules" :size="32" />
+          <PlaylistMusic v-else :size="32" />
+        </template>
+        <template #subname>
+          {{
+            playlist.rules
+              ? t('jukebox', 'Smart playlist')
+              : n('jukebox', '%n item', '%n items', playlist.items)
+          }}
+        </template>
       </NcListItem>
     </ul>
 
@@ -55,12 +70,24 @@
   import Plus from '@icons/Plus.vue'
   import { axios } from '@/axios'
   import { useLoader } from '@/composables/useLoader'
-  import type { PlaylistSummary } from '@/models/media'
+  import type { PlaylistSummary, SmartRules } from '@/models/media'
+  import AutoFix from '@icons/AutoFix.vue'
+  import SmartRulesDialog from '@/components/media/SmartRulesDialog.vue'
   import Page from '@/components/Page.vue'
 
   export default defineComponent({
     name: 'PlaylistsView',
-    components: { Page, NcButton, NcEmptyContent, NcListItem, NcTextField, PlaylistMusic, Plus },
+    components: {
+      AutoFix,
+      SmartRulesDialog,
+      Page,
+      NcButton,
+      NcEmptyContent,
+      NcListItem,
+      NcTextField,
+      PlaylistMusic,
+      Plus,
+    },
     setup() {
       const router = useRouter()
       const playlists = ref<PlaylistSummary[]>([])
@@ -88,7 +115,19 @@
         }
       }
 
-      return { playlists, loader, newName, creating, create, n, t }
+      const smartOpen = ref(false)
+      const createSmart = async (rules: SmartRules, name: string) => {
+        try {
+          const res = await axios.post('/playlists', { name, rules })
+          smartOpen.value = false
+          router.push(`/playlists/${res.data.playlist.id}`)
+        } catch (err) {
+          console.error('Failed to create smart playlist:', err)
+          showError(t('jukebox', 'Couldn’t create the playlist'))
+        }
+      }
+
+      return { playlists, loader, newName, creating, create, smartOpen, createSmart, n, t }
     },
   })
 </script>

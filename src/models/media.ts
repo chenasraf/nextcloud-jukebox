@@ -115,6 +115,20 @@ export interface PlaylistSummary {
   updated: number
   /** The item last played, to carry on from */
   lastIndex: number
+  /** A smart playlist's rules; null for one of chosen items */
+  rules: SmartRules | null
+}
+
+export interface SmartRules {
+  type: 'track' | 'podcast' | 'video'
+  genre: string | null
+  artist: string | null
+  yearFrom: number | null
+  yearTo: number | null
+  addedWithinDays: number | null
+  unplayedOnly: boolean
+  sort: 'newest' | 'title' | 'random'
+  limit: number
 }
 
 export interface PlaylistEntry {

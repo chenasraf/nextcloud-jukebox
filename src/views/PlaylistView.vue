@@ -18,6 +18,10 @@
       </NcButton>
       <span class="muted">{{ n('jukebox', '%n item', '%n items', entries.length) }}</span>
       <NcActions :aria-label="t('jukebox', 'Playlist actions')">
+        <NcActionButton v-if="playlist.rules" close-after-click @click="editingRules = true">
+          <template #icon><AutoFix :size="20" /></template>
+          {{ t('jukebox', 'Edit rules') }}
+        </NcActionButton>
         <NcActionButton close-after-click @click="rename">
           <template #icon><Pencil :size="20" /></template>
           {{ t('jukebox', 'Rename') }}
@@ -28,6 +32,11 @@
         </NcActionButton>
       </NcActions>
     </div>
+
+    <p v-if="playlist?.rules" class="rules-summary">
+      <AutoFix :size="16" />
+      {{ rulesSummary }}
+    </p>
 
     <ol v-if="entries.length" class="entries">
       <!-- The position is in the key: the list item doesn't redraw its number when only moved -->
@@ -43,7 +52,7 @@
           <component :is="iconFor(entry)" :size="24" />
         </template>
         <template #subname>{{ entrySubtitle(entry) }}</template>
-        <template #actions>
+        <template v-if="!playlist?.rules" #actions>
           <NcActionButton v-if="index > 0" @click.stop="move(index, -1)">
             <template #icon><ArrowUp :size="20" /></template>
             {{ t('jukebox', 'Move up') }}
@@ -60,6 +69,13 @@
       </NcListItem>
     </ol>
 
+    <NcEmptyContent
+      v-else-if="playlist"
+      :name="t('jukebox', 'Nothing here yet')"
+      :description="t('jukebox', 'Use “Add to playlist…” on any song, episode, video or station.')">
+      <template #icon><PlaylistMusic /></template>
+    </NcEmptyContent>
+
     <NcDialog
       v-if="renaming !== null"
       :name="t('jukebox', 'Rename playlist')"
@@ -72,12 +88,11 @@
         @keydown.enter.prevent="saveName" />
     </NcDialog>
 
-    <NcEmptyContent
-      v-else-if="playlist"
-      :name="t('jukebox', 'Nothing here yet')"
-      :description="t('jukebox', 'Use “Add to playlist…” on any song, episode, video or station.')">
-      <template #icon><PlaylistMusic /></template>
-    </NcEmptyContent>
+    <SmartRulesDialog
+      v-if="editingRules && playlist?.rules"
+      :initial="playlist.rules"
+      @save="saveRules"
+      @close="editingRules = false" />
   </Page>
 </template>
 
@@ -107,7 +122,9 @@
   import { axios } from '@/axios'
   import { useLoader } from '@/composables/useLoader'
   import playback, { type Playable } from '@/composables/usePlayback'
-  import type { PlaylistEntry, PlaylistSummary } from '@/models/media'
+  import type { PlaylistEntry, PlaylistSummary, SmartRules } from '@/models/media'
+  import AutoFix from '@icons/AutoFix.vue'
+  import SmartRulesDialog from '@/components/media/SmartRulesDialog.vue'
   import { formatDuration } from '@/utils/time'
   import Page from '@/components/Page.vue'
 
@@ -130,6 +147,8 @@
       NcButton,
       NcEmptyContent,
       NcListItem,
+      AutoFix,
+      SmartRulesDialog,
       NcDialog,
       NcTextField,
       ArrowDown,
@@ -260,7 +279,50 @@
         }
       }
 
+      const editingRules = ref(false)
+      const saveRules = async (rules: SmartRules) => {
+        try {
+          await axios.put(`/playlists/${id}`, { rules })
+          editingRules.value = false
+          await loader.reload()
+        } catch (err) {
+          console.error('Failed to save smart playlist rules:', err)
+          showError(t('jukebox', 'Couldn’t save the rules'))
+        }
+      }
+      // The rules in a sentence of parts: "Songs · genre “rock” · added in the last 30 days · newest first"
+      const rulesSummary = computed(() => {
+        const r = playlist.value?.rules
+        if (!r) return ''
+        const kind = {
+          track: t('jukebox', 'Songs'),
+          podcast: t('jukebox', 'Podcast episodes'),
+          video: t('jukebox', 'Videos'),
+        }[r.type]
+        const order = {
+          newest: t('jukebox', 'newest first'),
+          title: t('jukebox', 'by title'),
+          random: t('jukebox', 'shuffled'),
+        }[r.sort]
+        return [
+          kind,
+          r.genre && t('jukebox', 'genre “{genre}”', { genre: r.genre }, { escape: false }),
+          r.artist && t('jukebox', 'artist “{artist}”', { artist: r.artist }, { escape: false }),
+          (r.yearFrom || r.yearTo) && [r.yearFrom ?? '…', r.yearTo ?? '…'].join('–'),
+          r.addedWithinDays &&
+            n('jukebox', 'from the last day', 'from the last %n days', r.addedWithinDays),
+          r.unplayedOnly && t('jukebox', 'unplayed'),
+          order,
+          n('jukebox', 'at most %n', 'at most %n', r.limit),
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      })
+
       return {
+        editingRules,
+        saveRules,
+        rulesSummary,
         playlist,
         entries,
         resumeIndex,
@@ -307,5 +369,13 @@
     color: var(--color-text-maxcontrast);
     margin-inline-end: 0.5rem;
     font-variant-numeric: tabular-nums;
+  }
+
+  .rules-summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--color-text-maxcontrast);
+    margin-bottom: 1rem;
   }
 </style>

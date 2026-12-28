@@ -65,7 +65,8 @@
         loading.value = true
         try {
           const res = await axios.get('/playlists')
-          playlists.value = res.data.playlists
+          // A smart playlist fills itself from its rules
+          playlists.value = res.data.playlists.filter((p: PlaylistSummary) => !p.rules)
         } catch (err) {
           console.error('Failed to load playlists:', err)
         } finally {
