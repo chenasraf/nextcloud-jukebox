@@ -15,6 +15,21 @@
       </div>
     </div>
 
+    <div v-if="podcast" class="episode-order">
+      <NcCheckboxRadioSwitch
+        v-for="option in orderOptions"
+        :key="option.value"
+        :model-value="podcast.episode_order"
+        :value="option.value"
+        name="episode-order"
+        type="radio"
+        button-variant
+        button-variant-grouped="horizontal"
+        @update:model-value="setOrder(option.value)">
+        {{ option.label }}
+      </NcCheckboxRadioSwitch>
+    </div>
+
     <div v-if="episodes.length">
       <PodcastEpisodeListItem
         v-for="ep in episodes"
@@ -27,19 +42,28 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, ref, onMounted, computed } from 'vue'
+  import { defineComponent, ref, onMounted } from 'vue'
   import { useRoute } from 'vue-router'
+  import { t } from '@nextcloud/l10n'
+  import { showError } from '@nextcloud/dialogs'
+  import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
   import { axios } from '@/axios'
   import Page from '@/components/Page.vue'
   import PodcastEpisodeListItem from '@/components/media/PodcastEpisodeListItem.vue'
   import Podcast from '@icons/Podcast.vue'
   import playback, { podcastEpisodeToPlayable } from '@/composables/usePlayback'
-  import type { PodcastSubscription, PodcastEpisode } from '@/models/media'
+  import type { EpisodeOrder, PodcastSubscription, PodcastEpisode } from '@/models/media'
   import { htmlToText } from '@/utils/text'
+
+  const byDate = (order: EpisodeOrder) => (a: PodcastEpisode, b: PodcastEpisode) => {
+    const diff = new Date(a.pub_date || 0).getTime() - new Date(b.pub_date || 0).getTime()
+    return order === 'oldest' ? diff : -diff
+  }
 
   export default defineComponent({
     name: 'PodcastView',
     components: {
+      NcCheckboxRadioSwitch,
       Page,
       PodcastEpisodeListItem,
       Podcast,
@@ -51,6 +75,11 @@
       const isLoading = ref(true)
       const { overwriteQueue } = playback
 
+      const orderOptions: { value: EpisodeOrder; label: string }[] = [
+        { value: 'newest', label: t('jukebox', 'Newest first') },
+        { value: 'oldest', label: t('jukebox', 'Oldest first') },
+      ]
+
       onMounted(async () => {
         const id = decodeURIComponent(route.params.id as string)
 
@@ -59,11 +88,9 @@
           podcast.value = res.data.subscription
 
           const epRes = await axios.get(`/podcasts/subscriptions/${id}/episodes`)
-          episodes.value = (epRes.data.episodes as PodcastEpisode[]).sort((a, b) => {
-            const aDate = new Date(a.pub_date || 0).getTime()
-            const bDate = new Date(b.pub_date || 0).getTime()
-            return bDate - aDate
-          })
+          episodes.value = (epRes.data.episodes as PodcastEpisode[]).sort(
+            byDate(podcast.value?.episode_order ?? 'newest'),
+          )
         } catch (err) {
           console.error('Failed to load podcast view:', err)
         } finally {
@@ -71,17 +98,34 @@
         }
       })
 
-      const handlePlay = (episode: PodcastEpisode) => {
-        const index = episodes.value.findIndex((e) => e.id === episode.id)
-        if (index !== -1) {
-          overwriteQueue([podcastEpisodeToPlayable(episode)], index)
+      const setOrder = async (order: EpisodeOrder) => {
+        const current = podcast.value
+        if (!current || current.episode_order === order) {
+          return
         }
+        const previous = current.episode_order
+        current.episode_order = order
+        episodes.value = [...episodes.value].sort(byDate(order))
+        try {
+          await axios.put(`/podcasts/subscriptions/${current.id}`, { episodeOrder: order })
+        } catch (err) {
+          console.error('Failed to save episode order:', err)
+          current.episode_order = previous
+          episodes.value = [...episodes.value].sort(byDate(previous))
+          showError(t('jukebox', 'Could not save the episode order'))
+        }
+      }
+
+      const handlePlay = (episode: PodcastEpisode) => {
+        overwriteQueue([podcastEpisodeToPlayable(episode)], 0)
       }
 
       return {
         podcast,
         episodes,
         isLoading,
+        orderOptions,
+        setOrder,
         handlePlay,
         htmlToText,
       }
@@ -90,6 +134,11 @@
 </script>
 
 <style scoped lang="scss">
+  .episode-order {
+    display: flex;
+    margin-bottom: 1em;
+  }
+
   .podcast-info {
     display: flex;
     align-items: center;

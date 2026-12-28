@@ -34,7 +34,11 @@ export interface PodcastSubscription {
   image: string | null
   subscribed: boolean
   updated: string
+  episode_order: EpisodeOrder
 }
+
+/** The order a podcast's episodes are listed in, which also decides its next episode */
+export type EpisodeOrder = 'newest' | 'oldest'
 
 export interface PodcastEpisode {
   id: number

@@ -8,7 +8,6 @@ declare(strict_types=1);
 namespace OCA\Jukebox\Db;
 
 use OCA\Jukebox\AppInfo\Application;
-use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\QBMapper;
 use OCP\IDBConnection;
 use Psr\Log\LoggerInterface;
@@ -85,19 +84,30 @@ class PodcastEpisodePlayMapper extends QBMapper {
 	 * @return PodcastEpisodePlay|null
 	 */
 	public function findLatestPlay(string $userId, string $guid): ?PodcastEpisodePlay {
-		$qb = $this->db->getQueryBuilder();
-		$qb->select('*')
-			->from($this->getTableName())
-			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
-			->andWhere($qb->expr()->eq('episode_guid', $qb->createNamedParameter($guid)))
-			->orderBy('timestamp', 'DESC')
-			->setMaxResults(1);
+		return $this->findLatestPlays($userId, [$guid])[$guid] ?? null;
+	}
 
-		try {
-			return $this->findEntity($qb);
-		} catch (DoesNotExistException) {
-			return null;
+	/**
+	 * The latest play of each episode, for many episodes in a few queries.
+	 *
+	 * @param list<string> $guids
+	 * @return array<string, PodcastEpisodePlay> By episode GUID; episodes never played are absent
+	 */
+	public function findLatestPlays(string $userId, array $guids): array {
+		$latest = [];
+		foreach (array_chunk(array_values(array_unique($guids)), 1000) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('*')
+				->from($this->getTableName())
+				->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+				->andWhere($qb->expr()->in('episode_guid', $qb->createNamedParameter($chunk, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_STR_ARRAY)))
+				->orderBy('timestamp', 'ASC')
+				->addOrderBy('id', 'ASC');
+			foreach ($this->findEntities($qb) as $play) {
+				$latest[$play->getEpisodeGuid()] = $play;
+			}
 		}
+		return $latest;
 	}
 
 	/**

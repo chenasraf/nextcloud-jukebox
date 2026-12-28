@@ -15,6 +15,7 @@ use OCA\Jukebox\Db\PodcastEpisodePlayMapper;
 use OCA\Jukebox\Db\PodcastSubscription;
 use OCA\Jukebox\Db\PodcastSubscriptionMapper;
 use OCA\Jukebox\Http\RangedFileResponse;
+use OCA\Jukebox\Service\NextEpisodePicker;
 use OCA\Jukebox\Service\PodcastFeedParserService;
 use OCA\Jukebox\Service\SettingsService;
 use OCP\AppFramework\Http;
@@ -29,18 +30,19 @@ use OCP\Files\File;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
-use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
+/**
+ * @psalm-api The router calls the actions, so psalm sees no caller for them or the code they reach
+ */
 class PodcastController extends OCSController {
 	public function __construct(
 		string $appName,
 		IRequest $request,
 		private SettingsService $settings,
-		private IL10N $l,
 		private LoggerInterface $logger,
 		private IUserSession $userSession,
 		private PodcastSubscriptionMapper $subMapper,
@@ -50,6 +52,7 @@ class PodcastController extends OCSController {
 		private IJobList $jobList,
 		private IRootFolder $rootFolder,
 		private IMimeTypeDetector $mimeTypeDetector,
+		private NextEpisodePicker $nextEpisodePicker,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -192,6 +195,42 @@ class PodcastController extends OCSController {
 	}
 
 	/**
+	 * Set the order a podcast's episodes are listed and played in
+	 *
+	 * @param int $id the subscription ID
+	 * @param string $episodeOrder `newest` (newest first) or `oldest` (oldest first)
+	 * @return JSONResponse<Http::STATUS_OK, array{episode_order: string}, array{}>
+	 *                                                                              |JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
+	 *
+	 * 200: Order saved
+	 * 400: Unknown order
+	 * 401: Not signed in
+	 * 404: No such subscription for this user
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'PUT', url: '/api/podcasts/subscriptions/{id}')]
+	public function updateSubscription(int $id, string $episodeOrder): JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
+		}
+		if (!in_array($episodeOrder, PodcastSubscription::ORDERS, true)) {
+			return new JSONResponse(['error' => 'Unknown order'], Http::STATUS_BAD_REQUEST);
+		}
+
+		try {
+			$subscription = $this->subMapper->find($user->getUID(), $id);
+		} catch (\OCP\AppFramework\Db\DoesNotExistException) {
+			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+
+		$subscription->setEpisodeOrder($episodeOrder);
+		$this->subMapper->update($subscription);
+
+		return new JSONResponse(['episode_order' => $episodeOrder], Http::STATUS_OK);
+	}
+
+	/**
 	 * Track a podcast playback action
 	 *
 	 * @param int $id Episode ID
@@ -273,37 +312,25 @@ class PodcastController extends OCSController {
 		$results = [];
 
 		foreach ($subs as $sub) {
-			$episodes = $this->epMapper->findBySubscription($userId, $sub->getId());
-
-			usort($episodes, fn (PodcastEpisode $a, PodcastEpisode $b)
-				=> ($a->getPubDate()?->getTimestamp() ?? 0) <=> ($b->getPubDate()?->getTimestamp() ?? 0)
+			$episodes = array_values($this->epMapper->findBySubscription($userId, $sub->getId()));
+			$plays = $this->playMapper->findLatestPlays(
+				$userId,
+				array_map(fn (PodcastEpisode $ep) => (string)$ep->getGuid(), $episodes),
 			);
-
-			foreach ($episodes as $ep) {
-				$duration = $ep->getDuration();
-				if (!$duration || $duration < 60) {
-					continue; // skip if no valid duration
-				}
-
-				$play = $this->playMapper->findLatestPlay($userId, (string)$ep->getGuid());
-				$progress = $play && $play->getPosition() !== null
-					? ($play->getPosition() / $duration)
-					: 0;
-
-				if ($progress < 0.98) {
-					$results[] = [
-						'id' => $ep->getId(),
-						'title' => $ep->getTitle(),
-						'guid' => $ep->getGuid(),
-						'pub_date' => $ep->getPubDate()?->format(DATE_ATOM),
-						'duration' => $duration,
-						'media_url' => $ep->getMediaUrl(),
-						'description' => $ep->getDescription(),
-						'subscription_id' => $ep->getSubscriptionId(),
-					];
-					break; // only the first unfinished one per subscription
-				}
+			$ep = $this->nextEpisodePicker->pick($episodes, $plays, $sub->getEpisodeOrder());
+			if ($ep === null) {
+				continue;
 			}
+			$results[] = [
+				'id' => $ep->getId(),
+				'title' => $ep->getTitle(),
+				'guid' => $ep->getGuid(),
+				'pub_date' => $ep->getPubDate()?->format(DATE_ATOM),
+				'duration' => $ep->getDuration(),
+				'media_url' => $ep->getMediaUrl(),
+				'description' => $ep->getDescription(),
+				'subscription_id' => $ep->getSubscriptionId(),
+			];
 		}
 
 		return new JSONResponse(['episodes' => $results], Http::STATUS_OK);
@@ -368,8 +395,9 @@ class PodcastController extends OCSController {
 
 		$episodes = $this->epMapper->findBySubscription($user->getUID(), $id);
 
-		usort($episodes, fn ($a, $b)
-			=> ($b->getPubDate()?->getTimestamp() ?? 0) <=> ($a->getPubDate()?->getTimestamp() ?? 0)
+		$direction = $sub->getEpisodeOrder() === PodcastSubscription::ORDER_OLDEST ? 1 : -1;
+		usort($episodes, fn (PodcastEpisode $a, PodcastEpisode $b)
+			=> $direction * (($a->getPubDate()?->getTimestamp() ?? 0) <=> ($b->getPubDate()?->getTimestamp() ?? 0))
 		);
 
 		return new JSONResponse([

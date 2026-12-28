@@ -26,8 +26,14 @@ use OCP\AppFramework\Db\Entity;
  * @method void setSubscribed(bool $value)
  * @method \DateTimeInterface getUpdated()
  * @method void setUpdated(\DateTimeInterface $dt)
+ * @method string getEpisodeOrder()
+ * @method void setEpisodeOrder(string $order)
  */
 class PodcastSubscription extends Entity implements JsonSerializable {
+	public const ORDER_NEWEST = 'newest';
+	public const ORDER_OLDEST = 'oldest';
+	public const ORDERS = [self::ORDER_NEWEST, self::ORDER_OLDEST];
+
 	protected ?int $subscriptionId = null;
 	protected ?string $title = null;
 	protected ?string $author = null;
@@ -36,6 +42,7 @@ class PodcastSubscription extends Entity implements JsonSerializable {
 	protected ?string $userId = null;
 	protected ?string $image = null;
 	protected bool $subscribed = true;
+	protected string $episodeOrder = self::ORDER_NEWEST;
 	protected ?\DateTimeInterface $updated = null;
 
 	public function __construct() {
@@ -48,6 +55,7 @@ class PodcastSubscription extends Entity implements JsonSerializable {
 		$this->addType('image', 'blob');
 		$this->addType('subscribed', 'boolean');
 		$this->addType('updated', 'datetime');
+		$this->addType('episodeOrder', 'string');
 	}
 
 	public function jsonSerialize(): array {
@@ -62,6 +70,7 @@ class PodcastSubscription extends Entity implements JsonSerializable {
 			'subscribed' => $this->getSubscribed(),
 			'image' => $this->getImage(),
 			'updated' => $this->getUpdated()?->format(DATE_ATOM),
+			'episode_order' => $this->getEpisodeOrder(),
 		];
 	}
 }
