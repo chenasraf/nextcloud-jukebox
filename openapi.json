@@ -3,7 +3,7 @@
     "info": {
         "title": "jukebox",
         "version": "0.0.1",
-        "description": "Play your music, podcasts, videos and internet radio in one place.",
+        "description": "Play your music, podcasts, audiobooks, videos and internet radio in one place.",
         "license": {
             "name": "agpl"
         }
