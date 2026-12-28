@@ -12,7 +12,6 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\QBMapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
-use Psr\Log\LoggerInterface;
 
 /**
  * @template-extends QBMapper<Video>
@@ -20,10 +19,7 @@ use Psr\Log\LoggerInterface;
 class VideoMapper extends QBMapper {
 	use DeletesMissingPaths;
 
-	public function __construct(
-		IDBConnection $db,
-		private LoggerInterface $logger,
-	) {
+	public function __construct(IDBConnection $db) {
 		parent::__construct($db, Application::tableName('videos'), Video::class);
 	}
 

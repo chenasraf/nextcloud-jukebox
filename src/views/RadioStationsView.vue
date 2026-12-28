@@ -153,19 +153,29 @@
         playback.addAsNext(toPlayable(station))
       }
 
+      // The API pages its lists; the page shows every saved station
+      const allPages = async (url: string): Promise<RadioStation[]> => {
+        const limit = 200
+        const all: RadioStation[] = []
+        for (let offset = 0; ; offset += limit) {
+          const res = await axios.get(url, { params: { offset, limit } })
+          const page: RadioStation[] = res.data.stations
+          all.push(...page)
+          if (page.length < limit) return all
+        }
+      }
+
       const errorMessage = t('jukebox', 'Couldn’t load your radio stations')
       const stationsLoader = useLoader(
         async () => {
-          const res = await axios.get('/radio/stations')
-          stations.value = res.data.stations
+          stations.value = await allPages('/radio/stations')
         },
         { label: 'stations' },
       )
       // Loaded on its own so a failure here leaves the station list usable
       const favoritesLoader = useLoader(
         async () => {
-          const res = await axios.get('/radio/favorites')
-          favorites.value = res.data.stations
+          favorites.value = await allPages('/radio/favorites')
         },
         { label: 'favorite stations' },
       )

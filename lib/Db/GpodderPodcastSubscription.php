@@ -20,22 +20,23 @@ use OCP\AppFramework\Db\Entity;
  * @method void setUpdated(string $value)
  */
 class GpodderPodcastSubscription extends Entity implements JsonSerializable {
-	protected $userId = '';
-	protected $url = '';
-	protected $subscribed = false;
+	protected string $userId = '';
+	protected string $url = '';
+	protected bool $subscribed = false;
 	/**
 	 * A timestamp column in gpoddersync, kept as its text ("Y-m-d H:i:s") so it
 	 * can be stored as an import marker and compared back without time zone shifts.
 	 */
-	protected $updated = '';
+	protected string $updated = '';
 
 	public function __construct() {
 		$this->addType('userId', 'string');
 		$this->addType('url', 'string');
-		$this->addType('subscribed', 'bool');
+		$this->addType('subscribed', 'boolean');
 		$this->addType('updated', 'string');
 	}
 
+	#[\Override]
 	public function jsonSerialize(): array {
 		return [
 			'id' => $this->getId(),

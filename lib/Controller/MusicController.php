@@ -53,9 +53,10 @@ class MusicController extends OCSController {
 	/**
 	 * List all tracks for the current user
 	 *
-	 * @return JSONResponse<Http::STATUS_OK, array{tracks: list<array<string, mixed>>}, array{}>
+	 * @return JSONResponse<Http::STATUS_OK, array{tracks: list<array<string, mixed>>}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
 	 *
 	 * 200: List of media tracks for current user
+	 * 401: Not signed in
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/music/tracks')]
@@ -66,7 +67,7 @@ class MusicController extends OCSController {
 		}
 
 		$tracks = $this->musicMapper->findByUserId($user->getUID());
-		return new JSONResponse(['tracks' => array_map(fn ($t) => $t->jsonSerialize(), $tracks)]);
+		return new JSONResponse(['tracks' => array_values(array_map(fn (Track $t) => $t->jsonSerialize(), $tracks))]);
 	}
 
 	/**
@@ -261,10 +262,15 @@ class MusicController extends OCSController {
 	 *     albumArtist: string,
 	 *     year: int|null,
 	 *     cover: string|null,
+	 *     genre: string,
 	 *     tracks: list<array<string, mixed>>
-	 * }, array{}>
+	 * }, array{}>|JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
 	 *
 	 * 200: Album and its tracks
+	 * 400: The artist or album slug doesn't decode
+	 * 401: Not signed in
+	 * 404: No such album
+	 * 500: The album couldn't be read
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/music/albums/{artist}/{album}')]
@@ -303,7 +309,7 @@ class MusicController extends OCSController {
 				'year' => $first->getYear(),
 				'cover' => $first->getAlbumArtUrl(),
 				'genre' => $first->getGenre() ?? '',
-				'tracks' => array_map(fn ($track) => $track->jsonSerialize(), $tracks),
+				'tracks' => array_values(array_map(fn (Track $track) => $track->jsonSerialize(), $tracks)),
 			]);
 		} catch (\Exception $e) {
 			$this->logger->error('Failed to get album by ID', ['exception' => $e]);
@@ -372,9 +378,11 @@ class MusicController extends OCSController {
 	 *   name: string,
 	 *   cover: string|null,
 	 *   genre: string|null
-	 * }>}, array{}>
+	 * }>}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
 	 *
 	 * 200: List of unique artists
+	 * 401: Not signed in
+	 * 500: The artists couldn't be read
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/music/artists')]
@@ -387,7 +395,7 @@ class MusicController extends OCSController {
 
 			$artists = $this->musicMapper->listGroupedArtists($user->getUID());
 
-			return new JSONResponse(['artists' => $artists]);
+			return new JSONResponse(['artists' => array_values($artists)]);
 		} catch (\Exception $e) {
 			$this->logger->error('Failed to list artists', ['exception' => $e]);
 			return new JSONResponse(['message' => 'Internal server error'], Http::STATUS_INTERNAL_SERVER_ERROR);
@@ -403,10 +411,15 @@ class MusicController extends OCSController {
 	 *     name: string,
 	 *     cover: string|null,
 	 *     genre: string|null,
-	 *     tracks: list<array<string, mixed>>
-	 * }, array{}>
+	 *     tracks: list<array<string, mixed>>,
+	 *     albums: list<array{album: string, albumArtist: string, year: int|null, cover: string|null, genre: string|null}>
+	 * }, array{}>|JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
 	 *
 	 * 200: Artist details, their albums and tracks
+	 * 400: The artist slug doesn't decode
+	 * 401: Not signed in
+	 * 404: No such artist
+	 * 500: The artist couldn't be read
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/music/artists/{id}')]
@@ -459,7 +472,7 @@ class MusicController extends OCSController {
 				'name' => $decoded,
 				'cover' => $first->getAlbumArtUrl(),
 				'genre' => $first->getGenre() ?? '',
-				'tracks' => array_map(fn ($track) => $track->jsonSerialize(), $tracks),
+				'tracks' => array_values(array_map(fn (Track $track) => $track->jsonSerialize(), $tracks)),
 				'albums' => array_values($albums),
 			]);
 		} catch (\Exception $e) {

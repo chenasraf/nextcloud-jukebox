@@ -9,6 +9,7 @@ namespace OCA\Jukebox\Controller;
 
 use OCA\Jukebox\Db\RadioStation;
 use OCA\Jukebox\Db\RadioStationMapper;
+use OCA\Jukebox\Http\ResponseBody;
 use OCA\Jukebox\Service\RadioNowPlaying;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
@@ -45,9 +46,10 @@ class RadioController extends OCSController {
 	 *
 	 * @param int $offset Offset for pagination
 	 * @param int $limit Number of items to return
-	 * @return JSONResponse<Http::STATUS_OK, array{stations: list<array<string, mixed>>}, array{}>
+	 * @return JSONResponse<Http::STATUS_OK, array{stations: list<array<string, mixed>>}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
 	 *
 	 * 200: List of radio stations returned
+	 * 401: Not signed in
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/radio/stations')]
@@ -58,7 +60,7 @@ class RadioController extends OCSController {
 		}
 
 		$stations = $this->stationMapper->findPaginatedByUserId($user->getUID(), $offset, $limit);
-		return new JSONResponse(['stations' => array_map(fn ($s) => $s->jsonSerialize(), $stations)]);
+		return new JSONResponse(['stations' => array_values(array_map(fn (RadioStation $s) => $s->jsonSerialize(), $stations))]);
 	}
 
 	/**
@@ -66,9 +68,10 @@ class RadioController extends OCSController {
 	 *
 	 * @param int $offset Offset for pagination
 	 * @param int $limit Number of items to return
-	 * @return JSONResponse<Http::STATUS_OK, array{stations: list<array<string, mixed>>}, array{}>
+	 * @return JSONResponse<Http::STATUS_OK, array{stations: list<array<string, mixed>>}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
 	 *
 	 * 200: List of radio stations returned
+	 * 401: Not signed in
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/radio/favorites')]
@@ -79,16 +82,17 @@ class RadioController extends OCSController {
 		}
 
 		$stations = $this->stationMapper->findFavoritesByUserId($user->getUID(), $offset, $limit);
-		return new JSONResponse(['stations' => array_map(fn ($s) => $s->jsonSerialize(), $stations)]);
+		return new JSONResponse(['stations' => array_values(array_map(fn (RadioStation $s) => $s->jsonSerialize(), $stations))]);
 	}
 
 	/**
 	 * Search radio stations from Radio Browser by name
 	 *
 	 * @param string $name Name or partial name of the radio station
-	 * @return JSONResponse<Http::STATUS_OK, array{stations: list<array<string, mixed>>}, array{}>
+	 * @return JSONResponse<Http::STATUS_OK, array{stations: list<array<string, mixed>>}, array{}>|JSONResponse<Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
 	 *
 	 * 200: Matching radio stations returned
+	 * 500: Radio Browser couldn't be reached
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/radio/search/{name}')]
@@ -100,26 +104,32 @@ class RadioController extends OCSController {
 					'User-Agent' => self::USER_AGENT
 				],
 			]);
-			$data = json_decode($response->getBody(), true, 512, JSON_THROW_ON_ERROR);
+			/** @var mixed $data */
+			$data = json_decode(ResponseBody::text($response), true, 512, JSON_THROW_ON_ERROR);
 
 			$stations = [];
-			foreach ($data as $item) {
-				if (!isset($item['stationuuid'])) {
+			foreach (is_array($data) ? $data : [] as $item) {
+				if (!is_array($item) || !is_string($item['stationuuid'] ?? null)) {
 					continue;
 				}
 				$station = new RadioStation();
 				$station->setRemoteUuid($item['stationuuid']);
-				$station->setName($item['name'] ?? '');
-				$station->setStreamUrl($item['url_resolved'] ?? '');
-				$station->setHomepage($item['homepage'] ?? null);
-				$station->setCountry($item['country'] ?? null);
-				$station->setState($item['state'] ?? null);
-				$station->setLanguage($item['language'] ?? null);
-				$station->setBitrate($item['bitrate'] ?? null);
-				$station->setCodec($item['codec'] ?? null);
-				$station->setTags($item['tags'] ?? null);
+				$station->setName('');
+				$station->setStreamUrl('');
+				// Radio Browser's names for the same fields
+				$station->fill([
+					'name' => $item['name'] ?? null,
+					'streamUrl' => $item['url_resolved'] ?? null,
+					'homepage' => $item['homepage'] ?? null,
+					'country' => $item['country'] ?? null,
+					'state' => $item['state'] ?? null,
+					'language' => $item['language'] ?? null,
+					'bitrate' => $item['bitrate'] ?? null,
+					'codec' => $item['codec'] ?? null,
+					'tags' => $item['tags'] ?? null,
+				]);
 				$station->setLastUpdated(time());
-				// favicon is not downloaded here, but we can store the URL temporarily in rawData
+				// The favicon URL rides along in rawData until the station is saved
 				$station->setRawData(json_encode($item, JSON_THROW_ON_ERROR));
 
 				$stations[] = $station->jsonSerialize();
@@ -132,12 +142,14 @@ class RadioController extends OCSController {
 	}
 
 	/**
-	 * List all favorited radio stations for current user, paginated
+	 * A saved radio station
 	 *
 	 * @param string $uuid UUID of the radio station
-	 * @return JSONResponse<Http::STATUS_OK, array{station: array<string, mixed>}, array{}>
+	 * @return JSONResponse<Http::STATUS_OK, array{station: array<string, mixed>}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
 	 *
 	 * 200: Radio station returned
+	 * 401: Not signed in
+	 * 404: No such saved station
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/radio/{uuid}')]
@@ -147,17 +159,23 @@ class RadioController extends OCSController {
 			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
 		}
 
-		$stations = $this->stationMapper->findByRemoteUuid($user->getUID(), $uuid);
-		return new JSONResponse(['stations' => array_map(fn ($s) => $s->jsonSerialize(), $stations)]);
+		$station = $this->stationMapper->findByRemoteUuid($user->getUID(), $uuid);
+		if ($station === null) {
+			return new JSONResponse(['message' => 'Station not found'], Http::STATUS_NOT_FOUND);
+		}
+		return new JSONResponse(['station' => $station->jsonSerialize()]);
 	}
 
 	/**
 	 * Add a radio station to the database
 	 *
 	 * @param array<string, mixed> $station Data to add the station
-	 * @return JSONResponse<Http::STATUS_OK, array{station: array<string, mixed>}, array{}>
+	 * @return JSONResponse<Http::STATUS_OK, array{station: array<string, mixed>}, array{}>|JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
 	 *
 	 * 200: Station was added successfully
+	 * 400: The station has no remoteUuid
+	 * 401: Not signed in
+	 * 500: The station couldn't be saved
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'POST', url: '/api/radio/stations')]
@@ -168,18 +186,16 @@ class RadioController extends OCSController {
 		}
 
 		try {
+			$remoteUuid = $station['remoteUuid'] ?? null;
+			if (!is_string($remoteUuid) || $remoteUuid === '') {
+				return new JSONResponse(['message' => 'The station has no remoteUuid'], Http::STATUS_BAD_REQUEST);
+			}
 			$stationEntity = new RadioStation();
 			$stationEntity->setUserId($user->getUID());
-			$stationEntity->setRemoteUuid($station['remoteUuid']);
-			$stationEntity->setName($station['name'] ?? '');
-			$stationEntity->setStreamUrl($station['streamUrl'] ?? '');
-			$stationEntity->setHomepage($station['homepage'] ?? null);
-			$stationEntity->setCountry($station['country'] ?? null);
-			$stationEntity->setState($station['state'] ?? null);
-			$stationEntity->setLanguage($station['language'] ?? null);
-			$stationEntity->setBitrate($station['bitrate'] ?? null);
-			$stationEntity->setCodec($station['codec'] ?? null);
-			$stationEntity->setTags($station['tags'] ?? null);
+			$stationEntity->setRemoteUuid($remoteUuid);
+			$stationEntity->setName('');
+			$stationEntity->setStreamUrl('');
+			$stationEntity->fill($station);
 			$stationEntity->setLastUpdated(time());
 
 			unset($station['rawData']);
@@ -201,9 +217,12 @@ class RadioController extends OCSController {
 	 *
 	 * @param string $uuid UUID of the station to update
 	 * @param array<string, mixed> $station Data to add the station
-	 * @return JSONResponse<Http::STATUS_OK, array{station: array<string, mixed>}, array{}>
+	 * @return JSONResponse<Http::STATUS_OK, array{station: array<string, mixed>}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
 	 *
-	 * 200: Station was added successfully
+	 * 200: Station was updated
+	 * 401: Not signed in
+	 * 404: No such saved station
+	 * 500: The station couldn't be saved
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'PUT', url: '/api/radio/stations/{uuid}')]
@@ -221,44 +240,8 @@ class RadioController extends OCSController {
 				return new JSONResponse(['message' => 'Station "' . $uuid . '" not found'], Http::STATUS_NOT_FOUND);
 			}
 
-			$modified = false;
-
-			if (isset($station['name'])) {
-				$stationEntity->setName($station['name'] ?? '');
-				$modified = true;
-			}
-			if (isset($station['streamUrl'])) {
-				$stationEntity->setStreamUrl($station['streamUrl'] ?? '');
-				$modified = true;
-			}
-			if (isset($station['homepage'])) {
-				$stationEntity->setHomepage($station['homepage'] ?? null);
-				$modified = true;
-			}
-			if (isset($station['country'])) {
-				$stationEntity->setCountry($station['country'] ?? null);
-				$modified = true;
-			}
-			if (isset($station['state'])) {
-				$stationEntity->setState($station['state'] ?? null);
-				$modified = true;
-			}
-			if (isset($station['language'])) {
-				$stationEntity->setLanguage($station['language'] ?? null);
-				$modified = true;
-			}
-			if (isset($station['bitrate'])) {
-				$stationEntity->setBitrate($station['bitrate'] ?? null);
-				$modified = true;
-			}
-			if (isset($station['codec'])) {
-				$stationEntity->setCodec($station['codec'] ?? null);
-				$modified = true;
-			}
-			if (isset($station['tags'])) {
-				$stationEntity->setTags($station['tags'] ?? null);
-				$modified = true;
-			}
+			// Only what the request names changes
+			$modified = $stationEntity->fill(array_filter($station, fn (mixed $v): bool => $v !== null));
 			if (isset($station['favorited'])) {
 				$stationEntity->setFavorited((bool)$station['favorited']);
 				$modified = true;
@@ -285,11 +268,12 @@ class RadioController extends OCSController {
 	 * Remove a saved radio station by its UUID
 	 *
 	 * @param string $uuid Remote UUID of the radio station
-	 * @return JSONResponse<Http::STATUS_OK|Http::STATUS_NOT_FOUND|Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
+	 * @return JSONResponse<Http::STATUS_OK|Http::STATUS_NOT_FOUND|Http::STATUS_UNAUTHORIZED|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
 	 *
 	 * 200: Station deleted
 	 * 401: Unauthenticated
 	 * 404: Station not found
+	 * 500: The station couldn't be deleted
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'DELETE', url: '/api/radio/stations/{uuid}')]
@@ -343,17 +327,18 @@ class RadioController extends OCSController {
 	 * Stream a radio station by its UUID
 	 *
 	 * @param string $uuid UUID of the radio station
-	 * @return StreamResponse<Http::STATUS_OK, mixed>
-	 *
-	 * @throws \Exception If the stream could not be retrieved
+	 * @return StreamResponse<Http::STATUS_OK, array{}>|JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
 	 *
 	 * 200: Streaming audio content
+	 * 400: The station has no stream address
+	 * 401: Not signed in
+	 * 404: No such saved station
 	 * 500: Internal error while fetching stream
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/radio/{uuid}/stream')]
-	public function streamByUuid(string $uuid): \OCP\AppFramework\Http\Response {
+	public function streamByUuid(string $uuid): StreamResponse|JSONResponse {
 		$user = $this->userSession->getUser();
 		if (!$user) {
 			return new JSONResponse(
@@ -409,18 +394,14 @@ class RadioController extends OCSController {
 				? (is_array($headers['Content-Type']) ? $headers['Content-Type'][0] : $headers['Content-Type'])
 				: 'audio/mpeg';
 
-			return new \OCP\AppFramework\Http\StreamResponse(
-				$stream,
-				Http::STATUS_OK,
-				[
-					'Content-Type' => $contentType,
-					'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
-					'Pragma' => 'no-cache',
-					'Expires' => '0',
-					'X-Accel-Buffering' => 'no',
-					'Content-Transfer-Encoding' => 'binary',
-				]
-			);
+			$response = new StreamResponse($stream);
+			$response->addHeader('Content-Type', $contentType);
+			$response->addHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+			$response->addHeader('Pragma', 'no-cache');
+			$response->addHeader('Expires', '0');
+			$response->addHeader('X-Accel-Buffering', 'no');
+			$response->addHeader('Content-Transfer-Encoding', 'binary');
+			return $response;
 		} catch (\Throwable $e) {
 			$this->logger->error('Failed to stream station', ['exception' => $e, 'uuid' => $uuid]);
 			return new JSONResponse(

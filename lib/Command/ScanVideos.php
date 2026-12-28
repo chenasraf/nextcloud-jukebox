@@ -22,6 +22,7 @@ class ScanVideos extends Command {
 		parent::__construct();
 	}
 
+	#[\Override]
 	protected function configure(): void {
 		$this
 			->setName('jukebox:scan-videos')
@@ -29,8 +30,9 @@ class ScanVideos extends Command {
 			->addArgument('uid', InputArgument::OPTIONAL, 'User ID to scan. Without it, every user who has signed in is scanned.');
 	}
 
+	#[\Override]
 	protected function execute(InputInterface $input, OutputInterface $output): int {
-		$uid = $input->getArgument('uid');
+		$uid = (string)$input->getArgument('uid');
 
 		try {
 			if ($uid) {

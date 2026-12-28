@@ -34,7 +34,7 @@ use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\DataDisplayResponse;
 use OCP\AppFramework\Http\DataDownloadResponse;
 use OCP\AppFramework\Http\JSONResponse;
-use OCP\AppFramework\Http\Response;
+use OCP\AppFramework\Http\StreamResponse;
 use OCP\AppFramework\OCSController;
 use OCP\BackgroundJob\IJobList;
 use OCP\Files\File;
@@ -464,10 +464,11 @@ class PodcastController extends OCSController {
 	 * @param int|null $total Duration in seconds
 	 * @param string|null $device Device name or ID
 	 *
-	 * @return JSONResponse<Http::STATUS_OK|Http::STATUS_BAD_REQUEST, array{}, array{}>
+	 * @return JSONResponse<Http::STATUS_OK|Http::STATUS_UNAUTHORIZED, array{}, array{}>|JSONResponse<Http::STATUS_BAD_REQUEST, array{error: string}, array{}>
 	 *
 	 * 200: Action logged
 	 * 400: Invalid input
+	 * 401: Not signed in
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'POST', url: '/api/podcasts/track')]
@@ -601,7 +602,6 @@ class PodcastController extends OCSController {
 			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
 		}
 
-		$sub = null;
 		try {
 			$sub = $this->subMapper->find($user->getUID(), $id);
 		} catch (\OCP\AppFramework\Db\DoesNotExistException) {
@@ -892,15 +892,11 @@ class PodcastController extends OCSController {
 	 * @param int $id Episode ID
 	 * @param string|null $range Optional HTTP Range header for seeking support
 	 *
-	 * @return StreamResponse<Http::STATUS_OK, mixed>
-	 * @return StreamResponse<Http::STATUS_PARTIAL_CONTENT, mixed>
-	 * @return JSONResponse<Http::STATUS_UNAUTHORIZED, array{ message: string }, array{}>
-	 * @return JSONResponse<Http::STATUS_NOT_FOUND, array{ message: string }, array{}>
-	 * @return JSONResponse<Http::STATUS_BAD_REQUEST, array{ message: string }, array{}>
-	 * @return JSONResponse<Http::STATUS_INTERNAL_SERVER_ERROR, array{ message: string }, array{}>
+	 * @return StreamResponse<Http::STATUS_OK|Http::STATUS_PARTIAL_CONTENT|Http::STATUS_REQUEST_RANGE_NOT_SATISFIABLE, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
 	 *
 	 * 200: Full content stream returned
 	 * 206: Partial content stream returned
+	 * 416: The requested range is outside the file
 	 * 400: Invalid or missing media URL
 	 * 401: User is not authenticated
 	 * 404: Episode not found
@@ -912,7 +908,7 @@ class PodcastController extends OCSController {
 	public function streamEpisode(
 		int $id,
 		?string $range = null,
-	): Response {
+	): StreamResponse|JSONResponse {
 		$user = $this->userSession->getUser();
 		if ($user === null) {
 			return new \OCP\AppFramework\Http\JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
@@ -944,7 +940,9 @@ class PodcastController extends OCSController {
 	}
 
 	/**
-	 * @return Http\JSONResponse<int,array|object|stdClass|JsonSerializable,array<string,mixed>>
+	 * Sends the episode itself and exits; returns only when it can't
+	 *
+	 * @return JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
 	 */
 	private function streamRemote(IUser $user, PodcastEpisode $episode): JSONResponse {
 		$url = $episode->getMediaUrl();
@@ -1113,9 +1111,7 @@ class PodcastController extends OCSController {
 	 *
 	 * @param int $id Episode ID
 	 *
-	 * @return JSONResponse<Http::STATUS_OK, array{ position: int }, array{}>
-	 * @return JSONResponse<Http::STATUS_UNAUTHORIZED, array{ message: string }, array{}>
-	 * @return JSONResponse<Http::STATUS_NOT_FOUND, array{ message: string }, array{}>
+	 * @return JSONResponse<Http::STATUS_OK, array{position: int}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
 	 *
 	 * 200: Playback position returned
 	 * 401: User not authenticated

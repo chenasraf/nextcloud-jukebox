@@ -21,7 +21,8 @@ class MusicScannerJob extends TimedJob {
 		$this->setTimeSensitivity(IJob::TIME_INSENSITIVE);
 	}
 
-	protected function run($argument): void {
+	#[\Override]
+	protected function run(mixed $argument): void {
 		$this->service->scanAllUsers();
 	}
 }

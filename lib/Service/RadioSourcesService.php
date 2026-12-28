@@ -9,6 +9,7 @@ namespace OCA\Jukebox\Service;
 
 use OCA\Jukebox\Db\RadioStation;
 use OCA\Jukebox\Db\RadioStationMapper;
+use OCA\Jukebox\Http\ResponseBody;
 use OCP\Http\Client\IClientService;
 use OCP\IDBConnection;
 use Psr\Log\LoggerInterface;
@@ -55,45 +56,54 @@ class RadioSourcesService {
 					]
 				);
 
-				$stations = json_decode($response->getBody(), true, 512, JSON_THROW_ON_ERROR);
-				if (empty($stations)) {
+				/** @var mixed $stations */
+				$stations = json_decode(ResponseBody::text($response), true, 512, JSON_THROW_ON_ERROR);
+				if (!is_array($stations) || $stations === []) {
 					break;
 				}
 
 				$this->db->beginTransaction();
+				/** @var mixed $data */
 				foreach ($stations as $data) {
 					try {
+						if (!is_array($data)) {
+							continue;
+						}
 						$uuid = $data['stationuuid'] ?? null;
-						if (!$uuid) {
+						if (!is_string($uuid) || $uuid === '') {
 							continue;
 						}
 
-						$existing = $this->stationMapper->findByRemoteUuid($uuid);
+						$existing = $this->stationMapper->findByRemoteUuid($userId, $uuid);
 						$station = $existing ?? new RadioStation();
 
 						$station->setRemoteUuid($uuid);
-						$station->setName($data['name'] ?? '');
-						$station->setStreamUrl($data['url_resolved'] ?? '');
-						$station->setHomepage($data['homepage'] ?? null);
-						$station->setCountry($data['country'] ?? null);
-						$station->setState($data['state'] ?? null);
-						$station->setLanguage($data['language'] ?? null);
-						$station->setBitrate($data['bitrate'] ?? null);
-						$station->setCodec($data['codec'] ?? null);
-						$station->setTags($data['tags'] ?? null);
+						$station->setName('');
+						$station->setStreamUrl('');
+						// Radio Browser's names for the same fields
+						$station->fill([
+							'name' => $data['name'] ?? null,
+							'streamUrl' => $data['url_resolved'] ?? null,
+							'homepage' => $data['homepage'] ?? null,
+							'country' => $data['country'] ?? null,
+							'state' => $data['state'] ?? null,
+							'language' => $data['language'] ?? null,
+							'bitrate' => $data['bitrate'] ?? null,
+							'codec' => $data['codec'] ?? null,
+							'tags' => $data['tags'] ?? null,
+						]);
 						$station->setRawData(json_encode($data, JSON_THROW_ON_ERROR));
 						$station->setUserId($userId);
 						$station->setLastUpdated(time());
 
-						if ($existing === null && !empty($data['favicon']) && filter_var($data['favicon'], FILTER_VALIDATE_URL)) {
-							$host = parse_url($data['favicon'], PHP_URL_HOST);
-							if ($host && filter_var(gethostbyname($host), FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-								try {
-									$faviconResponse = $client->get($data['favicon']);
-									$station->setFavicon($faviconResponse->getBody());
-								} catch (\Throwable $e) {
-									$this->logger->debug('Failed to fetch favicon for station: ' . $uuid, ['exception' => $e]);
-								}
+						/** @var mixed $favicon */
+						$favicon = $data['favicon'] ?? null;
+						if ($existing === null && is_string($favicon) && filter_var($favicon, FILTER_VALIDATE_URL) !== false) {
+							// Nextcloud's HTTP client refuses addresses on the local network
+							try {
+								$station->setFavicon(ResponseBody::text($client->get($favicon)));
+							} catch (\Throwable $e) {
+								$this->logger->debug('Failed to fetch favicon for station: ' . $uuid, ['exception' => $e]);
 							}
 						}
 

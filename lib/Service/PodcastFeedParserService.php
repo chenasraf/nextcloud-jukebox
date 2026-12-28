@@ -114,7 +114,7 @@ class PodcastFeedParserService {
 			$episodes[] = [
 				'guid' => $item->get_id(),
 				'title' => self::plainText($item->get_title()),
-				'pubDate' => ($date = $item->get_date('c')) ? new \DateTimeImmutable($date) : null,
+				'pubDate' => ($date = $item->get_date('c')) !== null && $date !== '' ? new \DateTimeImmutable($date) : null,
 				'duration' => $this->parseDuration($item),
 				'mediaUrl' => $enclosure?->get_link(),
 				// The full show notes (content:encoded) when the feed has them, else the summary
@@ -229,10 +229,10 @@ class PodcastFeedParserService {
 			return null;
 		}
 
-		$parts = array_reverse(explode(':', $raw));
+		// "SS", "MM:SS" or "HH:MM:SS"
 		$seconds = 0;
-		foreach ($parts as $i => $part) {
-			$seconds += ((int)$part) * (60 ** $i);
+		foreach (explode(':', $raw) as $part) {
+			$seconds = $seconds * 60 + (int)$part;
 		}
 		return $seconds;
 	}

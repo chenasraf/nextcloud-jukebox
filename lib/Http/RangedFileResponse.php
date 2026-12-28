@@ -92,6 +92,7 @@ class RangedFileResponse extends StreamResponse {
 		return [$start, $end];
 	}
 
+	#[\Override]
 	public function callback(IOutput $output): void {
 		if ($this->getStatus() === Http::STATUS_REQUEST_RANGE_NOT_SATISFIABLE
 			|| $output->getHttpResponseCode() === Http::STATUS_NOT_MODIFIED) {
@@ -104,7 +105,7 @@ class RangedFileResponse extends StreamResponse {
 			return;
 		}
 
-		$seekable = (bool)(stream_get_meta_data($handle)['seekable'] ?? false);
+		$seekable = stream_get_meta_data($handle)['seekable'];
 		if ($this->start > 0 && !($seekable && fseek($handle, $this->start) === 0)) {
 			// Some storage backends hand out non-seekable streams: skip ahead by reading
 			$toSkip = $this->start;

@@ -146,12 +146,9 @@ class MusicScannerService {
 	}
 
 	/**
-	 * Placeholder method to save music metadata.
+	 * Store a file's tags as its track
 	 *
-	 * @param string $userId
-	 * @param File $fileId
-	 * @param array $info
-	 * @return void
+	 * @param array<array-key, mixed> $info getID3's analysis of the file
 	 */
 	private function saveMetadataToDatabase(string $userId, File $file, array $info, ?Track $existing): void {
 		try {
@@ -182,12 +179,15 @@ class MusicScannerService {
 			$media->setDuration((int)($info['playtime_seconds'] ?? 0));
 			$media->setGenre($tags->text('genre'));
 			$media->setYear((int)($tags->text('year', 'date', 'creation_date') ?? 0));
-			$media->setBitrate((int)($info['audio']['bitrate'] ?? 0) / 1000);
-			$media->setCodec($info['audio']['dataformat'] ?? null);
-			if (!empty($info['comments']['picture'][0]['data'])) {
-				$media->setAlbumArt($info['comments']['picture'][0]['data']);
+			$audio = is_array($info['audio'] ?? null) ? $info['audio'] : [];
+			$media->setBitrate(intdiv((int)($audio['bitrate'] ?? 0), 1000));
+			$media->setCodec(is_string($audio['dataformat'] ?? null) ? $audio['dataformat'] : null);
+			$art = $tags->picture();
+			if ($art !== null) {
+				$media->setAlbumArt($art);
 			}
 
+			/** @var mixed $sanitizedInfo */
 			$sanitizedInfo = $this->sanitizeForJson($info);
 			$rawData = json_encode($sanitizedInfo);
 			if ($rawData !== false) {
@@ -211,7 +211,7 @@ class MusicScannerService {
 		}
 	}
 
-	private function sanitizeForJson(mixed $data, int $depth = 0): mixed {
+	private function sanitizeForJson(mixed $data, int $depth = 0): string|int|float|bool|array|null {
 		if ($depth > 30) {
 			return '**depth limit exceeded**';
 		}
@@ -229,13 +229,13 @@ class MusicScannerService {
 
 		if (is_array($data)) {
 			$sanitized = [];
+			/** @var mixed $value */
 			foreach ($data as $key => $value) {
 				if (
 					$key === 'data'
 					&& is_string($value)
 					&& isset($data['picturetype']) // heuristic for image
 				) {
-					// $sanitized[$key] = base64_encode($value);
 					$sanitized[$key] = '**binary data**'; // avoid large base64 strings in JSON
 				} else {
 					$sanitized[$key] = $this->sanitizeForJson($value, $depth + 1);
@@ -252,6 +252,6 @@ class MusicScannerService {
 			}
 		}
 
-		return $data;
+		return is_scalar($data) ? $data : null;
 	}
 }

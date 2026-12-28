@@ -93,6 +93,38 @@ class RadioStation extends Entity implements JsonSerializable {
 	 *
 	 * @param array<array-key, mixed> $groups
 	 */
+	/**
+	 * Copy the fields a request or Radio Browser gives, skipping missing ones and
+	 * anything of the wrong type
+	 *
+	 * @param array<array-key, mixed> $data Keyed like jsonSerialize()
+	 * @return bool Whether anything was set
+	 */
+	public function fill(array $data): bool {
+		$text = static fn (mixed $v): ?string => is_string($v) ? $v : (is_int($v) || is_float($v) ? (string)$v : null);
+		$set = false;
+		foreach (['name' => 'setName', 'streamUrl' => 'setStreamUrl'] as $key => $setter) {
+			$value = $text($data[$key] ?? null);
+			if ($value !== null) {
+				$this->$setter($value);
+				$set = true;
+			}
+		}
+		foreach (['homepage' => 'setHomepage', 'country' => 'setCountry', 'state' => 'setState', 'language' => 'setLanguage', 'codec' => 'setCodec', 'tags' => 'setTags'] as $key => $setter) {
+			if (array_key_exists($key, $data)) {
+				$this->$setter($text($data[$key]));
+				$set = true;
+			}
+		}
+		if (array_key_exists('bitrate', $data)) {
+			/** @var mixed $bitrate */
+			$bitrate = $data['bitrate'];
+			$this->setBitrate(is_numeric($bitrate) ? (int)$bitrate : null);
+			$set = true;
+		}
+		return $set;
+	}
+
 	public function setGroups(array $groups): void {
 		$clean = [];
 		foreach ($groups as $group) {
@@ -108,6 +140,10 @@ class RadioStation extends Entity implements JsonSerializable {
 		$this->setUserGroups($clean === [] ? null : (string)json_encode($clean));
 	}
 
+	/**
+	 * @return array<string, mixed>
+	 */
+	#[\Override]
 	public function jsonSerialize(): array {
 		return [
 			'id' => $this->id,

@@ -26,6 +26,7 @@ class Version1Date20261228000000 extends SimpleMigrationStep {
 	) {
 	}
 
+	#[\Override]
 	public function postSchemaChange(IOutput $output, Closure $schemaClosure, array $options): void {
 		$moved = 0;
 		foreach ($this->appConfig->getAllValues(Application::APP_ID) as $key => $value) {
@@ -37,8 +38,8 @@ class Version1Date20261228000000 extends SimpleMigrationStep {
 				$userId = substr($key, strlen($prefix));
 
 				// A preference saved after the old key was written is newer: keep it
-				if ($this->config->getUserValue($userId, Application::APP_ID, $name, null) === null) {
-					$this->config->setUserValue($userId, Application::APP_ID, $name, is_bool($value) ? ($value ? '1' : '0') : (string)$value);
+				if (!in_array($name, $this->config->getUserKeys($userId, Application::APP_ID), true)) {
+					$this->config->setUserValue($userId, Application::APP_ID, $name, is_bool($value) ? ($value ? '1' : '0') : (is_scalar($value) ? (string)$value : ''));
 				}
 				$this->appConfig->deleteKey(Application::APP_ID, $key);
 				$moved++;

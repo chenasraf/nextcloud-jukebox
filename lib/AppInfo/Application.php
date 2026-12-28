@@ -23,6 +23,7 @@ class Application extends App implements IBootstrap {
 		parent::__construct(self::APP_ID);
 	}
 
+	#[\Override]
 	public function register(IRegistrationContext $context): void {
 		include_once __DIR__ . '/../../vendor/autoload.php';
 		$context->registerSearchProvider(JukeboxSearchProvider::class);
@@ -74,6 +75,7 @@ class Application extends App implements IBootstrap {
 		return Application::PREFIX . $name;
 	}
 
+	#[\Override]
 	public function boot(IBootContext $context): void {
 	}
 }

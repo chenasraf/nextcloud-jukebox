@@ -24,6 +24,15 @@ final class TrackTags {
 	) {
 	}
 
+	/**
+	 * The first embedded picture's bytes
+	 */
+	public function picture(): ?string {
+		/** @var mixed $data getID3 gives no types */
+		$data = $this->info['comments']['picture'][0]['data'] ?? null;
+		return is_string($data) && $data !== '' ? $data : null;
+	}
+
 	public function text(string ...$names): ?string {
 		foreach (['id3v2', 'vorbiscomment', 'quicktime', 'asf', 'ape', 'id3v1'] as $format) {
 			foreach ($names as $name) {

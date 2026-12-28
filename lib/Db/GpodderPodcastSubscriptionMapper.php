@@ -87,7 +87,6 @@ class GpodderPodcastSubscriptionMapper extends QBMapper {
 	}
 
 	/**
-	 * @param string $projectId
 	 * @return array<GpodderPodcastSubscription>
 	 */
 	public function findAll(): array {

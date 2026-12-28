@@ -42,12 +42,13 @@ class PodcastEpisodeWriterService {
 	public function storeEpisodes(string $userId, PodcastSubscription $sub, array $episodes, ?array &$added = null): array {
 		$results = [];
 		foreach ($episodes as $data) {
-			if (empty($data['guid'])) {
+			$guid = $data['guid'] ?? '';
+			if ($guid === '') {
 				$this->logger->debug('Skipping episode without GUID', ['subscriptionId' => $sub->getId()]);
 				continue;
 			}
 
-			$existing = $this->epMapper->findInSubscriptionByGuid($userId, $sub->getId(), (string)$data['guid']);
+			$existing = $this->epMapper->findInSubscriptionByGuid($userId, $sub->getId(), $guid);
 			$ep = $existing ?? new PodcastEpisode();
 
 			$this->logger->debug('Processing episode', [
@@ -58,8 +59,8 @@ class PodcastEpisodeWriterService {
 			]);
 
 			$ep->setUserId($userId);
-			$ep->setSubscriptionId((int)$sub->getId());
-			$ep->setGuid((string)$data['guid']);
+			$ep->setSubscriptionId($sub->getId());
+			$ep->setGuid($guid);
 			$ep->setTitle($data['title']);
 			$ep->setPubDate($data['pubDate'] instanceof \DateTimeInterface ? \DateTime::createFromInterface($data['pubDate']) : null);
 			$ep->setDuration($data['duration']);

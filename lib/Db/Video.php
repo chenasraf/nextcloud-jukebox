@@ -86,13 +86,13 @@ class Video extends Entity implements JsonSerializable {
 
 	public function __construct() {
 		$this->addType('title', 'string');
-		$this->addType('duration', 'int');
+		$this->addType('duration', 'integer');
 		$this->addType('thumbnail', 'blob');
 		$this->addType('genre', 'string');
-		$this->addType('year', 'int');
-		$this->addType('bitrate', 'int');
-		$this->addType('width', 'int');
-		$this->addType('height', 'int');
+		$this->addType('year', 'integer');
+		$this->addType('bitrate', 'integer');
+		$this->addType('width', 'integer');
+		$this->addType('height', 'integer');
 		$this->addType('videoCodec', 'string');
 		$this->addType('audioCodec', 'string');
 		$this->addType('framerate', 'float');
@@ -106,6 +106,7 @@ class Video extends Entity implements JsonSerializable {
 		$this->addType('watchedAt', 'integer');
 	}
 
+	#[\Override]
 	public function jsonSerialize(): array {
 		return [
 			'id' => $this->id,

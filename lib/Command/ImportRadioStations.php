@@ -24,6 +24,7 @@ class ImportRadioStations extends Command {
 		parent::__construct();
 	}
 
+	#[\Override]
 	protected function configure(): void {
 		$this
 			->setName('jukebox:import-radio')
@@ -31,8 +32,9 @@ class ImportRadioStations extends Command {
 			->addArgument('uid', InputArgument::REQUIRED, 'User ID to import stations for');
 	}
 
+	#[\Override]
 	protected function execute(InputInterface $input, OutputInterface $output): int {
-		$uid = $input->getArgument('uid');
+		$uid = (string)$input->getArgument('uid');
 
 		try {
 			$existingCount = $this->stationMapper->countForUser($uid);

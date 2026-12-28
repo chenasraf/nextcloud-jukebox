@@ -23,16 +23,19 @@ class JukeboxUserSettings implements ISettings {
 		$this->l = $l;
 	}
 
+	#[\Override]
 	public function getForm(): TemplateResponse {
 		Util::addScript(Application::APP_ID, Application::JS_DIR . '/' . Application::getViteEntryScript('settings.ts'));
 		Util::addStyle(Application::APP_ID, Application::CSS_DIR . '/' . Application::getViteEntryScript('style.css'));
 		return new TemplateResponse(Application::APP_ID, 'settings', []);
 	}
 
+	#[\Override]
 	public function getSection(): string {
 		return Application::APP_ID;
 	}
 
+	#[\Override]
 	public function getPriority(): int {
 		return 10;
 	}

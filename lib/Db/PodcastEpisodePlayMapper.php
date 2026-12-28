@@ -27,7 +27,7 @@ class PodcastEpisodePlayMapper extends QBMapper {
 	 * Find play for a given user and episode ID
 	 *
 	 * @param string $userId
-	 * @param int $id
+	 * @param int $episodeId
 	 * @return PodcastEpisodePlay
 	 */
 	public function findOneByEpisodeId(string $userId, int $episodeId): PodcastEpisodePlay {
@@ -52,7 +52,7 @@ class PodcastEpisodePlayMapper extends QBMapper {
 		try {
 			$row = $this->findOneByEpisodeId($userId, $episodeId);
 
-			return $row?->getPosition();
+			return $row->getPosition();
 		} catch (\Exception $e) {
 			$this->logger->error('Failed to get position for episode play: ' . $e->getMessage());
 			return null;

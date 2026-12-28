@@ -79,12 +79,15 @@ class RadioStationMapper extends QBMapper {
 	 * @param string $userId
 	 * @return array<RadioStation>
 	 */
-	public function findFavoritesByUserId(string $userId): array {
+	public function findFavoritesByUserId(string $userId, int $offset = 0, ?int $limit = null): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')
 			->from($this->getTableName())
 			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
-			->andWhere($qb->expr()->eq('favorited', $qb->createNamedParameter(true)));
+			->andWhere($qb->expr()->eq('favorited', $qb->createNamedParameter(true, IQueryBuilder::PARAM_BOOL)))
+			->setFirstResult($offset)
+			->setMaxResults($limit)
+			->orderBy('name', 'ASC');
 
 		return $this->findEntities($qb);
 	}

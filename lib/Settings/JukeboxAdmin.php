@@ -19,14 +19,16 @@ class JukeboxAdmin implements ISettings {
 	}
 
 	/**
-	 * @return TemplateResponse
+	 * @return TemplateResponse<\OCP\AppFramework\Http::STATUS_OK, array{}>
 	 */
+	#[\Override]
 	public function getForm(): TemplateResponse {
 		Util::addScript(Application::APP_ID, Application::JS_DIR . '/' . Application::getViteEntryScript('settings.ts'));
 		Util::addStyle(Application::APP_ID, Application::CSS_DIR . '/' . Application::getViteEntryScript('style.css'));
 		return new TemplateResponse(Application::APP_ID, 'settings', [], '');
 	}
 
+	#[\Override]
 	public function getSection(): string {
 		return Application::APP_ID;
 	}
@@ -38,6 +40,7 @@ class JukeboxAdmin implements ISettings {
 	 *
 	 * E.g.: 70
 	 */
+	#[\Override]
 	public function getPriority(): int {
 		return 10;
 	}

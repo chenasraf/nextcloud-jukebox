@@ -8,7 +8,6 @@ use OCA\Jukebox\Service\SettingsService;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
-use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\OCSController;
 use OCP\IRequest;
@@ -30,14 +29,15 @@ class SettingsController extends OCSController {
 	/**
 	 * Save user-specific settings
 	 *
-	 * @param array<string, mixed> $data Data to save
-	 * @return DataResponse<Http::STATUS_OK, array{status: non-empty-string}, array{}>
+	 * @param array<string, mixed> $data The settings to change; others keep their value
+	 * @return JSONResponse<Http::STATUS_OK|Http::STATUS_UNAUTHORIZED, array{status: string}, array{}>
 	 *
 	 * 200: Settings saved
+	 * 401: Not signed in
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'PUT', url: '/api/settings')]
-	public function saveSettings(mixed $data): JSONResponse {
+	public function saveSettings(array $data): JSONResponse {
 		$user = $this->userSession->getUser();
 		if ($user === null) {
 			return new JSONResponse(['status' => 'unauthenticated'], Http::STATUS_UNAUTHORIZED);
@@ -45,24 +45,24 @@ class SettingsController extends OCSController {
 
 		$uid = $user->getUID();
 
-		if (array_key_exists('music_folder_path', $data)) {
-			$this->settings->setString($uid, 'music_folder_path', $data['music_folder_path']);
+		// A value of the wrong type is ignored rather than stored
+		foreach (['music_folder_path', 'podcast_download_path', 'audiobooks_folder_path', 'videos_folder_path'] as $key) {
+			/** @var mixed $value */
+			$value = $data[$key] ?? null;
+			if (is_string($value)) {
+				$this->settings->setString($uid, $key, $value);
+			}
 		}
-		if (array_key_exists('download_podcast_episodes', $data)) {
-			$this->settings->setBool($uid, 'download_podcast_episodes', $data['download_podcast_episodes']);
-		}
-		if (array_key_exists('podcast_download_path', $data)) {
-			$this->settings->setString($uid, 'podcast_download_path', $data['podcast_download_path']);
-		}
-		if (array_key_exists('audiobooks_folder_path', $data)) {
-			$this->settings->setString($uid, 'audiobooks_folder_path', $data['audiobooks_folder_path']);
-		}
-		if (array_key_exists('videos_folder_path', $data)) {
-			$this->settings->setString($uid, 'videos_folder_path', $data['videos_folder_path']);
+		/** @var mixed $download */
+		$download = $data['download_podcast_episodes'] ?? null;
+		if (is_bool($download)) {
+			$this->settings->setBool($uid, 'download_podcast_episodes', $download);
 		}
 		foreach (SettingsService::CHOICES as $key => $allowed) {
-			if (array_key_exists($key, $data) && in_array($data[$key], $allowed, true)) {
-				$this->settings->setString($uid, $key, $data[$key]);
+			/** @var mixed $value */
+			$value = $data[$key] ?? null;
+			if (is_string($value) && in_array($value, $allowed, true)) {
+				$this->settings->setString($uid, $key, $value);
 			}
 		}
 
@@ -72,16 +72,17 @@ class SettingsController extends OCSController {
 	/**
 	 * Fetch all user-specific settings
 	 *
-	 * @return DataResponse<Http::STATUS_OK, array<string, string>, array{}>
+	 * @return JSONResponse<Http::STATUS_OK, array<string, string|bool>, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED, array{}, array{}>
 	 *
 	 * 200: Current settings
+	 * 401: Not signed in
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/settings')]
 	public function getSettings(): JSONResponse {
 		$user = $this->userSession->getUser();
 		if ($user === null) {
-			return new DataResponse([], Http::STATUS_UNAUTHORIZED);
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
 		}
 
 		$uid = $user->getUID();

@@ -45,6 +45,7 @@ class GpodderPodcastEpisodeAction extends Entity implements JsonSerializable {
 	protected ?string $guid = null;
 	protected string $userId = '';
 
+	#[\Override]
 	public function jsonSerialize(): array {
 		return [
 			'podcast' => $this->getPodcast(),

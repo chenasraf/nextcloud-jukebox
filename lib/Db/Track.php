@@ -80,7 +80,7 @@ class Track extends Entity implements JsonSerializable {
 
 	public function __construct() {
 		$this->addType('title', 'string');
-		$this->addType('trackNumber', 'int');
+		$this->addType('trackNumber', 'integer');
 		$this->addType('discNumber', 'integer');
 		$this->addType('replaygainTrack', 'float');
 		$this->addType('replaygainAlbum', 'float');
@@ -88,11 +88,11 @@ class Track extends Entity implements JsonSerializable {
 		$this->addType('artist', 'string');
 		$this->addType('album', 'string');
 		$this->addType('albumArtist', 'string');
-		$this->addType('duration', 'int');
+		$this->addType('duration', 'integer');
 		$this->addType('albumArt', 'blob');
 		$this->addType('genre', 'string');
-		$this->addType('year', 'int');
-		$this->addType('bitrate', 'int');
+		$this->addType('year', 'integer');
+		$this->addType('bitrate', 'integer');
 		$this->addType('codec', 'string');
 		$this->addType('rawData', 'string');
 		$this->addType('favorited', 'boolean');
@@ -134,6 +134,7 @@ class Track extends Entity implements JsonSerializable {
 	/**
 	 * @return array<string, mixed>
 	 */
+	#[\Override]
 	public function jsonSerialize(): array {
 		return [
 			'id' => $this->id,

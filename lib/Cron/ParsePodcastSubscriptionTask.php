@@ -27,7 +27,8 @@ class ParsePodcastSubscriptionTask extends QueuedJob {
 		parent::__construct($time);
 	}
 
-	protected function run($argument): void {
+	#[\Override]
+	protected function run(mixed $argument): void {
 		$subscriptions = $this->subMapper->findAllUnfetched();
 
 		foreach ($subscriptions as $subscription) {

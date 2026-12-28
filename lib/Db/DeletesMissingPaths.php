@@ -33,7 +33,7 @@ trait DeletesMissingPaths {
 
 		$missing = [];
 		while ($row = $result->fetch()) {
-			if (!isset($seen[$row['path']])) {
+			if (!isset($seen[(string)$row['path']])) {
 				$missing[] = (int)$row['id'];
 			}
 		}

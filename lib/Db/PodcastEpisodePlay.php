@@ -45,18 +45,19 @@ class PodcastEpisodePlay extends Entity implements JsonSerializable {
 	protected ?int $gpodderSyncedAt = null;
 
 	public function __construct() {
-		$this->addType('id', 'int');
+		$this->addType('id', 'integer');
 		$this->addType('userId', 'string');
 		$this->addType('episodeGuid', 'string');
 		$this->addType('episodeId', 'integer');
 		$this->addType('action', 'string');
-		$this->addType('timestamp', 'int');
-		$this->addType('position', 'int');
-		$this->addType('total', 'int');
+		$this->addType('timestamp', 'integer');
+		$this->addType('position', 'integer');
+		$this->addType('total', 'integer');
 		$this->addType('device', 'string');
 		$this->addType('gpodderSyncedAt', 'integer');
 	}
 
+	#[\Override]
 	public function jsonSerialize(): array {
 		return [
 			'id' => $this->getId(),

@@ -11,7 +11,6 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\QBMapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
-use Psr\Log\LoggerInterface;
 
 /**
  * @template-extends QBMapper<Track>
@@ -19,10 +18,7 @@ use Psr\Log\LoggerInterface;
 class TrackMapper extends QBMapper {
 	use DeletesMissingPaths;
 
-	public function __construct(
-		IDBConnection $db,
-		private LoggerInterface $logger,
-	) {
+	public function __construct(IDBConnection $db) {
 		parent::__construct($db, Application::tableName('music'), Track::class);
 	}
 
@@ -171,7 +167,7 @@ class TrackMapper extends QBMapper {
 	 * Group media entries by artist name for the current user.
 	 *
 	 * @param string $userId
-	 * @return array<array{name: string, cover: string|null, genre: string|null}>
+	 * @return list<array{name: string, cover: string|null, genre: string|null}>
 	 */
 	public function listGroupedArtists(string $userId): array {
 		$qb = $this->db->getQueryBuilder();
@@ -207,7 +203,7 @@ class TrackMapper extends QBMapper {
 		return array_map(fn (array $row) => [
 			'name' => (string)$row['name'],
 			'cover' => $row['art_id'] === null ? null : Track::artUrl((int)$row['art_id'], $covers[(int)$row['art_id']] ?? null),
-			'genre' => $row['genre'] ?? null,
+			'genre' => is_string($row['genre'] ?? null) ? $row['genre'] : null,
 		], $rows);
 	}
 
@@ -298,7 +294,9 @@ class TrackMapper extends QBMapper {
 				->where($qb->expr()->in('id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
 			$result = $qb->executeQuery();
 			while ($row = $result->fetch()) {
-				$covers[(int)$row['id']] = $row['album_art'];
+				/** @var string|resource $art */
+				$art = $row['album_art'];
+				$covers[(int)$row['id']] = $art;
 			}
 			$result->closeCursor();
 		}

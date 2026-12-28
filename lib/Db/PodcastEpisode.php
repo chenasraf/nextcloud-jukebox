@@ -70,6 +70,7 @@ class PodcastEpisode extends Entity implements JsonSerializable {
 		$this->addType('chapters', 'string');
 	}
 
+	#[\Override]
 	public function jsonSerialize(): array {
 		return [
 			'id' => $this->getId(),

@@ -102,6 +102,7 @@ class PodcastSubscription extends Entity implements JsonSerializable {
 		$this->addType('notifyNewEpisodes', 'boolean');
 	}
 
+	#[\Override]
 	public function jsonSerialize(): array {
 		return [
 			'id' => $this->getId(),

@@ -75,9 +75,10 @@ class VideoController extends OCSController {
 	/**
 	 * List all videos for the current user
 	 *
-	 * @return JSONResponse<Http::STATUS_OK, array{videos: list<array<string, mixed>>}, array{}>
+	 * @return JSONResponse<Http::STATUS_OK, array{videos: list<array<string, mixed>>}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
 	 *
 	 * 200: List of videos for current user
+	 * 401: Not signed in
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/video')]
@@ -248,10 +249,10 @@ class VideoController extends OCSController {
 	 *
 	 * @param int $id Video ID
 	 *
-	 * @return JSONResponse<Http::STATUS_OK, array<string, mixed>, array{}>
-	 * @return JSONResponse<Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 * @return JSONResponse<Http::STATUS_OK, array<string, mixed>, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
 	 *
 	 * 200: Video details
+	 * 401: Not signed in
 	 * 404: Video not found
 	 */
 	#[NoAdminRequired]

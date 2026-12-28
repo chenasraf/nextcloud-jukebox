@@ -161,10 +161,8 @@ class VideoScannerService {
 			$fileName = $file->getName();
 			$fileNameWithoutExt = pathinfo($fileName, PATHINFO_FILENAME);
 
-			$title = $info['tags']['quicktime']['title'][0]
-				?? $info['tags']['matroska']['title'][0]
-				?? $info['tags']['id3v2']['title'][0]
-				?? $fileNameWithoutExt;
+			$tags = new TrackTags($info);
+			$title = $tags->text('title') ?? $fileNameWithoutExt;
 
 			// Use existing video entity or create new one
 			$video = $existing ?? new Video();
@@ -180,22 +178,24 @@ class VideoScannerService {
 			$video->setEpisodeTitle($episode === null || $episode['title'] === null ? null : mb_substr($episode['title'], 0, 255));
 
 			$video->setDuration((int)($info['playtime_seconds'] ?? 0));
-			$video->setGenre($info['tags']['quicktime']['genre'][0] ?? null);
-			$video->setYear((int)($info['tags']['quicktime']['year'][0] ?? 0));
-			$video->setBitrate((int)($info['bitrate'] ?? 0) / 1000);
+			$video->setGenre($tags->text('genre'));
+			$video->setYear((int)($tags->text('year', 'creation_date', 'date') ?? 0));
+			$video->setBitrate(intdiv((int)($info['bitrate'] ?? 0), 1000));
 
-			// Video-specific metadata
-			$video->setWidth((int)($info['video']['resolution_x'] ?? 0));
-			$video->setHeight((int)($info['video']['resolution_y'] ?? 0));
-			$video->setVideoCodec($info['video']['dataformat'] ?? null);
-			$video->setAudioCodec($info['audio']['dataformat'] ?? null);
-			$video->setFramerate((float)($info['video']['frame_rate'] ?? 0));
+			$stream = is_array($info['video'] ?? null) ? $info['video'] : [];
+			$audio = is_array($info['audio'] ?? null) ? $info['audio'] : [];
+			$video->setWidth((int)($stream['resolution_x'] ?? 0));
+			$video->setHeight((int)($stream['resolution_y'] ?? 0));
+			$video->setVideoCodec(is_string($stream['dataformat'] ?? null) ? $stream['dataformat'] : null);
+			$video->setAudioCodec(is_string($audio['dataformat'] ?? null) ? $audio['dataformat'] : null);
+			$video->setFramerate((float)($stream['frame_rate'] ?? 0));
 
-			// Extract thumbnail if available
-			if (!empty($info['comments']['picture'][0]['data'])) {
-				$video->setThumbnail($info['comments']['picture'][0]['data']);
+			$thumbnail = $tags->picture();
+			if ($thumbnail !== null) {
+				$video->setThumbnail($thumbnail);
 			}
 
+			/** @var mixed $sanitizedInfo */
 			$sanitizedInfo = $this->sanitizeForJson($info);
 			$rawData = json_encode($sanitizedInfo);
 			if ($rawData !== false) {
@@ -219,7 +219,7 @@ class VideoScannerService {
 		}
 	}
 
-	private function sanitizeForJson(mixed $data, int $depth = 0): mixed {
+	private function sanitizeForJson(mixed $data, int $depth = 0): string|int|float|bool|array|null {
 		if ($depth > 30) {
 			return '**depth limit exceeded**';
 		}
@@ -237,13 +237,13 @@ class VideoScannerService {
 
 		if (is_array($data)) {
 			$sanitized = [];
+			/** @var mixed $value */
 			foreach ($data as $key => $value) {
 				if (
 					$key === 'data'
 					&& is_string($value)
 					&& isset($data['picturetype']) // heuristic for image
 				) {
-					// $sanitized[$key] = base64_encode($value);
 					$sanitized[$key] = '**binary data**'; // avoid large base64 strings in JSON
 				} else {
 					$sanitized[$key] = $this->sanitizeForJson($value, $depth + 1);
@@ -260,6 +260,6 @@ class VideoScannerService {
 			}
 		}
 
-		return $data;
+		return is_scalar($data) ? $data : null;
 	}
 }

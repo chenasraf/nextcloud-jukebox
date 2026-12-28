@@ -18,18 +18,22 @@ class JukeboxUserSection implements IIconSection {
 		$this->urlGenerator = $urlGenerator;
 	}
 
+	#[\Override]
 	public function getIcon(): string {
 		return $this->urlGenerator->imagePath('core', 'actions/settings-dark.svg');
 	}
 
+	#[\Override]
 	public function getID(): string {
 		return Application::APP_ID;
 	}
 
+	#[\Override]
 	public function getName(): string {
 		return $this->l->t('Jukebox');
 	}
 
+	#[\Override]
 	public function getPriority(): int {
 		return 50;
 	}
