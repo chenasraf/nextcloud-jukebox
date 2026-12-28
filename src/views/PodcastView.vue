@@ -1,5 +1,5 @@
 <template>
-  <Page :loading="isLoading">
+  <Page :loader="loader" :error-message="errorMessage" back-to="/podcasts" :back-label="backLabel">
     <template #title>
       {{ podcast?.title || 'Podcast' }}
     </template>
@@ -42,7 +42,8 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, ref, onMounted } from 'vue'
+  import { defineComponent, ref } from 'vue'
+  import { useLoader } from '@/composables/useLoader'
   import { useRoute } from 'vue-router'
   import { t } from '@nextcloud/l10n'
   import { showError } from '@nextcloud/dialogs'
@@ -72,7 +73,6 @@
       const route = useRoute()
       const podcast = ref<PodcastSubscription | null>(null)
       const episodes = ref<PodcastEpisode[]>([])
-      const isLoading = ref(true)
       const { overwriteQueue } = playback
 
       const orderOptions: { value: EpisodeOrder; label: string }[] = [
@@ -80,10 +80,9 @@
         { value: 'oldest', label: t('jukebox', 'Oldest first') },
       ]
 
-      onMounted(async () => {
-        const id = decodeURIComponent(route.params.id as string)
-
-        try {
+      const loader = useLoader(
+        async () => {
+          const id = decodeURIComponent(route.params.id as string)
           const res = await axios.get(`/podcasts/subscriptions/${id}`)
           podcast.value = res.data.subscription
 
@@ -91,12 +90,11 @@
           episodes.value = (epRes.data.episodes as PodcastEpisode[]).sort(
             byDate(podcast.value?.episode_order ?? 'newest'),
           )
-        } catch (err) {
-          console.error('Failed to load podcast view:', err)
-        } finally {
-          isLoading.value = false
-        }
-      })
+        },
+        { label: 'podcast' },
+      )
+      const errorMessage = t('jukebox', 'Couldn’t load this podcast')
+      const backLabel = t('jukebox', 'Back to podcasts')
 
       const setOrder = async (order: EpisodeOrder) => {
         const current = podcast.value
@@ -123,7 +121,9 @@
       return {
         podcast,
         episodes,
-        isLoading,
+        loader,
+        errorMessage,
+        backLabel,
         orderOptions,
         setOrder,
         handlePlay,

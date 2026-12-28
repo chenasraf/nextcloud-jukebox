@@ -1,5 +1,5 @@
 <template>
-  <Page :loading="isLoading">
+  <Page :loader="stationsLoader" :error-message="errorMessage">
     <template #title> Radio Stations </template>
 
     <SearchRadioStationModal
@@ -8,7 +8,15 @@
       @close="isSearchModalOpen = false"
       :stations="stations" />
 
-    <div v-if="favorites.length">
+    <NcNoteCard v-if="favoritesLoader.failed" type="error" class="section-error">
+      <p>{{ t('jukebox', 'Couldn’t load your favorite stations.') }}</p>
+      <NcButton @click="favoritesLoader.reload">
+        <template #icon><Refresh :size="20" /></template>
+        {{ t('jukebox', 'Try again') }}
+      </NcButton>
+    </NcNoteCard>
+
+    <div v-else-if="favorites.length">
       <h4>Favorites</h4>
       <div class="radio-station-list">
         <RadioStationCardItem
@@ -61,9 +69,13 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, onMounted, ref } from 'vue'
+  import { defineComponent, ref } from 'vue'
+  import { t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
+  import { useLoader } from '@/composables/useLoader'
   import Page from '@/components/Page.vue'
+  import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+  import Refresh from '@icons/Refresh.vue'
   import RadioStationCardItem from '@/components/media/RadioStationCardItem.vue'
   import NcButton from '@nextcloud/vue/components/NcButton'
   import SearchRadioStationModal from '@/components/media/SearchRadioStationModal.vue'
@@ -79,12 +91,13 @@
       RadioStationCardItem,
       SearchRadioStationModal,
       Plus,
+      NcNoteCard,
+      Refresh,
     },
     setup() {
       const stations = ref<RadioStation[]>([])
       const favorites = ref<RadioStation[]>([])
       const isSearchModalOpen = ref(false)
-      const isLoading = ref(true)
 
       const playStation = (station: RadioStation) => {
         playback.playMedia(toPlayable(station))
@@ -98,24 +111,22 @@
         playback.addAsNext(toPlayable(station))
       }
 
-      const fetchFavorites = async () => {
-        try {
-          const res = await axios.get('/radio/favorites')
-          favorites.value = res.data.stations
-        } catch (err) {
-          console.error('Failed to load favorites:', err)
-        }
-      }
-
-      const fetchStations = async () => {
-        try {
+      const errorMessage = t('jukebox', 'Couldn’t load your radio stations')
+      const stationsLoader = useLoader(
+        async () => {
           const res = await axios.get('/radio/stations')
           stations.value = res.data.stations
-          isLoading.value = false
-        } catch (err) {
-          console.error('Failed to load stations:', err)
-        }
-      }
+        },
+        { label: 'stations' },
+      )
+      // Loaded on its own so a failure here leaves the station list usable
+      const favoritesLoader = useLoader(
+        async () => {
+          const res = await axios.get('/radio/favorites')
+          favorites.value = res.data.stations
+        },
+        { label: 'favorite stations' },
+      )
 
       const addStation = async (station: RadioStation) => {
         stations.value.unshift(station)
@@ -147,13 +158,11 @@
         }
       }
 
-      onMounted(() => {
-        fetchStations()
-        fetchFavorites()
-      })
-
       return {
-        isLoading,
+        stationsLoader,
+        favoritesLoader,
+        errorMessage,
+        t,
         stations,
         favorites,
         isSearchModalOpen,
@@ -169,20 +178,24 @@
 </script>
 
 <style scoped>
+  .section-error p {
+    margin-bottom: 0.5rem;
+  }
+
   .radio-station-list {
-  display: flex;
-  flex-wrap: wrap;
-}
+    display: flex;
+    flex-wrap: wrap;
+  }
 
-h4 {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-}
+  h4 {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+  }
 
-.empty-state {
-  text-align: center;
-  font-style: italic;
-  color: var(--color-text-maxcontrast);
-}
+  .empty-state {
+    text-align: center;
+    font-style: italic;
+    color: var(--color-text-maxcontrast);
+  }
 </style>

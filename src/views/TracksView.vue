@@ -1,5 +1,5 @@
 <template>
-  <Page :loading="isLoading">
+  <Page :loader="loader" :error-message="errorMessage">
     <template #title> Tracks </template>
 
     <TrackListItem
@@ -12,7 +12,9 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, onMounted, ref } from 'vue'
+  import { t } from '@nextcloud/l10n'
+  import { useLoader } from '@/composables/useLoader'
+  import { defineComponent, ref } from 'vue'
   import { axios } from '@/axios'
   import { type Track } from '@/models/media'
 
@@ -25,19 +27,16 @@
     components: { TrackListItem, Page },
     setup() {
       const tracks = ref<Track[]>([])
-      const isLoading = ref(true)
       const { overwriteQueue } = playback
 
-      onMounted(async () => {
-        try {
+      const loader = useLoader(
+        async () => {
           const res = await axios.get('/music/tracks')
           tracks.value = res.data.tracks
-        } catch (err) {
-          console.error('Failed to load tracks:', err)
-        } finally {
-          isLoading.value = false
-        }
-      })
+        },
+        { label: 'tracks' },
+      )
+      const errorMessage = t('jukebox', 'Couldn’t load your tracks')
 
       const handlePlay = (track: Track) => {
         const index = tracks.value.findIndex((t) => t.id === track.id)
@@ -48,7 +47,8 @@
 
       return {
         tracks,
-        isLoading,
+        loader,
+        errorMessage,
         handlePlay,
       }
     },

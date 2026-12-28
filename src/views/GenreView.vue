@@ -1,5 +1,5 @@
 <template>
-  <Page :loading="isLoading">
+  <Page :loader="loader" :error-message="errorMessage" back-to="/genres" :back-label="backLabel">
     <template #title>{{ genre?.name || t('jukebox', 'Genre') }}</template>
 
     <div v-if="genre">
@@ -17,7 +17,8 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, onMounted, ref } from 'vue'
+  import { useLoader } from '@/composables/useLoader'
+  import { defineComponent, ref } from 'vue'
   import { useRoute } from 'vue-router'
   import { n, t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
@@ -33,19 +34,17 @@
     setup() {
       const route = useRoute()
       const genre = ref<GenreDetails | null>(null)
-      const isLoading = ref(true)
       const { overwriteQueue } = playback
 
-      onMounted(async () => {
-        try {
+      const loader = useLoader(
+        async () => {
           const res = await axios.get(`/music/genres/${route.params.id as string}`)
           genre.value = res.data
-        } catch (err) {
-          console.error('Failed to load genre:', err)
-        } finally {
-          isLoading.value = false
-        }
-      })
+        },
+        { label: 'genre' },
+      )
+      const errorMessage = t('jukebox', 'Couldn’t load this genre')
+      const backLabel = t('jukebox', 'Back to genres')
 
       const handlePlay = (track: Track) => {
         if (!genre.value) {
@@ -57,7 +56,7 @@
         }
       }
 
-      return { genre, isLoading, handlePlay, n, t }
+      return { genre, loader, errorMessage, backLabel, handlePlay, n, t }
     },
   })
 </script>

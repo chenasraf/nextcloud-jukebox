@@ -1,17 +1,18 @@
 <template>
-  <Page :loading="isLoading">
+  <Page :loader="loader" :error-message="errorMessage">
     <template #title>{{ t('jukebox', 'Genres') }}</template>
 
     <GenreListItem v-for="genre in genres" :key="genre.name" :genre="genre" @select="openGenre" />
 
-    <p v-if="!isLoading && !genres.length" class="empty-state">
+    <p v-if="!genres.length" class="empty-state">
       {{ t('jukebox', 'No genres yet. Genres come from the tags of your music files.') }}
     </p>
   </Page>
 </template>
 
 <script lang="ts">
-  import { defineComponent, onMounted, ref } from 'vue'
+  import { useLoader } from '@/composables/useLoader'
+  import { defineComponent, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import { t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
@@ -27,24 +28,21 @@
     setup() {
       const router = useRouter()
       const genres = ref<Genre[]>([])
-      const isLoading = ref(true)
 
-      onMounted(async () => {
-        try {
+      const loader = useLoader(
+        async () => {
           const res = await axios.get('/music/genres')
           genres.value = res.data.genres
-        } catch (err) {
-          console.error('Failed to load genres:', err)
-        } finally {
-          isLoading.value = false
-        }
-      })
+        },
+        { label: 'genres' },
+      )
+      const errorMessage = t('jukebox', 'Couldn’t load your genres')
 
       const openGenre = (genre: Genre) => {
         router.push(getGenrePath(genre.name))
       }
 
-      return { genres, isLoading, openGenre, t }
+      return { genres, loader, errorMessage, openGenre, t }
     },
   })
 </script>

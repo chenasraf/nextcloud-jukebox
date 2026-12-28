@@ -1,5 +1,9 @@
 <template>
-  <Page :loading="isLoading">
+  <Page
+    :loader="loader"
+    :error-message="errorMessage"
+    back-to="/audiobooks"
+    :back-label="backLabel">
     <template #title>{{ details?.book.title || t('jukebox', 'Audiobook') }}</template>
 
     <div v-if="details" class="book">
@@ -51,7 +55,9 @@
             type="button"
             class="chapter"
             :class="{ 'chapter--current': state.kind === 'started' && state.chapterIndex === i }"
-            :aria-current="state.kind === 'started' && state.chapterIndex === i ? 'step' : undefined"
+            :aria-current="
+              state.kind === 'started' && state.chapterIndex === i ? 'step' : undefined
+            "
             @click="playChapter(i)">
             <span class="chapter-title">{{ chapterTitle(i) }}</span>
             <span class="muted">{{ formatDuration(Math.round(chapter.durationMs / 1000)) }}</span>
@@ -63,7 +69,8 @@
 </template>
 
 <script lang="ts">
-  import { computed, defineComponent, onMounted, ref } from 'vue'
+  import { useLoader } from '@/composables/useLoader'
+  import { computed, defineComponent, ref } from 'vue'
   import { useRoute } from 'vue-router'
   import { n, t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
@@ -88,18 +95,16 @@
     setup() {
       const route = useRoute()
       const details = ref<AudiobookDetails | null>(null)
-      const isLoading = ref(true)
 
-      onMounted(async () => {
-        try {
+      const loader = useLoader(
+        async () => {
           const res = await axios.get(`/audiobooks/${route.params.id as string}`)
           details.value = res.data
-        } catch (err) {
-          console.error('Failed to load audiobook:', err)
-        } finally {
-          isLoading.value = false
-        }
-      })
+        },
+        { label: 'audiobook' },
+      )
+      const errorMessage = t('jukebox', 'Couldn’t load this audiobook')
+      const backLabel = t('jukebox', 'Back to audiobooks')
 
       const cover = computed(() => (details.value ? audiobookCoverUrl(details.value.book) : null))
       const state = computed<ListeningState>(() =>
@@ -132,7 +137,9 @@
 
       return {
         details,
-        isLoading,
+        loader,
+        errorMessage,
+        backLabel,
         cover,
         state,
         chapterTitle,

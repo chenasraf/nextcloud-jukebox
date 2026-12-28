@@ -1,5 +1,5 @@
 <template>
-  <Page :loading="isLoading">
+  <Page :loader="loader" :error-message="errorMessage">
     <template #title>{{ t('jukebox', 'Audiobooks') }}</template>
 
     <div v-if="books.length" class="book-grid">
@@ -33,7 +33,7 @@
       </button>
     </div>
 
-    <p v-else-if="!isLoading" class="empty-state">
+    <p v-else class="empty-state">
       {{
         t(
           'jukebox',
@@ -45,7 +45,8 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, onMounted, ref } from 'vue'
+  import { useLoader } from '@/composables/useLoader'
+  import { defineComponent, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import { t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
@@ -61,24 +62,22 @@
     setup() {
       const router = useRouter()
       const books = ref<AudiobookSummary[]>([])
-      const isLoading = ref(true)
 
-      onMounted(async () => {
-        try {
+      const loader = useLoader(
+        async () => {
           const res = await axios.get('/audiobooks')
           books.value = res.data.books
-        } catch (err) {
-          console.error('Failed to load audiobooks:', err)
-        } finally {
-          isLoading.value = false
-        }
-      })
+        },
+        { label: 'audiobooks' },
+      )
+      const errorMessage = t('jukebox', 'Couldn’t load your audiobooks')
 
       const openBook = (book: AudiobookSummary) => router.push(`/audiobooks/${book.id}`)
 
       return {
         books,
-        isLoading,
+        loader,
+        errorMessage,
         openBook,
         coverUrl: audiobookCoverUrl,
         progress: progressFraction,

@@ -1,5 +1,5 @@
 <template>
-  <Page :loading="isLoading">
+  <Page :loader="loader" :error-message="errorMessage" back-to="/albums" :back-label="backLabel">
     <template #title> Album </template>
 
     <div v-if="album" class="album-info">
@@ -29,7 +29,9 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, onMounted, ref } from 'vue'
+  import { t } from '@nextcloud/l10n'
+  import { useLoader } from '@/composables/useLoader'
+  import { defineComponent, ref } from 'vue'
   import { useRoute } from 'vue-router'
   import { axios } from '@/axios'
   import type { Album, Track } from '@/models/media'
@@ -47,21 +49,19 @@
     setup() {
       const route = useRoute()
       const album = ref<Album | null>(null)
-      const isLoading = ref(true)
       const { overwriteQueue } = playback
 
-      onMounted(async () => {
-        const artistId = decodeURIComponent(route.params.artist as string)
-        const albumId = decodeURIComponent(route.params.album as string)
-        try {
+      const loader = useLoader(
+        async () => {
+          const artistId = decodeURIComponent(route.params.artist as string)
+          const albumId = decodeURIComponent(route.params.album as string)
           const res = await axios.get(`/music/albums/${artistId}/${albumId}`)
           album.value = res.data
-        } catch (err) {
-          console.error('Failed to load album:', err)
-        } finally {
-          isLoading.value = false
-        }
-      })
+        },
+        { label: 'album' },
+      )
+      const errorMessage = t('jukebox', 'Couldn’t load this album')
+      const backLabel = t('jukebox', 'Back to albums')
 
       const handlePlay = (track: Track) => {
         if (album.value) {
@@ -77,7 +77,9 @@
       return {
         goToArtist,
         album,
-        isLoading,
+        loader,
+        errorMessage,
+        backLabel,
         handlePlay,
       }
     },
@@ -86,42 +88,42 @@
 
 <style scoped lang="scss">
   .album-info {
-  display: flex;
-  align-items: center;
-  margin-bottom: 1em;
+    display: flex;
+    align-items: center;
+    margin-bottom: 1em;
 
-  .cover {
-    width: 100px;
-    height: 100px;
-    object-fit: cover;
-    margin-right: 1em;
-  }
-
-  .meta {
-    h2 {
-      margin: 0;
-      font-size: 1.5em;
+    .cover {
+      width: 100px;
+      height: 100px;
+      object-fit: cover;
+      margin-right: 1em;
     }
 
-    >p {
-      padding: 0.5em 0;
-    }
+    .meta {
+      h2 {
+        margin: 0;
+        font-size: 1.5em;
+      }
 
-    .details {
-      display: flex;
+      > p {
+        padding: 0.5em 0;
+      }
 
-      p {
-        padding: 0 0.5em;
+      .details {
+        display: flex;
 
-        &:not(:last-child) {
-          border-right: 1px solid currentcolor;
-        }
+        p {
+          padding: 0 0.5em;
 
-        &:first-child {
-          padding-left: 0;
+          &:not(:last-child) {
+            border-right: 1px solid currentcolor;
+          }
+
+          &:first-child {
+            padding-left: 0;
+          }
         }
       }
     }
   }
-}
 </style>

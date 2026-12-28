@@ -1,5 +1,5 @@
 <template>
-  <Page :loading="isLoading">
+  <Page :loader="loader" :error-message="errorMessage">
     <template #title> Videos </template>
 
     <div class="video-gallery">
@@ -9,7 +9,9 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, onMounted, ref } from 'vue'
+  import { t } from '@nextcloud/l10n'
+  import { useLoader } from '@/composables/useLoader'
+  import { defineComponent, ref } from 'vue'
   import { axios } from '@/axios'
   import { type Video } from '@/models/media'
 
@@ -21,22 +23,20 @@
     components: { VideoGalleryItem, Page },
     setup() {
       const videos = ref<Video[]>([])
-      const isLoading = ref(true)
 
-      onMounted(async () => {
-        try {
+      const loader = useLoader(
+        async () => {
           const res = await axios.get('/video')
           videos.value = res.data.videos
-        } catch (err) {
-          console.error('Failed to load videos:', err)
-        } finally {
-          isLoading.value = false
-        }
-      })
+        },
+        { label: 'videos' },
+      )
+      const errorMessage = t('jukebox', 'Couldn’t load your videos')
 
       return {
         videos,
-        isLoading,
+        loader,
+        errorMessage,
       }
     },
   })
@@ -44,9 +44,9 @@
 
 <style scoped lang="scss">
   .video-gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 1rem;
-  padding: 1rem;
-}
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 1rem;
+    padding: 1rem;
+  }
 </style>

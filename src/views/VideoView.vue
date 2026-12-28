@@ -1,5 +1,11 @@
 <template>
-  <Page :loading="isLoading">
+  <Page
+    :loading="isLoading"
+    :error="loadFailed ? errorMessage : ''"
+    :not-found="notFound"
+    back-to="/videos"
+    :back-label="backLabel"
+    @retry="load">
     <template #title>
       {{ video?.title || 'Video' }}
     </template>
@@ -56,6 +62,7 @@
 <script lang="ts">
 import { defineComponent, ref, onMounted, computed, watch, onUnmounted, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
+import { t } from '@nextcloud/l10n'
 import { axios } from '@/axios'
 import Page from '@/components/Page.vue'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
@@ -121,8 +128,15 @@ export default defineComponent({
 
     let isSyncing = false
 
-    onMounted(async () => {
+    const loadFailed = ref(false)
+    const notFound = ref(false)
+
+    // Also sets up the player, so it stays a plain function rather than a useLoader
+    const load = async () => {
       const id = decodeURIComponent(route.params.id as string)
+      isLoading.value = true
+      loadFailed.value = false
+      notFound.value = false
 
       try {
         const res = await axios.get(`/video/${id}`)
@@ -252,10 +266,16 @@ export default defineComponent({
           }
         }
       } catch (err) {
-        console.error('Failed to load video:', err)
+        if ((err as { response?: { status?: number } }).response?.status === 404) {
+          notFound.value = true
+        } else {
+          loadFailed.value = true
+          console.error('Failed to load video:', err)
+        }
         isLoading.value = false
       }
-    })
+    }
+    onMounted(load)
 
     // Sync video currentTime when seeking from external controls
     let lastExternalSeek = 0
@@ -299,6 +319,11 @@ export default defineComponent({
     return {
       video,
       isLoading,
+      loadFailed,
+      notFound,
+      load,
+      errorMessage: t('jukebox', 'Couldn’t load this video'),
+      backLabel: t('jukebox', 'Back to videos'),
       streamUrl,
       videoMimeType,
       videoFileExtension,

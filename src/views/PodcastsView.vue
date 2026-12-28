@@ -1,5 +1,5 @@
 <template>
-  <Page :loading="isLoading">
+  <Page :loader="subscriptionsLoader" :error-message="errorMessage">
     <template #title> Podcasts </template>
 
     <AddPodcastModal
@@ -7,7 +7,15 @@
       @add-subscription="addSubscription"
       @close="isAddModalOpen = false" />
 
-    <div v-if="nextEpisodes.length">
+    <NcNoteCard v-if="episodesLoader.failed" type="error" class="section-error">
+      <p>{{ t('jukebox', 'Couldn’t load your next episodes.') }}</p>
+      <NcButton @click="episodesLoader.reload">
+        <template #icon><Refresh :size="20" /></template>
+        {{ t('jukebox', 'Try again') }}
+      </NcButton>
+    </NcNoteCard>
+
+    <div v-else-if="nextEpisodes.length">
       <div class="recent-episodes">
         <h4>Recently Played / Latest Episodes</h4>
         <PodcastEpisodeCardItem v-for="ep in nextEpisodes" :key="ep.id" :episode="ep" />
@@ -48,9 +56,12 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, onMounted, ref } from 'vue'
+  import { defineComponent, ref } from 'vue'
   import { axios } from '@/axios'
+  import { useLoader } from '@/composables/useLoader'
   import Page from '@/components/Page.vue'
+  import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+  import Refresh from '@icons/Refresh.vue'
   import AddPodcastModal from '@/components/media/AddPodcastModal.vue'
   import PodcastSubscriptionCardItem from '@/components/media/PodcastSubscriptionCardItem.vue'
   import PodcastEpisodeCardItem from '@/components/media/PodcastEpisodeCardItem.vue'
@@ -70,33 +81,33 @@
       PodcastSubscriptionCardItem,
       PodcastEpisodeCardItem,
       Plus,
+      NcNoteCard,
+      Refresh,
     },
     setup() {
       const subscriptions = ref<PodcastSubscription[]>([])
       const nextEpisodes = ref<PodcastEpisode[]>([])
       const isAddModalOpen = ref(false)
-      const isLoading = ref(true)
       const goToPodcast = useGoToPodcast()
+      const errorMessage = t('jukebox', 'Couldn’t load your podcasts')
 
-      const fetchSubscriptions = async () => {
-        try {
+      const subscriptionsLoader = useLoader(
+        async () => {
           const res = await axios.get('/podcasts/subscriptions')
           subscriptions.value = res.data.subscriptions
-        } catch (err) {
-          console.error('Failed to load subscriptions:', err)
-        } finally {
-          isLoading.value = false
-        }
-      }
+        },
+        { label: 'subscriptions' },
+      )
 
-      const fetchEpisodes = async () => {
-        try {
+      // Loaded on its own so a failure here leaves the subscriptions usable
+      const episodesLoader = useLoader(
+        async () => {
           const res = await axios.get('/podcasts/next')
           nextEpisodes.value = res.data.episodes ?? []
-        } catch (err) {
-          console.error('Failed to load next episodes:', err)
-        }
-      }
+        },
+        { label: 'next episodes' },
+      )
+      const fetchEpisodes = () => episodesLoader.reload()
 
       const addSubscription = async (sub: PodcastSubscription) => {
         const index = subscriptions.value.findIndex((s) => s.id === sub.id)
@@ -140,19 +151,17 @@
         goToPodcast(id)
       }
 
-      onMounted(() => {
-        fetchSubscriptions()
-        fetchEpisodes()
-      })
-
       return {
-        isLoading,
+        subscriptionsLoader,
+        episodesLoader,
+        errorMessage,
         subscriptions,
         nextEpisodes,
         isAddModalOpen,
         addSubscription,
         removeSubscription,
         openSubscription,
+        t,
       }
     },
   })
@@ -166,6 +175,10 @@
 
   .recent-episodes {
     margin-top: 2rem;
+  }
+
+  .section-error p {
+    margin-bottom: 0.5rem;
   }
 
   h4 {
