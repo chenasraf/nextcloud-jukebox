@@ -57,6 +57,22 @@ class GpodderPodcastEpisodeActionMapper extends QBMapper {
 	 * @param string $userId
 	 * @return array<GpodderPodcastEpisodeAction>
 	 */
+	/**
+	 * A user's episode actions from `$sinceEpoch` on, oldest first.
+	 *
+	 * @return list<GpodderPodcastEpisodeAction>
+	 */
+	public function findSince(string $userId, int $sinceEpoch): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->gte('timestamp_epoch', $qb->createNamedParameter($sinceEpoch, IQueryBuilder::PARAM_INT)))
+			->orderBy('timestamp_epoch', 'ASC')
+			->addOrderBy('id', 'ASC');
+		return array_values($this->findEntities($qb));
+	}
+
 	public function findAllByUserId(string $userId): array {
 		/* @var $qb IQueryBuilder */
 		$qb = $this->db->getQueryBuilder();

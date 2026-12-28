@@ -7,8 +7,10 @@ declare(strict_types=1);
 
 namespace OCA\Jukebox\Service;
 
-use OCA\Jukebox\Cron\ParsePodcastSubscriptionTask;
+use OCA\Jukebox\AppInfo\Application;
+use OCA\Jukebox\Db\GpodderPodcastEpisodeAction;
 use OCA\Jukebox\Db\GpodderPodcastEpisodeActionMapper;
+use OCA\Jukebox\Db\GpodderPodcastSubscription;
 use OCA\Jukebox\Db\GpodderPodcastSubscriptionMapper;
 use OCA\Jukebox\Db\PodcastEpisodeMapper;
 use OCA\Jukebox\Db\PodcastEpisodePlay;
@@ -17,15 +19,32 @@ use OCA\Jukebox\Db\PodcastSubscription;
 use OCA\Jukebox\Db\PodcastSubscriptionMapper;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Db\DoesNotExistException;
-use OCP\BackgroundJob\IJobList;
-use OCP\IDBConnection;
+use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\IConfig;
+use OCP\IUser;
+use OCP\IUserManager;
 use Psr\Log\LoggerInterface;
 
+/**
+ * Brings subscriptions and listening progress from the gPodder Sync app
+ * (which phone apps like AntennaPod sync with) into Jukebox.
+ *
+ * Reads gpoddersync's tables directly. Each user keeps two markers, how far
+ * subscriptions and episode actions have been imported, and a marker only
+ * moves past rows that were handled. A failed query, or progress for a podcast
+ * whose episodes aren't fetched yet, leaves it in place, so a later run picks
+ * up from there with no manual step.
+ */
 class GpodderSyncService {
+	public const SUBSCRIPTIONS_MARKER = 'gpodder_subscriptions_marker';
+	public const ACTIONS_MARKER = 'gpodder_actions_marker';
+
 	public function __construct(
 		private LoggerInterface $logger,
-		private IDBConnection $db,
 		private IAppManager $appManager,
+		private IUserManager $userManager,
+		private IConfig $config,
+		private ITimeFactory $time,
 		private PodcastSubscriptionMapper $subMapper,
 		private PodcastEpisodeMapper $epMapper,
 		private PodcastEpisodePlayMapper $epPlayMapper,
@@ -34,145 +53,255 @@ class GpodderSyncService {
 		private PodcastEpisodeWriterService $epWriter,
 		private GpodderPodcastEpisodeActionMapper $gpEpActionMapper,
 		private GpodderPodcastSubscriptionMapper $gpSubMapper,
-		private IJobList $jobs,
 	) {
 	}
 
 	/**
-	 * Check if gpoddersync app is installed and enabled
+	 * Whether gpoddersync is enabled, for one user when given
 	 */
-	public function isAvailable(): bool {
-		return $this->appManager->isEnabledForUser('gpoddersync');
+	public function isAvailable(?IUser $user = null): bool {
+		return $this->appManager->isEnabledForUser('gpoddersync', $user);
 	}
 
 	/**
-	 * Import all gpodder subscriptions into jukebox metadata
-	 *
-	 * @param string $userId
-	 * @param bool $delayedFetch If true, metadata fetching will be delayed to a background job
-	 * @return int Number of imported subscriptions
+	 * Sync every user who has gpoddersync enabled. One user's failure never
+	 * stops the others.
 	 */
-	public function importSubscriptions(string $userId, bool $delayedFetch = false): int {
-		if (!$this->isAvailable()) {
-			return 0;
-		}
-
-		$results = $this->gpSubMapper->findAllByUserId($userId);
-		$count = 0;
-
-		foreach ($results as $row) {
+	public function syncAllUsers(bool $full = false): void {
+		$this->userManager->callForSeenUsers(function (IUser $user) use ($full): void {
+			if (!$this->isAvailable($user)) {
+				return;
+			}
 			try {
-				// Skip if already linked
-				$this->subMapper->findByGpodderId($userId, $row->getId());
-				continue;
-			} catch (DoesNotExistException) {
-				// Not yet imported, continue
+				$this->syncUser($user->getUID(), $full);
+			} catch (\Throwable $e) {
+				$this->logger->error('gPodder sync failed for user', ['userId' => $user->getUID(), 'exception' => $e]);
 			}
-
-			$subscription = new PodcastSubscription();
-			$subscription->setUserId($userId);
-			$subscription->setSubscriptionId($row->getId());
-			$subscription->setTitle('');
-			$subscription->setUrl($row->getUrl());
-			$this->subMapper->insert($subscription);
-			if (!$delayedFetch) {
-				$this->subWriter->fetchSubscriptionMetadata($subscription);
-			}
-			$count++;
-		}
-
-		if ($count > 0 && $delayedFetch) {
-			$this->jobs->add(ParsePodcastSubscriptionTask::class, []);
-		}
-		return $count;
-	}
-
-	public function importEpisodes(string $userId): int {
-		if (!$this->isAvailable()) {
-			return 0;
-		}
-
-		$results = $this->gpSubMapper->findAllByUserId($userId);
-
-		foreach ($results as $row) {
-			$subscription = null;
-			try {
-				// Skip if already linked
-				$subscription = $this->subMapper->findByGpodderId($userId, $row->getId());
-			} catch (DoesNotExistException) {
-				// Not yet imported, continue
-				continue;
-			}
-
-			$feedUrl = $subscription->getUrl();
-			$episodes = $this->parser->parseEpisodes($feedUrl);
-
-			$qb = $this->db->getQueryBuilder();
-			$this->epWriter->storeEpisodes($userId, $subscription, $episodes);
-		}
-
-		// Import episode actions
-		return $this->importEpisodeActions($userId);
+		});
 	}
 
 	/**
-	 * Import all gpodder episode actions into jukebox metadata
+	 * Import one user's subscription changes, then their listening progress.
 	 *
-	 * @param string $userId
-	 * @return int Number of imported episodes
+	 * @param bool $full Ignore the markers and look at every row; duplicates are still skipped
 	 */
-	public function importEpisodeActions(string $userId): int {
-		if (!$this->isAvailable()) {
+	public function syncUser(string $userId, bool $full = false): GpodderSyncResult {
+		$subscriptionsChanged = $this->syncSubscriptions($userId, $full);
+		[$imported, $deferred] = $this->syncEpisodeActions($userId, $full);
+		return new GpodderSyncResult($subscriptionsChanged, $imported, $deferred);
+	}
+
+	private function syncSubscriptions(string $userId, bool $full): int {
+		$marker = $full ? '' : $this->getMarker($userId, self::SUBSCRIPTIONS_MARKER);
+		try {
+			$rows = $this->gpSubMapper->findChangedSince($userId, $marker === '' ? null : $marker);
+		} catch (\Throwable $e) {
+			$this->logger->error('Could not read gpoddersync subscriptions', [
+				'userId' => $userId, 'table' => 'gpodder_subscriptions', 'exception' => $e,
+			]);
 			return 0;
 		}
 
-		$gpodderPlays = $this->gpEpActionMapper->findAllByUserId($userId);
-		$count = 0;
-		$missingEpisodes = [];
-
-		foreach ($gpodderPlays as $row) {
-			$ep = null;
-			if (in_array($row->getGuid(), $missingEpisodes) !== false) {
-				// Skip if we already logged this episode as missing
-				continue;
-			}
+		$changed = 0;
+		$advanceTo = null;
+		$blocked = false;
+		foreach ($rows as $row) {
 			try {
-				$ep = $this->epMapper->findByGuid($userId, $row->getGuid());
-			} catch (DoesNotExistException) {
-				// Episode not found, skip this action
-				$this->logger->warning('Episode not found for gpodder action', [
-					'userId' => $userId,
-					'guid' => $row->getGuid(),
-					'action' => $row->getAction(),
+				if ($this->applySubscription($userId, $row)) {
+					$changed++;
+				}
+				if (!$blocked) {
+					$advanceTo = $row->getUpdated();
+				}
+			} catch (\Throwable $e) {
+				$blocked = true;
+				$this->logger->warning('Could not import a gpoddersync subscription', [
+					'userId' => $userId, 'url' => $row->getUrl(), 'exception' => $e,
 				]);
-				$missingEpisodes[] = $row->getGuid();
-				continue;
 			}
-
-			$result = $this->epPlayMapper->findGpodderExistingMatch(
-				$userId,
-				$row->getGuid(),
-				$row->getTimestampEpoch(),
-			);
-			if ($result !== null) {
-				// Already exists, skip
-				continue;
-			}
-
-			$epPlay = new PodcastEpisodePlay();
-			$epPlay->setUserId($userId);
-			$epPlay->setAction($row->getAction());
-			$epPlay->setEpisodeId($ep->getId());
-			$epPlay->setTotal($row->getTotal());
-			$epPlay->setPosition($row->getPosition());
-			$epPlay->setEpisodeGuid($row->getGuid());
-			$epPlay->setDevice('gpodder');
-			$epPlay->setTimestamp($row->getTimestampEpoch());
-
-			$this->epPlayMapper->insert($epPlay);
-			$count++;
 		}
 
-		return $count;
+		if ($advanceTo !== null && $advanceTo !== '') {
+			$this->setMarker($userId, self::SUBSCRIPTIONS_MARKER, $advanceTo);
+		}
+		return $changed;
+	}
+
+	/**
+	 * Follow gpodder's subscribed flag: subscribe, re-subscribe or link the
+	 * Jukebox subscription for the same feed, or unsubscribe it.
+	 *
+	 * @return bool Whether anything changed
+	 */
+	private function applySubscription(string $userId, GpodderPodcastSubscription $row): bool {
+		$gpodderId = $row->getId();
+		$sub = $this->findJukeboxSubscription($userId, $gpodderId, $row->getUrl());
+
+		if (!$row->getSubscribed()) {
+			if ($sub === null || !$sub->getSubscribed()) {
+				return false;
+			}
+			$sub->setSubscribed(false);
+			$sub->setSubscriptionId($gpodderId);
+			$this->subMapper->update($sub);
+			return true;
+		}
+
+		if ($sub === null) {
+			$this->createSubscription($userId, $gpodderId, $row->getUrl());
+			return true;
+		}
+
+		$changed = false;
+		if ($sub->getSubscriptionId() !== $gpodderId) {
+			$sub->setSubscriptionId($gpodderId);
+			$changed = true;
+		}
+		if (!$sub->getSubscribed()) {
+			$sub->setSubscribed(true);
+			$changed = true;
+		}
+		if ($changed) {
+			$this->subMapper->update($sub);
+		}
+		return $changed;
+	}
+
+	private function findJukeboxSubscription(string $userId, int $gpodderId, string $url): ?PodcastSubscription {
+		try {
+			return $this->subMapper->findByGpodderId($userId, $gpodderId);
+		} catch (DoesNotExistException) {
+			return $this->subMapper->findByUrl($userId, $url);
+		}
+	}
+
+	/**
+	 * Fetches the feed straight away, so progress for its episodes can be
+	 * imported in the same run. A failed fetch leaves the subscription for the
+	 * regular feed jobs to fill in.
+	 */
+	private function createSubscription(string $userId, int $gpodderId, string $url): void {
+		$sub = new PodcastSubscription();
+		$sub->setUserId($userId);
+		$sub->setSubscriptionId($gpodderId);
+		$sub->setUrl($url);
+		$sub->setTitle('');
+		$sub->setSubscribed(true);
+		$sub->setUpdated(new \DateTime('@' . $this->time->getTime()));
+		$sub = $this->subMapper->insert($sub);
+
+		try {
+			$this->subWriter->fetchSubscriptionMetadata($sub);
+			$this->epWriter->storeEpisodes($userId, $sub, $this->parser->parseEpisodes($url));
+		} catch (\Throwable $e) {
+			$this->logger->warning('Could not fetch a podcast feed from gpoddersync', [
+				'userId' => $userId, 'url' => $url, 'exception' => $e,
+			]);
+		}
+	}
+
+	/**
+	 * @return array{0: int, 1: int} Actions imported, and actions waiting for their podcast's episodes
+	 */
+	private function syncEpisodeActions(string $userId, bool $full): array {
+		$marker = $full ? 0 : (int)$this->getMarker($userId, self::ACTIONS_MARKER);
+		try {
+			$rows = $this->gpEpActionMapper->findSince($userId, $marker);
+		} catch (\Throwable $e) {
+			$this->logger->error('Could not read gpoddersync episode actions', [
+				'userId' => $userId, 'table' => 'gpodder_episode_action', 'exception' => $e,
+			]);
+			return [0, 0];
+		}
+		if ($rows === []) {
+			return [0, 0];
+		}
+
+		$subsByUrl = [];
+		foreach ($this->subMapper->findAll($userId) as $sub) {
+			$subsByUrl[(string)$sub->getUrl()] = $sub;
+		}
+
+		$imported = 0;
+		$deferred = 0;
+		$advanceTo = null;
+		$blocked = false;
+		foreach ($rows as $row) {
+			try {
+				$outcome = $this->applyAction($userId, $row, $subsByUrl[$row->getPodcast()] ?? null);
+			} catch (\Throwable $e) {
+				$this->logger->warning('Could not import a gpoddersync episode action', [
+					'userId' => $userId, 'episode' => $row->getEpisode(), 'exception' => $e,
+				]);
+				$outcome = 'retry';
+			}
+
+			if ($outcome === 'retry') {
+				$blocked = true;
+				$deferred++;
+				continue;
+			}
+			if ($outcome === 'imported') {
+				$imported++;
+			}
+			if (!$blocked) {
+				$advanceTo = $row->getTimestampEpoch();
+			}
+		}
+
+		if ($advanceTo !== null) {
+			$this->setMarker($userId, self::ACTIONS_MARKER, (string)$advanceTo);
+		}
+		return [$imported, $deferred];
+	}
+
+	/**
+	 * IUserConfig replaces these IConfig methods from Nextcloud 33, but the app
+	 * also runs on versions without it.
+	 *
+	 * @psalm-suppress DeprecatedMethod
+	 */
+	private function getMarker(string $userId, string $key): string {
+		return $this->config->getUserValue($userId, Application::APP_ID, $key, '');
+	}
+
+	/**
+	 * @psalm-suppress DeprecatedMethod
+	 */
+	private function setMarker(string $userId, string $key, string $value): void {
+		$this->config->setUserValue($userId, Application::APP_ID, $key, $value);
+	}
+
+	/**
+	 * @return 'imported'|'skipped'|'retry' `retry` when the podcast's episodes
+	 *                                      aren't in Jukebox yet, so the action can't be matched today
+	 */
+	private function applyAction(string $userId, GpodderPodcastEpisodeAction $row, ?PodcastSubscription $sub): string {
+		if ($sub === null) {
+			return 'skipped';
+		}
+
+		$episode = $this->epMapper->findByGuidOrMediaUrl($userId, $row->getGuid(), $row->getEpisode());
+		if ($episode === null) {
+			return $this->epMapper->hasEpisodes($userId, $sub->getId()) ? 'skipped' : 'retry';
+		}
+
+		// Matched on Jukebox's GUID, so a row Jukebox wrote back to gpodder isn't imported again
+		$guid = (string)$episode->getGuid();
+		if ($this->epPlayMapper->findGpodderExistingMatch($userId, $guid, $row->getTimestampEpoch()) !== null) {
+			return 'skipped';
+		}
+
+		$play = new PodcastEpisodePlay();
+		$play->setUserId($userId);
+		$play->setEpisodeId($episode->getId());
+		$play->setEpisodeGuid($guid);
+		$play->setAction(strtolower($row->getAction()));
+		$play->setPosition($row->getPosition());
+		$play->setTotal($row->getTotal());
+		$play->setTimestamp($row->getTimestampEpoch());
+		$play->setDevice('gpodder');
+		$this->epPlayMapper->insert($play);
+		return 'imported';
 	}
 }

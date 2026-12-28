@@ -102,6 +102,25 @@ class GpodderPodcastSubscriptionMapper extends QBMapper {
 	 * @param string $userId
 	 * @return array<GpodderPodcastSubscription>
 	 */
+	/**
+	 * A user's subscription rows changed at or after `$since`, oldest change first.
+	 *
+	 * @param string|null $since `updated` as gpoddersync stores it ("Y-m-d H:i:s"); null for all rows
+	 * @return list<GpodderPodcastSubscription>
+	 */
+	public function findChangedSince(string $userId, ?string $since): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->orderBy('updated', 'ASC')
+			->addOrderBy('id', 'ASC');
+		if ($since !== null) {
+			$qb->andWhere($qb->expr()->gte('updated', $qb->createNamedParameter($since)));
+		}
+		return array_values($this->findEntities($qb));
+	}
+
 	public function findAllByUserId(string $userId): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')

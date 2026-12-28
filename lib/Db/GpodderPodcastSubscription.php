@@ -16,20 +16,24 @@ use OCP\AppFramework\Db\Entity;
  * @method void setUrl($value)
  * @method bool getSubscribed()
  * @method void setSubscribed($value)
- * @method int getUpdated()
- * @method void setUpdated($value)
+ * @method string getUpdated()
+ * @method void setUpdated(string $value)
  */
 class GpodderPodcastSubscription extends Entity implements JsonSerializable {
 	protected $userId = '';
 	protected $url = '';
 	protected $subscribed = false;
-	protected $updated = 0;
+	/**
+	 * A timestamp column in gpoddersync, kept as its text ("Y-m-d H:i:s") so it
+	 * can be stored as an import marker and compared back without time zone shifts.
+	 */
+	protected $updated = '';
 
 	public function __construct() {
 		$this->addType('userId', 'string');
 		$this->addType('url', 'string');
 		$this->addType('subscribed', 'bool');
-		$this->addType('updated', 'int');
+		$this->addType('updated', 'string');
 	}
 
 	public function jsonSerialize(): array {

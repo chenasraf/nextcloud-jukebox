@@ -23,8 +23,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setStarted(int $started)
  * @method int getTotal()
  * @method void setTotal(int $total)
- * @method string getTimestamp()
- * @method void setTimestamp(string $timestamp)
+ * @method string|null getTimestamp()
+ * @method void setTimestamp(?string $timestamp)
  * @method int getTimestampEpoch()
  * @method void setTimestampEpoch(int $timestampEpoch)
  * @method string|null getGuid()
@@ -39,7 +39,8 @@ class GpodderPodcastEpisodeAction extends Entity implements JsonSerializable {
 	protected int $position = -1;
 	protected int $started = -1;
 	protected int $total = -1;
-	protected string $timestamp = '';
+	/** Empty in current gpoddersync, which records the time in timestampEpoch only */
+	protected ?string $timestamp = null;
 	protected int $timestampEpoch = 0;
 	protected ?string $guid = null;
 	protected string $userId = '';

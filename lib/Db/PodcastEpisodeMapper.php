@@ -7,6 +7,7 @@ namespace OCA\Jukebox\Db;
 use OCA\Jukebox\AppInfo\Application;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\QBMapper;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 
 /**
@@ -80,5 +81,39 @@ class PodcastEpisodeMapper extends QBMapper {
 			->where($qb->expr()->eq('subscription_id', $qb->createNamedParameter($subscriptionId)))
 			->andWhere($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
 		return $this->findEntities($qb);
+	}
+
+	/**
+	 * The user's episode with this GUID, or, failing that, this media URL: some
+	 * apps report an episode by its audio URL only.
+	 */
+	public function findByGuidOrMediaUrl(string $userId, ?string $guid, string $mediaUrl): ?PodcastEpisode {
+		foreach ([['guid', $guid], ['media_url', $mediaUrl]] as [$column, $value]) {
+			if ($value === null || $value === '') {
+				continue;
+			}
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('*')->from($this->getTableName())
+				->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+				->andWhere($qb->expr()->eq($column, $qb->createNamedParameter($value)))
+				->setMaxResults(1);
+			$episodes = $this->findEntities($qb);
+			if ($episodes !== []) {
+				return $episodes[0];
+			}
+		}
+		return null;
+	}
+
+	public function hasEpisodes(string $userId, int $subscriptionId): bool {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id')->from($this->getTableName())
+			->where($qb->expr()->eq('subscription_id', $qb->createNamedParameter($subscriptionId, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->setMaxResults(1);
+		$result = $qb->executeQuery();
+		$found = $result->fetchOne() !== false;
+		$result->closeCursor();
+		return $found;
 	}
 }
