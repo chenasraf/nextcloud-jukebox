@@ -1,4 +1,5 @@
-import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router'
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { generateUrl } from '@nextcloud/router'
 
 const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/tracks' },
@@ -17,7 +18,7 @@ const routes: RouteRecordRaw[] = [
 ]
 
 const router = createRouter({
-  history: createWebHashHistory(),
+  history: createWebHistory(generateUrl('/apps/jukebox')),
   routes,
 })
 

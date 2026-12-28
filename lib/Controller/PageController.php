@@ -6,6 +6,7 @@ namespace OCA\Jukebox\Controller;
 
 use OCA\Jukebox\AppInfo\Application;
 use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
@@ -39,5 +40,23 @@ class PageController extends Controller {
 			'script' => Application::getViteEntryScript('main.ts'),
 			'style' => Application::getViteEntryScript('style.css'),
 		]);
+	}
+
+	/**
+	 * Client-side route
+	 *
+	 * The frontend uses history routing, so a reload or deep link on any app path
+	 * must serve the same page as the index and let the router pick the view.
+	 *
+	 * @param string $path Client-side route path
+	 * @return TemplateResponse<Http::STATUS_OK,array{}>
+	 *
+	 * 200: OK
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[FrontpageRoute(verb: 'GET', url: '/{path}', requirements: ['path' => '.+'])]
+	public function catchAll(string $path): TemplateResponse {
+		return $this->index();
 	}
 }
