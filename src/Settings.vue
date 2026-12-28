@@ -1,11 +1,8 @@
 <template>
-  <div id="jukebox-user-settings" class="section">
-    <h2>{{ strings.header }}</h2>
+  <div id="jukebox-user-settings">
     <form @submit.prevent="save">
       <fieldset :disabled="loading">
-        <NcAppSettingsSection
-          :name="strings.musicLibrarySettings"
-          id="jukebox-music-library-settings">
+        <NcSettingsSection :name="strings.musicLibrarySettings" id="jukebox-music-library-settings">
           <div class="sections">
             <div class="folder-select-wrapper">
               <div class="input-with-button">
@@ -25,9 +22,9 @@
               </div>
             </div>
           </div>
-        </NcAppSettingsSection>
+        </NcSettingsSection>
 
-        <NcAppSettingsSection
+        <NcSettingsSection
           :name="strings.podcastLibrarySettings"
           id="jukebox-podcast-library-settings">
           <div class="sections">
@@ -53,9 +50,9 @@
               </div>
             </div>
           </div>
-        </NcAppSettingsSection>
+        </NcSettingsSection>
 
-        <NcAppSettingsSection
+        <NcSettingsSection
           :name="strings.audiobooksLibrarySettings"
           id="jukebox-audiobooks-library-settings">
           <div class="sections">
@@ -77,9 +74,9 @@
               </div>
             </div>
           </div>
-        </NcAppSettingsSection>
+        </NcSettingsSection>
 
-        <NcAppSettingsSection
+        <NcSettingsSection
           :name="strings.videosLibrarySettings"
           id="jukebox-videos-library-settings">
           <div class="sections">
@@ -101,7 +98,7 @@
               </div>
             </div>
           </div>
-        </NcAppSettingsSection>
+        </NcSettingsSection>
 
         <div class="submit-buttons">
           <NcButton type="submit" :disabled="loading">{{ strings.save }}</NcButton>
@@ -112,7 +109,7 @@
 </template>
 
 <script lang="ts">
-  import NcAppSettingsSection from '@nextcloud/vue/components/NcAppSettingsSection'
+  import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
   import NcTextField from '@nextcloud/vue/components/NcTextField'
   import NcButton from '@nextcloud/vue/components/NcButton'
   import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
@@ -123,7 +120,7 @@
   export default {
     name: 'JukeboxUserSettings',
     components: {
-      NcAppSettingsSection,
+      NcSettingsSection,
       NcTextField,
       NcButton,
       NcCheckboxRadioSwitch,
@@ -137,7 +134,6 @@
         audiobooksFolder: '',
         videosFolder: '',
         strings: {
-          header: t('jukebox', 'Jukebox'),
           musicLibrarySettings: t('jukebox', 'Music Library'),
           podcastLibrarySettings: t('jukebox', 'Podcast Library'),
           musicFolderLabel: t('jukebox', 'Music Folder Path'),
@@ -190,7 +186,6 @@
             audiobooks_folder_path: this.audiobooksFolder,
             videos_folder_path: this.videosFolder,
           }
-          console.log('Saving settings :', data)
           await axios.put('/settings', { data })
         } catch (e) {
           console.error('Failed to save settings:', e)
@@ -200,22 +195,16 @@
       },
       async openFolderPicker(folderType: string) {
         try {
-          const picker = getFilePickerBuilder(this.strings.musicFolderLabel)
+          const strings = this.strings as Record<string, string>
+          const picker = getFilePickerBuilder(strings[`${folderType}Label`] ?? strings.pickFolder)
             .allowDirectories(true)
             .addButton({
               label: t('jukebox', 'Select'),
               callback: (nodes) => {
-                console.log('Selected nodes:', nodes)
-                const node = nodes?.[0] as any
-                if (!node || !node._data?.root || !node._data?.attributes?.filename) return
-                const root = node._data.root
-                const fullPath = node._data.attributes.filename
+                const node = nodes?.[0]
+                if (!node) return
                 const self = this as unknown as Record<string, string>
-                const path = fullPath.startsWith(root)
-                  ? fullPath.slice(root.length) || '/'
-                  : fullPath
-                self[folderType] = this.cleanPath(path)
-                // console.log('Selected folder path:', self[folderType])
+                self[folderType] = this.cleanPath(node.path)
               },
             })
             .build()
@@ -235,12 +224,8 @@
 
 <style scoped>
   #jukebox-user-settings {
-    h2 {
-      margin-top: 0;
-    }
-
     .submit-buttons {
-      margin-top: 16px;
+      padding: 0 calc(var(--default-grid-baseline) * 7);
     }
 
     .input-with-button {

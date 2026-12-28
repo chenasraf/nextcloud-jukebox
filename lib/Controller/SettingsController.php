@@ -57,6 +57,9 @@ class SettingsController extends OCSController {
 		if (array_key_exists('audiobooks_folder_path', $data)) {
 			$this->settings->setString($uid, 'audiobooks_folder_path', $data['audiobooks_folder_path']);
 		}
+		if (array_key_exists('videos_folder_path', $data)) {
+			$this->settings->setString($uid, 'videos_folder_path', $data['videos_folder_path']);
+		}
 
 		return new JSONResponse(['status' => 'OK']);
 	}
@@ -83,6 +86,7 @@ class SettingsController extends OCSController {
 		$result['download_podcast_episodes'] = $this->settings->getBool($uid, 'download_podcast_episodes', false);
 		$result['podcast_download_path'] = $this->settings->getString($uid, 'podcast_download_path', 'Podcasts');
 		$result['audiobooks_folder_path'] = $this->settings->getString($uid, 'audiobooks_folder_path', 'Audiobooks');
+		$result['videos_folder_path'] = $this->settings->getString($uid, 'videos_folder_path', 'Videos');
 
 		return new JSONResponse($result);
 	}
