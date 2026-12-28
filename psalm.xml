@@ -22,6 +22,19 @@
             <directory name="vendor" />
         </ignoreFiles>
     </projectFiles>
+    <!--
+        Remote URLs go through Nextcloud's HTTP client (IClientService), which
+        applies the admin's proxy and refuses local addresses. Reading a local
+        or temporary file with one of these needs a ForbiddenCode suppression
+        saying so.
+    -->
+    <forbiddenFunctions>
+        <function name="file_get_contents" />
+        <function name="fopen" />
+        <function name="get_headers" />
+        <function name="curl_init" />
+        <function name="readfile" />
+    </forbiddenFunctions>
     <stubs>
         <file name="tests/stubs/oc.phpstub" />
     </stubs>

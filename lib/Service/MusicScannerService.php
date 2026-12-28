@@ -127,6 +127,7 @@ class MusicScannerService {
 		}
 
 		$stream = $file->fopen('r');
+		/** @psalm-suppress ForbiddenCode A local temporary file */
 		$handle = fopen($tempPath, 'w');
 
 		if ($stream === false || $handle === false) {

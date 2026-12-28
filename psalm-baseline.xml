@@ -1,50 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <files psalm-version="7.56.1@76f1cc88c36e5e177ab69f6ffa528c9d895e35a9">
-  <file src="lib/Controller/PodcastController.php">
-    <DeprecatedConstant>
-      <code><![CDATA[CURLOPT_BINARYTRANSFER]]></code>
-    </DeprecatedConstant>
-    <DeprecatedFunction>
-      <code><![CDATA[curl_close($ch)]]></code>
-    </DeprecatedFunction>
-    <PossiblyFalseArgument>
-      <code><![CDATA[$ch]]></code>
-      <code><![CDATA[$ch]]></code>
-      <code><![CDATA[$ch]]></code>
-      <code><![CDATA[$ch]]></code>
-      <code><![CDATA[$ch]]></code>
-      <code><![CDATA[$ch]]></code>
-      <code><![CDATA[$ch]]></code>
-      <code><![CDATA[$ch]]></code>
-      <code><![CDATA[$ch]]></code>
-    </PossiblyFalseArgument>
-    <PossiblyInvalidArgument>
-      <code><![CDATA[$response]]></code>
-      <code><![CDATA[$response]]></code>
-    </PossiblyInvalidArgument>
-    <RedundantCondition>
-      <code><![CDATA[$rangeHeader !== null]]></code>
-    </RedundantCondition>
-    <RiskyTruthyFalsyComparison>
-      <code><![CDATA[!$url]]></code>
-    </RiskyTruthyFalsyComparison>
-    <TaintedHeader>
-      <code><![CDATA[curl_setopt($ch, CURLOPT_HTTPHEADER, $headers)]]></code>
-      <code><![CDATA[header($line, true)]]></code>
-    </TaintedHeader>
-    <TaintedHtml>
-      <code><![CDATA[echo $body;]]></code>
-    </TaintedHtml>
-    <TaintedTextWithQuotes>
-      <code><![CDATA[echo $body;]]></code>
-    </TaintedTextWithQuotes>
-    <TypeDoesNotContainType>
-      <code><![CDATA[$headerSize === false]]></code>
-    </TypeDoesNotContainType>
-    <UnusedVariable>
-      <code><![CDATA[$statusLine]]></code>
-    </UnusedVariable>
-  </file>
   <file src="lib/Db/TrackMapper.php">
     <UnusedMethod>
       <code><![CDATA[findAlbumArtByIds]]></code>
@@ -55,21 +10,6 @@
       <code><![CDATA[getUserKeys]]></code>
       <code><![CDATA[setUserValue]]></code>
     </DeprecatedMethod>
-  </file>
-  <file src="lib/Service/PodcastFeedParserService.php">
-    <PossiblyFalseArgument>
-      <code><![CDATA[finfo_open()]]></code>
-    </PossiblyFalseArgument>
-    <PossiblyFalseOperand>
-      <code><![CDATA[$mimeType]]></code>
-    </PossiblyFalseOperand>
-    <PossiblyInvalidCast>
-      <code><![CDATA[$feed->error()]]></code>
-      <code><![CDATA[$feed->error()]]></code>
-    </PossiblyInvalidCast>
-    <RiskyTruthyFalsyComparison>
-      <code><![CDATA[$feed->error()]]></code>
-    </RiskyTruthyFalsyComparison>
   </file>
   <file src="lib/Service/SettingsService.php">
     <DeprecatedMethod>

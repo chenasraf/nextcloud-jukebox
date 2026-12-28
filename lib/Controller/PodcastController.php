@@ -17,6 +17,7 @@ use OCA\Jukebox\Db\PodcastSubscription;
 use OCA\Jukebox\Db\PodcastSubscriptionMapper;
 use OCA\Jukebox\Http\DataUrlImage;
 use OCA\Jukebox\Http\RangedFileResponse;
+use OCA\Jukebox\Http\RemoteMedia;
 use OCA\Jukebox\ResponseDefinitions;
 use OCA\Jukebox\Service\GpodderSyncService;
 use OCA\Jukebox\Service\NextEpisodePicker;
@@ -892,7 +893,7 @@ class PodcastController extends OCSController {
 	 * @param int $id Episode ID
 	 * @param string|null $range Optional HTTP Range header for seeking support
 	 *
-	 * @return StreamResponse<Http::STATUS_OK|Http::STATUS_PARTIAL_CONTENT|Http::STATUS_REQUEST_RANGE_NOT_SATISFIABLE, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
+	 * @return StreamResponse<Http::STATUS_OK|Http::STATUS_PARTIAL_CONTENT|Http::STATUS_REQUEST_RANGE_NOT_SATISFIABLE, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST, array{message: string}, array{}>
 	 *
 	 * 200: Full content stream returned
 	 * 206: Partial content stream returned
@@ -900,7 +901,6 @@ class PodcastController extends OCSController {
 	 * 400: Invalid or missing media URL
 	 * 401: User is not authenticated
 	 * 404: Episode not found
-	 * 500: Error occurred while streaming
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
@@ -936,70 +936,25 @@ class PodcastController extends OCSController {
 			return new RangedFileResponse($local, $this->request->getHeader('range'), $this->mimeTypeDetector->detect($local->getName()));
 		}
 
-		return $this->streamRemote($user, $episode);
+		return $this->streamRemote($episode);
 	}
 
 	/**
-	 * Sends the episode itself and exits; returns only when it can't
+	 * Relays the episode from the podcast's server, Range and all, as it arrives
 	 *
-	 * @return JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
+	 * @return StreamResponse<Http::STATUS_OK|Http::STATUS_PARTIAL_CONTENT|Http::STATUS_REQUEST_RANGE_NOT_SATISFIABLE, array{}>|JSONResponse<Http::STATUS_BAD_REQUEST, array{message: string}, array{}>
 	 */
-	private function streamRemote(IUser $user, PodcastEpisode $episode): JSONResponse {
+	private function streamRemote(PodcastEpisode $episode): StreamResponse|JSONResponse {
 		$url = $episode->getMediaUrl();
-		if (!$url || !filter_var($url, FILTER_VALIDATE_URL)) {
-			return new \OCP\AppFramework\Http\JSONResponse(['message' => 'Invalid media URL'], Http::STATUS_BAD_REQUEST);
+		if ($url === null || filter_var($url, FILTER_VALIDATE_URL) === false) {
+			return new JSONResponse(['message' => 'Invalid media URL'], Http::STATUS_BAD_REQUEST);
 		}
-
-		$rangeHeader = $this->request->getHeader('range');
-		$headers = [];
-		if ($rangeHeader !== null) {
-			$headers[] = 'range: ' . $rangeHeader;
+		$headers = ['User-Agent' => 'Nextcloud Jukebox'];
+		$range = $this->request->getHeader('range');
+		if ($range !== '') {
+			$headers['Range'] = $range;
 		}
-
-		$ch = curl_init($url);
-		curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
-		curl_setopt($ch, CURLOPT_HEADER, true);
-		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-		curl_setopt($ch, CURLOPT_BINARYTRANSFER, true);
-		curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-
-		$response = curl_exec($ch);
-		$headerSize = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
-		$statusCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-		curl_close($ch);
-
-		if ($response === false || $headerSize === false) {
-			$this->logger->error('Failed to stream podcast episode via cURL', [
-				'userId' => $user->getUID(),
-				'episodeId' => $episode->getId(),
-			]);
-			return new JSONResponse(['message' => 'Stream failed'], Http::STATUS_INTERNAL_SERVER_ERROR);
-		}
-
-		$headersText = substr($response, 0, $headerSize);
-		$body = substr($response, $headerSize);
-
-		$lines = explode("\r\n", $headersText);
-		$statusLine = array_shift($lines);
-
-		// Start clean output
-		header_remove();
-		foreach ($lines as $line) {
-			if (stripos($line, 'Content-Type:') === 0
-				|| stripos($line, 'Content-Range:') === 0
-				|| stripos($line, 'Content-Length:') === 0
-				|| stripos($line, 'Accept-Ranges:') === 0) {
-				header($line, true);
-			}
-		}
-
-		// Always allow browser cache
-		header('Cache-Control: public, max-age=31536000');
-		header('Content-Transfer-Encoding: binary');
-
-		http_response_code($statusCode);
-		echo $body;
-		exit;
+		return new RemoteMedia($this->clientService, $this->logger, $url, $headers, fixedHeaders: ['Cache-Control' => 'public, max-age=31536000']);
 	}
 
 	/**

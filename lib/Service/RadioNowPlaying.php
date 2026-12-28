@@ -56,6 +56,7 @@ class RadioNowPlaying {
 		if (!in_array(parse_url($streamUrl, PHP_URL_SCHEME), ['http', 'https'], true)) {
 			return null;
 		}
+		/** @psalm-suppress ForbiddenCode An in-memory buffer */
 		$sink = fopen('php://temp', 'w+b');
 		if ($sink === false) {
 			return null;

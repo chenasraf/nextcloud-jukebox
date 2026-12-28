@@ -45,6 +45,7 @@ class Application extends App implements IBootstrap {
 			return '';
 		}
 
+		/** @psalm-suppress ForbiddenCode The build manifest, a file in this app */
 		$raw = file_get_contents($manifestPath);
 		if ($raw === false) {
 			return '';

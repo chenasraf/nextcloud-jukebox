@@ -115,6 +115,7 @@ class PodcastDownloader {
 
 			$contentType = strtolower(trim(explode(';', $response->getHeader('Content-Type'))[0]));
 			$name = $this->fileName($episode, $url, $contentType, $folder);
+			/** @psalm-suppress ForbiddenCode A local temporary file */
 			$handle = fopen($temp, 'rb');
 			if ($handle === false) {
 				throw new \RuntimeException('Couldn’t read the download');

@@ -4,11 +4,69 @@ declare(strict_types=1);
 
 namespace OCA\Jukebox\Tests\Unit\Service;
 
+use OCA\Jukebox\Service\FeedFetchResult;
+use OCA\Jukebox\Service\PodcastFeedFetcher;
 use OCA\Jukebox\Service\PodcastFeedParserService;
+use OCP\Http\Client\IClient;
+use OCP\Http\Client\IClientService;
+use OCP\Http\Client\IResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class PodcastFeedParserServiceTest extends TestCase {
+	private function parser(?PodcastFeedFetcher $fetcher = null, ?IClientService $clients = null): PodcastFeedParserService {
+		return new PodcastFeedParserService(
+			$this->createMock(\Psr\Log\LoggerInterface::class),
+			$fetcher ?? $this->createMock(PodcastFeedFetcher::class),
+			$clients ?? $this->createMock(IClientService::class),
+		);
+	}
+
+	private function clientReturning(string $body): IClientService {
+		$response = $this->createMock(IResponse::class);
+		$response->method('getBody')->willReturn($body);
+		$client = $this->createMock(IClient::class);
+		$client->method('get')->willReturn($response);
+		$clients = $this->createMock(IClientService::class);
+		$clients->method('newClient')->willReturn($client);
+		return $clients;
+	}
+
+	public function testSubscriptionMetadataComesThroughTheFetcher(): void {
+		$fetcher = $this->createMock(PodcastFeedFetcher::class);
+		$fetcher->expects($this->once())->method('fetch')->with('https://example.com/feed.xml')
+			->willReturn(new FeedFetchResult(true, '<?xml version="1.0"?><rss version="2.0"><channel><title>Show &amp; Tell</title><description>About</description></channel></rss>', null, null));
+
+		$meta = $this->parser($fetcher)->parseSubscriptionMetadata('https://example.com/feed.xml');
+
+		$this->assertSame('Show & Tell', $meta['title']);
+	}
+
+	public function testAFeedThatCantBeDownloadedFailsCleanly(): void {
+		$fetcher = $this->createMock(PodcastFeedFetcher::class);
+		$fetcher->method('fetch')->willThrowException(new \RuntimeException('Host violates local access rules'));
+
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('local access rules');
+		$this->parser($fetcher)->parseSubscriptionMetadata('http://127.0.0.1/feed.xml');
+	}
+
+	public function testImageBecomesADataUri(): void {
+		// A 1×1 PNG
+		$png = (string)base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+
+		$uri = $this->parser(clients: $this->clientReturning($png))->fetchImageBase64('https://example.com/a.png');
+
+		$this->assertSame('data:image/png;base64,' . base64_encode($png), $uri);
+	}
+
+	public function testSomethingThatIsntAnImageIsDropped(): void {
+		$parser = $this->parser(clients: $this->clientReturning('<html>Not found</html>'));
+
+		$this->assertNull($parser->fetchImageBase64('https://example.com/a.png'));
+		$this->assertNull($parser->fetchImageBase64('not a url'));
+	}
+
 	/**
 	 * @return array<string, array{?string, ?string}>
 	 */
@@ -56,7 +114,7 @@ class PodcastFeedParserServiceTest extends TestCase {
 			  </channel>
 			</rss>
 			XML;
-		$parser = new PodcastFeedParserService($this->createMock(\Psr\Log\LoggerInterface::class));
+		$parser = $this->parser();
 
 		[$linked, $inline] = $parser->parseEpisodesFromXml($xml);
 

@@ -6686,24 +6686,6 @@
                                 }
                             }
                         }
-                    },
-                    "500": {
-                        "description": "Error occurred while streaming",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "required": [
-                                        "message"
-                                    ],
-                                    "properties": {
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -8195,7 +8177,29 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Streaming audio content",
+                        "description": "The station's audio, as it plays",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "206": {
+                        "description": "Part of it, when the browser asks for a range and the station allows one",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "416": {
+                        "description": "The asked-for range is past what the station has",
                         "content": {
                             "*/*": {
                                 "schema": {
@@ -8268,24 +8272,6 @@
                     },
                     "404": {
                         "description": "No such saved station",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "required": [
-                                        "message"
-                                    ],
-                                    "properties": {
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Internal error while fetching stream",
                         "content": {
                             "application/json": {
                                 "schema": {

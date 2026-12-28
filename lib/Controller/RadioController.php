@@ -9,6 +9,7 @@ namespace OCA\Jukebox\Controller;
 
 use OCA\Jukebox\Db\RadioStation;
 use OCA\Jukebox\Db\RadioStationMapper;
+use OCA\Jukebox\Http\RemoteMedia;
 use OCA\Jukebox\Http\ResponseBody;
 use OCA\Jukebox\Service\RadioNowPlaying;
 use OCP\AppFramework\Http;
@@ -327,13 +328,14 @@ class RadioController extends OCSController {
 	 * Stream a radio station by its UUID
 	 *
 	 * @param string $uuid UUID of the radio station
-	 * @return StreamResponse<Http::STATUS_OK, array{}>|JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
+	 * @return StreamResponse<Http::STATUS_OK|Http::STATUS_PARTIAL_CONTENT|Http::STATUS_REQUEST_RANGE_NOT_SATISFIABLE, array{}>|JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
 	 *
-	 * 200: Streaming audio content
+	 * 200: The station's audio, as it plays
+	 * 206: Part of it, when the browser asks for a range and the station allows one
+	 * 416: The asked-for range is past what the station has
 	 * 400: The station has no stream address
 	 * 401: Not signed in
 	 * 404: No such saved station
-	 * 500: Internal error while fetching stream
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
@@ -366,11 +368,11 @@ class RadioController extends OCSController {
 			);
 		}
 
-		// Fire-and-forget POST to increment click count on Radio Browser
+		// Count the play on Radio Browser; it's courtesy, so it gets little time
 		try {
 			$client = $this->httpClientService->newClient();
-			$client->post('http://162.55.180.156/json/url/' . urlencode($uuid), [
-				'timeout' => 5,
+			$client->post('http://de2.api.radio-browser.info/json/url/' . urlencode($uuid), [
+				'timeout' => 2,
 				'headers' => [
 					'User-Agent' => self::USER_AGENT,
 				],
@@ -379,36 +381,20 @@ class RadioController extends OCSController {
 			$this->logger->warning('Failed to notify RadioBrowser click counter', ['uuid' => $uuid, 'exception' => $e]);
 		}
 
-		try {
-			// Add cache-busting to the stream URL to prevent server-side caching
-			$separator = strpos($streamUrl, '?') !== false ? '&' : '?';
-			$cacheBustedUrl = $streamUrl . $separator . '_t=' . time();
-
-			$stream = @fopen($cacheBustedUrl, 'rb');
-			if (!$stream) {
-				throw new \RuntimeException('Unable to open stream');
-			}
-
-			$headers = @get_headers($cacheBustedUrl, true);
-			$contentType = is_array($headers) && isset($headers['Content-Type'])
-				? (is_array($headers['Content-Type']) ? $headers['Content-Type'][0] : $headers['Content-Type'])
-				: 'audio/mpeg';
-
-			$response = new StreamResponse($stream);
-			$response->addHeader('Content-Type', $contentType);
-			$response->addHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
-			$response->addHeader('Pragma', 'no-cache');
-			$response->addHeader('Expires', '0');
-			$response->addHeader('X-Accel-Buffering', 'no');
-			$response->addHeader('Content-Transfer-Encoding', 'binary');
-			return $response;
-		} catch (\Throwable $e) {
-			$this->logger->error('Failed to stream station', ['exception' => $e, 'uuid' => $uuid]);
-			return new JSONResponse(
-				['message' => 'Unable to fetch stream'],
-				Http::STATUS_INTERNAL_SERVER_ERROR,
-				[]
-			);
-		}
+		// Cache-busting, so no cache between here and the station replays old audio
+		$separator = str_contains($streamUrl, '?') ? '&' : '?';
+		return new RemoteMedia(
+			$this->httpClientService,
+			$this->logger,
+			$streamUrl . $separator . '_t=' . time(),
+			['User-Agent' => self::USER_AGENT],
+			['Content-Type'],
+			[
+				'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+				'Pragma' => 'no-cache',
+				'Expires' => '0',
+				'X-Accel-Buffering' => 'no',
+			],
+		);
 	}
 }

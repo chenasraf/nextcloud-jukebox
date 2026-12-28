@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OCA\Jukebox\Service;
 
+use OCA\Jukebox\Http\ResponseBody;
+use OCP\Http\Client\IClientService;
 use Psr\Log\LoggerInterface;
 use SimplePie\Item;
 use SimplePie\SimplePie;
@@ -11,9 +13,13 @@ use SimplePie\SimplePie;
 class PodcastFeedParserService {
 	private const PODCAST_NAMESPACE = 'https://podcastindex.org/namespace/1.0';
 	private const PSC_NAMESPACE = 'http://podlove.org/simple-chapters';
+	/** Artwork bigger than this isn't stored */
+	private const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 	public function __construct(
 		private LoggerInterface $logger,
+		private PodcastFeedFetcher $fetcher,
+		private IClientService $clientService,
 	) {
 	}
 
@@ -81,16 +87,7 @@ class PodcastFeedParserService {
 	 * @throws \RuntimeException If the feed cannot be parsed.
 	 */
 	public function parseEpisodesFromXml(string $xml): array {
-		$feed = new SimplePie();
-		$feed->set_raw_data($xml);
-		$feed->enable_cache(false);
-		$feed->init();
-		$error = $feed->error();
-		if ($error !== null && $error !== '' && $error !== []) {
-			$message = is_array($error) ? implode('; ', $error) : $error;
-			throw new \RuntimeException("Failed to parse podcast feed: {$message}");
-		}
-		return $this->episodesOf($feed);
+		return $this->episodesOf($this->feedFromXml($xml));
 	}
 
 	/**
@@ -145,17 +142,36 @@ class PodcastFeedParserService {
 		return trim(html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 	}
 
+	/**
+	 * Downloads through Nextcloud's HTTP client, so the admin's proxy and the
+	 * block on local addresses apply; SimplePie only ever parses
+	 *
+	 * @throws \RuntimeException When the feed can't be downloaded or parsed
+	 */
 	private function loadFeed(string $url): SimplePie {
+		try {
+			$xml = (string)$this->fetcher->fetch($url)->body;
+		} catch (\Throwable $e) {
+			$this->logger->warning('Failed to download feed: ' . $e->getMessage(), ['url' => $url]);
+			throw new \RuntimeException('Failed to download podcast feed: ' . $e->getMessage(), 0, $e);
+		}
+		return $this->feedFromXml($xml);
+	}
+
+	/**
+	 * @throws \RuntimeException When the feed can't be parsed
+	 */
+	private function feedFromXml(string $xml): SimplePie {
 		$feed = new SimplePie();
-		$feed->set_feed_url($url);
+		$feed->set_raw_data($xml);
 		$feed->enable_cache(false);
 		$feed->init();
-
-		if ($feed->error()) {
-			$this->logger->warning("Failed to parse feed: {$feed->error()}");
-			throw new \RuntimeException("Failed to parse podcast feed: {$feed->error()}");
+		$error = $feed->error();
+		if ($error !== null && $error !== '' && $error !== []) {
+			$message = is_array($error) ? implode('; ', $error) : $error;
+			$this->logger->warning('Failed to parse feed: ' . $message);
+			throw new \RuntimeException('Failed to parse podcast feed: ' . $message);
 		}
-
 		return $feed;
 	}
 
@@ -238,27 +254,33 @@ class PodcastFeedParserService {
 	}
 
 	/**
-	 * Fetch an image from a URL and encode it as a base64 data URI.
+	 * Fetch an image from a URL and encode it as a base64 data URI
 	 *
-	 * @param string $imageUrl The image URL.
-	 * @return string|null The base64-encoded image data URI, or null on failure.
+	 * @return string|null The data URI, or null when the URL doesn't give an image
 	 */
 	public function fetchImageBase64(string $imageUrl): ?string {
-		$imageBase64 = null;
-		if (!empty($imageUrl) && filter_var($imageUrl, FILTER_VALIDATE_URL)) {
-			try {
-				$imageData = @file_get_contents($imageUrl);
-				if ($imageData !== false) {
-					$mimeType = finfo_buffer(finfo_open(), $imageData, FILEINFO_MIME_TYPE);
-					$imageBase64 = 'data:' . $mimeType . ';base64,' . base64_encode($imageData);
-				}
-			} catch (\Throwable $e) {
-				$this->logger->warning('Failed to fetch or encode podcast image', [
-					'url' => $imageUrl,
-					'error' => $e->getMessage(),
-				]);
-			}
+		if (filter_var($imageUrl, FILTER_VALIDATE_URL) === false) {
+			return null;
 		}
-		return $imageBase64;
+		try {
+			$response = $this->clientService->newClient()->get($imageUrl, [
+				'timeout' => 15,
+				'stream' => true,
+				'headers' => ['Accept' => 'image/*'],
+			]);
+			$bytes = ResponseBody::text($response, self::MAX_IMAGE_BYTES + 1);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Failed to fetch podcast image', ['url' => $imageUrl, 'error' => $e->getMessage()]);
+			return null;
+		}
+		if ($bytes === '' || strlen($bytes) > self::MAX_IMAGE_BYTES) {
+			return null;
+		}
+		// The bytes decide, not the server's Content-Type, which is often wrong
+		$mimeType = (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
+		if (!is_string($mimeType) || !str_starts_with($mimeType, 'image/')) {
+			return null;
+		}
+		return 'data:' . $mimeType . ';base64,' . base64_encode($bytes);
 	}
 }

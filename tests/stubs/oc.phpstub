@@ -193,3 +193,15 @@ class Forbidden extends \Exception {
 
 class NotFound extends \Exception {
 }
+
+/*
+ * PSR-7 ships with the server, not with `nextcloud/ocp`. Only what RemoteMedia
+ * reads from a response's headers.
+ */
+
+namespace Psr\Http\Message;
+
+interface ResponseInterface {
+	public function getStatusCode(): int;
+	public function getHeaderLine(string $name): string;
+}
