@@ -330,7 +330,7 @@ class PodcastController extends OCSController {
 			if ($ep === null) {
 				continue;
 			}
-			$results[] = $this->episodeJson($ep, $this->coverUrl($sub));
+			$results[] = $this->episodeJson($ep, $this->coverUrl($sub), false, $plays[(string)$ep->getGuid()] ?? null);
 		}
 
 		return new JSONResponse(['episodes' => $results], Http::STATUS_OK);
@@ -410,7 +410,7 @@ class PodcastController extends OCSController {
 			return $play !== null && $this->nextEpisodePicker->isFinished($ep, $play);
 		};
 		return new JSONResponse([
-			'episodes' => array_values(array_map(fn (PodcastEpisode $ep) => $this->episodeJson($ep, $cover, $played($ep)), $episodes)),
+			'episodes' => array_values(array_map(fn (PodcastEpisode $ep) => $this->episodeJson($ep, $cover, $played($ep), $plays[(string)$ep->getGuid()] ?? null), $episodes)),
 		], Http::STATUS_OK);
 	}
 
@@ -569,9 +569,11 @@ class PodcastController extends OCSController {
 	/**
 	 * @return JukeboxPodcastEpisode
 	 */
-	private function episodeJson(PodcastEpisode $ep, ?string $cover, bool $played = false): array {
+	private function episodeJson(PodcastEpisode $ep, ?string $cover, bool $played = false, ?PodcastEpisodePlay $lastPlay = null): array {
 		return [
 			'played' => $played,
+			'position' => $lastPlay?->getPosition(),
+			'last_played_at' => $lastPlay?->getTimestamp(),
 			'id' => $ep->getId(),
 			'action_id' => $ep->getActionId(),
 			'subscription_id' => $ep->getSubscriptionId(),

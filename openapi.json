@@ -109,7 +109,9 @@
                     "description",
                     "user_id",
                     "image",
-                    "played"
+                    "played",
+                    "position",
+                    "last_played_at"
                 ],
                 "properties": {
                     "id": {
@@ -161,6 +163,16 @@
                     },
                     "played": {
                         "type": "boolean"
+                    },
+                    "position": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
+                    },
+                    "last_played_at": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
                     }
                 }
             },

@@ -54,6 +54,10 @@ export interface PodcastEpisode {
   image: string | null
   /** Listened to the end, or marked played */
   played: boolean
+  /** Seconds into the episode at the latest play, null if never played */
+  position: number | null
+  /** When the latest play happened (Unix seconds), null if never played */
+  last_played_at: number | null
 }
 
 export interface RadioStation {

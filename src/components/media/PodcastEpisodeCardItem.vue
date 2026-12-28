@@ -14,6 +14,16 @@
         @click.stop="onClick">
         <template #icon><Play :size="24" /></template>
       </NcButton>
+      <div
+        v-if="progress !== null"
+        class="progress"
+        role="progressbar"
+        :aria-valuenow="Math.round(progress * 100)"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        :aria-label="t('jukebox', 'Listened')">
+        <div class="progress-fill" :style="{ width: `${progress * 100}%` }" />
+      </div>
     </div>
 
     <div class="metadata-container">
@@ -45,7 +55,7 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, type PropType } from 'vue'
+  import { computed, defineComponent, type PropType } from 'vue'
   import { t } from '@nextcloud/l10n'
   import NcActionButton from '@nextcloud/vue/components/NcActionButton'
   import NcActions from '@nextcloud/vue/components/NcActions'
@@ -69,6 +79,11 @@
         type: String,
         default: '100%',
       },
+      /** Show how far into the episode the latest play got */
+      showProgress: {
+        type: Boolean,
+        default: false,
+      },
     },
     emits: {
       click: () => true,
@@ -86,8 +101,14 @@
     setup(props, { emit }) {
       const onClick = () => emit('click')
       const mark = (upToHere: boolean) => emit('mark', props.episode, upToHere)
+      const progress = computed(() => {
+        const { position, duration } = props.episode
+        if (!props.showProgress || !position || !duration) return null
+        return Math.min(1, position / duration)
+      })
 
       return {
+        progress,
         onClick,
         mark,
         formatDate,
@@ -123,6 +144,20 @@
       flex-shrink: 0;
       width: 128px;
       height: 128px;
+    }
+
+    .progress {
+      position: absolute;
+      inset: auto 6px 6px;
+      height: 4px;
+      border-radius: 2px;
+      background-color: rgb(0 0 0 / 45%);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background-color: var(--color-primary-element);
     }
 
     .cover-image {

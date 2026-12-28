@@ -77,18 +77,30 @@
 
           <!-- Placeholders only on the first load: a refresh keeps the episodes on screen -->
           <template v-else-if="episodesLoader.loading && !nextEpisodes.length">
-            <h4>{{ t('jukebox', 'Recently played / next episodes') }}</h4>
+            <h4>{{ t('jukebox', 'Up next') }}</h4>
             <LoadingPlaceholder variant="row" :count="3" />
           </template>
 
-          <template v-else-if="nextEpisodes.length">
-            <h4>{{ t('jukebox', 'Recently played / next episodes') }}</h4>
-            <PodcastEpisodeCardItem
-              v-for="ep in nextEpisodes"
-              :key="ep.id"
-              :episode="ep"
-              @click="playEpisode(ep)"
-              @mark="markPlayed" />
+          <template v-else>
+            <template v-if="continueListening.length">
+              <h4>{{ t('jukebox', 'Continue listening') }}</h4>
+              <PodcastEpisodeCardItem
+                v-for="ep in continueListening"
+                :key="ep.id"
+                :episode="ep"
+                show-progress
+                @click="playEpisode(ep)"
+                @mark="markPlayed" />
+            </template>
+            <template v-if="upNext.length">
+              <h4>{{ t('jukebox', 'Up next') }}</h4>
+              <PodcastEpisodeCardItem
+                v-for="ep in upNext"
+                :key="ep.id"
+                :episode="ep"
+                @click="playEpisode(ep)"
+                @mark="markPlayed" />
+            </template>
           </template>
         </section>
       </div>
@@ -193,6 +205,15 @@
         get: () => cache.nextEpisodes.value ?? [],
         set: (value) => (cache.nextEpisodes.value = value),
       })
+      // Each podcast offers one next episode, picked in its own episode order; the ones
+      // you're partway through lead, most recently played first
+      const isInProgress = (ep: PodcastEpisode) => !ep.played && (ep.position ?? 0) > 0
+      const continueListening = computed(() =>
+        nextEpisodes.value
+          .filter(isInProgress)
+          .sort((a, b) => (b.last_played_at ?? 0) - (a.last_played_at ?? 0)),
+      )
+      const upNext = computed(() => nextEpisodes.value.filter((ep) => !isInProgress(ep)))
       const isAddModalOpen = ref(false)
       const goToPodcast = useGoToPodcast()
       const errorMessage = t('jukebox', 'Couldn’t load your podcasts')
@@ -276,6 +297,8 @@
 
       return {
         subscriptionsLoader,
+        continueListening,
+        upNext,
         layout,
         order,
         setView,

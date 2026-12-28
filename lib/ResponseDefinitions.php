@@ -49,6 +49,8 @@ namespace OCA\Jukebox;
  *   user_id: ?string,
  *   image: ?string,
  *   played: bool,
+ *   position: ?int,
+ *   last_played_at: ?int,
  * }
  */
 class ResponseDefinitions {
