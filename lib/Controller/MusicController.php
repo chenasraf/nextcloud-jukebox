@@ -8,12 +8,13 @@ declare(strict_types=1);
 namespace OCA\Jukebox\Controller;
 
 use OCA\Jukebox\Db\TrackMapper;
+use OCA\Jukebox\Http\RangedFileResponse;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
-use OCP\AppFramework\Http\FileDisplayResponse;
 use OCP\AppFramework\Http\JSONResponse;
+use OCP\AppFramework\Http\StreamResponse;
 use OCP\AppFramework\OCSController;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
@@ -62,20 +63,22 @@ class MusicController extends OCSController {
 	 *
 	 * @param int $id Track ID
 	 *
-	 * @return FileDisplayResponse<Http::STATUS_OK, array{}>
-	 *                                                       | JSONResponse<Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
-	 *                                                       | JSONResponse<Http::STATUS_FORBIDDEN, array{message: string}, array{}>
-	 *                                                       | JSONResponse<Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 * @return StreamResponse<Http::STATUS_OK|Http::STATUS_PARTIAL_CONTENT|Http::STATUS_REQUEST_RANGE_NOT_SATISFIABLE, array{}>
+	 *                                                                                                                          | JSONResponse<Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
+	 *                                                                                                                          | JSONResponse<Http::STATUS_FORBIDDEN, array{message: string}, array{}>
+	 *                                                                                                                          | JSONResponse<Http::STATUS_NOT_FOUND, array{message: string}, array{}>
 	 *
-	 * 200: File response returned successfully
+	 * 200: Whole file returned
+	 * 206: Requested byte range returned
 	 * 401: User not authenticated
 	 * 403: Track does not belong to current user
 	 * 404: Track file or record not found
+	 * 416: Requested byte range is outside the file
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/music/tracks/{id}/stream')]
-	public function streamTrack(int $id): FileDisplayResponse|JSONResponse {
+	public function streamTrack(int $id): StreamResponse|JSONResponse {
 		$this->logger->info('Received request to stream track with ID: ' . $id);
 
 		$user = $this->userSession->getUser();
@@ -95,7 +98,7 @@ class MusicController extends OCSController {
 				throw new NotFoundException();
 			}
 
-			return new FileDisplayResponse($file);
+			return new RangedFileResponse($file, $this->request->getHeader('range'));
 		} catch (NotFoundException $e) {
 			$this->logger->error('Track file not found for ID: ' . $id, ['exception' => $e]);
 			return new JSONResponse(['message' => 'Track not found'], Http::STATUS_NOT_FOUND);

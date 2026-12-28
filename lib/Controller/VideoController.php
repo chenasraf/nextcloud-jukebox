@@ -8,11 +8,13 @@ declare(strict_types=1);
 namespace OCA\Jukebox\Controller;
 
 use OCA\Jukebox\Db\VideoMapper;
+use OCA\Jukebox\Http\RangedFileResponse;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\JSONResponse;
+use OCP\AppFramework\Http\StreamResponse;
 use OCP\AppFramework\OCSController;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
@@ -24,6 +26,21 @@ use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
 class VideoController extends OCSController {
+	/**
+	 * Browsers decide playability from the MIME type, and Nextcloud's detection
+	 * is too generic for some containers.
+	 */
+	private const MIME_OVERRIDES = [
+		'mp4' => 'video/mp4',
+		'webm' => 'video/webm',
+		'ogg' => 'video/ogg',
+		'ogv' => 'video/ogg',
+		// Matroska is a superset of WebM; browsers play most MKV files when told it is WebM
+		'mkv' => 'video/webm',
+		'avi' => 'video/x-msvideo',
+		'mov' => 'video/quicktime',
+	];
+
 	/**
 	 * Video constructor.
 	 */
@@ -91,22 +108,24 @@ class VideoController extends OCSController {
 	 *
 	 * @param int $id Video ID
 	 *
-	 * @return JSONResponse<Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
+	 * @return StreamResponse<Http::STATUS_OK|Http::STATUS_PARTIAL_CONTENT|Http::STATUS_REQUEST_RANGE_NOT_SATISFIABLE, array{}>
+	 *                                                                                                                          | JSONResponse<Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
+	 *                                                                                                                          | JSONResponse<Http::STATUS_NOT_FOUND, array{message: string}, array{}>
 	 *
+	 * 200: Whole file returned
+	 * 206: Requested byte range returned
 	 * 401: User not authenticated
+	 * 404: Video not found
+	 * 416: Requested byte range is outside the file
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/video/{id}/stream')]
-	public function streamVideo(int $id) {
-		$this->logger->info('Received request to stream video with ID: ' . $id);
-
+	public function streamVideo(int $id): StreamResponse|JSONResponse {
 		$user = $this->userSession->getUser();
 		if (!$user) {
 			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
 		}
-
-		$this->logger->info('Streaming video with ID: ' . $id, ['user' => $user->getUID()]);
 
 		try {
 			$video = $this->videoMapper->find($user->getUID(), (string)$id);
@@ -118,100 +137,13 @@ class VideoController extends OCSController {
 				throw new NotFoundException();
 			}
 
-			// Get file info
-			$fileSize = $file->getSize();
+			$extension = strtolower(pathinfo($file->getName(), PATHINFO_EXTENSION));
+			$mimeType = self::MIME_OVERRIDES[$extension] ?? $file->getMimeType();
 
-			// Override MIME type based on file extension for better browser compatibility
-			$fileName = $file->getName();
-			$extension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
-			$mimeTypeMap = [
-				'mp4' => 'video/mp4',
-				'webm' => 'video/webm',
-				'ogg' => 'video/ogg',
-				'ogv' => 'video/ogg',
-				'mkv' => 'video/webm', // Try webm MIME type as webm is a subset of MKV
-				'avi' => 'video/x-msvideo',
-				'mov' => 'video/quicktime',
-			];
-			$mimeType = $mimeTypeMap[$extension] ?? $file->getMimeType();
-
-			$this->logger->info('Streaming video file', [
-				'fileName' => $fileName,
-				'extension' => $extension,
-				'mimeType' => $mimeType,
-				'fileSize' => $fileSize,
-			]);
-
-			// Handle range requests for video seeking
-			$rangeHeader = $this->request->getHeader('range');
-			$start = 0;
-			$end = $fileSize - 1;
-			$statusCode = Http::STATUS_OK;
-
-			if ($rangeHeader && preg_match('/bytes=(\d+)-(\d*)/', $rangeHeader, $matches)) {
-				$start = (int)$matches[1];
-				$end = $matches[2] !== '' ? (int)$matches[2] : $end;
-				$statusCode = Http::STATUS_PARTIAL_CONTENT;
-			}
-
-			$length = $end - $start + 1;
-
-			// Clear any previous output
-			while (ob_get_level() > 0) {
-				ob_end_clean();
-			}
-
-			// Set headers for streaming
-			http_response_code($statusCode);
-			header('Content-Type: ' . $mimeType);
-			header('Content-Length: ' . $length);
-			header('Accept-Ranges: bytes');
-			header('Cache-Control: public, max-age=86400');
-			header('Content-Disposition: inline; filename="' . basename($file->getName()) . '"');
-			header('X-Content-Type-Options: nosniff');
-
-			// Add CORS headers if needed
-			header('Access-Control-Allow-Origin: *');
-			header('Access-Control-Allow-Methods: GET, OPTIONS');
-			header('Access-Control-Allow-Headers: Range, Content-Type');
-			header('Access-Control-Expose-Headers: Content-Length, Content-Range, Accept-Ranges');
-
-			if ($statusCode === Http::STATUS_PARTIAL_CONTENT) {
-				header("Content-Range: bytes $start-$end/$fileSize");
-			}
-
-			// Stream the file in chunks
-			$handle = $file->fopen('r');
-			if ($handle === false) {
-				$this->logger->error('Failed to open video file for streaming');
-				http_response_code(500);
-				exit;
-			}
-
-			if ($start > 0) {
-				fseek($handle, $start);
-			}
-
-			$remaining = $length;
-			$chunkSize = 1024 * 1024; // 1MB chunks for video
-
-			while ($remaining > 0 && !feof($handle)) {
-				$readSize = min($chunkSize, $remaining);
-				$data = fread($handle, $readSize);
-				if ($data === false) {
-					break;
-				}
-				echo $data;
-				flush();
-				$remaining -= strlen($data);
-			}
-
-			fclose($handle);
-			exit;
+			return new RangedFileResponse($file, $this->request->getHeader('range'), $mimeType);
 		} catch (NotFoundException $e) {
 			$this->logger->error('Video file not found for ID: ' . $id, ['exception' => $e]);
 			return new JSONResponse(['message' => 'Video not found'], Http::STATUS_NOT_FOUND);
 		}
 	}
-
 }

@@ -14,13 +14,13 @@ use OCA\Jukebox\Db\PodcastEpisodePlay;
 use OCA\Jukebox\Db\PodcastEpisodePlayMapper;
 use OCA\Jukebox\Db\PodcastSubscription;
 use OCA\Jukebox\Db\PodcastSubscriptionMapper;
+use OCA\Jukebox\Http\RangedFileResponse;
 use OCA\Jukebox\Service\PodcastFeedParserService;
 use OCA\Jukebox\Service\SettingsService;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
-use OCP\AppFramework\Http\FileDisplayResponse;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\Response;
 use OCP\AppFramework\OCSController;
@@ -465,9 +465,9 @@ class PodcastController extends OCSController {
 	 * @param IUser $user
 	 * @param PodcastEpisode $episode
 	 *
-	 * @return FileDisplayResponse|JSONResponse
+	 * @return RangedFileResponse|JSONResponse
 	 */
-	private function downloadAndStreamLocal(IUser $user, PodcastEpisode $episode): FileDisplayResponse|JSONResponse {
+	private function downloadAndStreamLocal(IUser $user, PodcastEpisode $episode): RangedFileResponse|JSONResponse {
 		try {
 			$path = $this->settings->getPodcastDownloadPath($user->getUID(), $episode->getSubscriptionId(), $episode->getId());
 			$userFolder = $this->rootFolder->getUserFolder($user->getUID());
@@ -515,9 +515,7 @@ class PodcastController extends OCSController {
 					'fileName' => $file->getName(),
 					'mimeType' => $mimeType,
 				]);
-				$response = new FileDisplayResponse($file, Http::STATUS_PARTIAL_CONTENT);
-				$response->addHeader('Content-Type', $mimeType);
-				return $response;
+				return new RangedFileResponse($file, $this->request->getHeader('range'), $mimeType);
 			}
 
 			// File already exists, stream it
@@ -532,9 +530,7 @@ class PodcastController extends OCSController {
 				'fileName' => $file->getName(),
 				'mimeType' => $mimeType,
 			]);
-			$response = new FileDisplayResponse($file, Http::STATUS_PARTIAL_CONTENT);
-			$response->addHeader('Content-Type', $mimeType);
-			return $response;
+			return new RangedFileResponse($file, $this->request->getHeader('range'), $mimeType);
 		} catch (NotFoundException $e) {
 			$this->logger->error('Local podcast file not found', [
 				'userId' => $user->getUID(),
