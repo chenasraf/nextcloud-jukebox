@@ -30,7 +30,8 @@ final class Version1Date20261229000002 extends SimpleMigrationStep {
 		$table->addColumn('share_type', Types::STRING, ['notnull' => true, 'length' => 16]);
 		$table->addColumn('share_with', Types::STRING, ['notnull' => true, 'length' => 255]);
 		$table->addColumn('created', Types::BIGINT, ['notnull' => true, 'unsigned' => true, 'default' => 0]);
-		$table->setPrimaryKey(['id']);
+		// Nextcloud caps the default <table>_pkey name at 30 characters
+		$table->setPrimaryKey(['id'], 'jukebox_pls_pk');
 		$table->addUniqueIndex(['playlist_id', 'share_type', 'share_with'], 'jukebox_pls_unique');
 		$table->addIndex(['share_type', 'share_with'], 'jukebox_pls_with');
 		return $schema;

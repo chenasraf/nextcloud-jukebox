@@ -34,7 +34,8 @@ final class Version1Date20261229000001 extends SimpleMigrationStep {
 			$table->addColumn('added', Types::BIGINT, ['notnull' => true, 'unsigned' => true, 'default' => 0]);
 			$table->addColumn('last_checked', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
 			$table->addColumn('last_error', Types::STRING, ['notnull' => false, 'length' => 512]);
-			$table->setPrimaryKey(['id']);
+			// Nextcloud caps the default <table>_pkey name at 30 characters
+			$table->setPrimaryKey(['id'], 'jukebox_ytc_pk');
 			$table->addUniqueIndex(['user_id', 'channel_id'], 'jukebox_ytc_user_channel');
 			$changed = true;
 		}
