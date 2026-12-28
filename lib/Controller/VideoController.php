@@ -11,6 +11,7 @@ use OCA\Jukebox\Db\Video;
 use OCA\Jukebox\Db\VideoMapper;
 use OCA\Jukebox\Http\PathSlug;
 use OCA\Jukebox\Http\RangedFileResponse;
+use OCA\Jukebox\Service\Subtitles;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
@@ -25,14 +26,15 @@ use OCP\Files\File;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
-use OCP\IAppConfig;
-use OCP\IL10N;
 use OCP\IPreview;
 use OCP\IRequest;
 use OCP\IURLGenerator;
 use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
+/**
+ * @psalm-api The router calls the actions
+ */
 class VideoController extends OCSController {
 	/**
 	 * Browsers decide playability from the MIME type, and Nextcloud's detection
@@ -55,8 +57,6 @@ class VideoController extends OCSController {
 	public function __construct(
 		string $appName,
 		IRequest $request,
-		private IAppConfig $config,
-		private IL10N $l,
 		private LoggerInterface $logger,
 		private VideoMapper $videoMapper,
 		private IUserSession $userSession,
@@ -64,6 +64,7 @@ class VideoController extends OCSController {
 		private IPreview $preview,
 		private IMimeTypeDetector $mimeTypeDetector,
 		private IURLGenerator $urlGenerator,
+		private Subtitles $subtitles,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -114,6 +115,76 @@ class VideoController extends OCSController {
 			return new JSONResponse(['message' => 'Show not found'], Http::STATUS_NOT_FOUND);
 		}
 		return new JSONResponse(['series' => $name, 'videos' => array_map(fn (Video $v) => $this->videoJson($v), $videos)]);
+	}
+
+	/**
+	 * Subtitle files next to the video
+	 *
+	 * @param int $id Video ID
+	 * @return JSONResponse<Http::STATUS_OK, array{subtitles: list<array{label: string, language: ?string, url: string}>}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: The subtitle tracks, each served as WebVTT at its url
+	 * 401: Not signed in
+	 * 404: Video not found
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/video/{id}/subtitles')]
+	public function subtitles(int $id): JSONResponse {
+		$user = $this->userSession->getUser();
+		if (!$user) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			$video = $this->videoMapper->find($user->getUID(), (string)$id);
+		} catch (DoesNotExistException) {
+			return new JSONResponse(['message' => 'Video not found'], Http::STATUS_NOT_FOUND);
+		}
+		$tracks = [];
+		foreach ($this->subtitles->forVideo($video->getPath()) as $index => $subtitle) {
+			$tracks[] = [
+				'label' => $subtitle['label'],
+				'language' => $subtitle['language'],
+				'url' => $this->urlGenerator->linkToOCSRouteAbsolute('jukebox.video.subtitle', ['id' => $id, 'index' => $index])
+					. '?v=' . $subtitle['file']->getMTime(),
+			];
+		}
+		return new JSONResponse(['subtitles' => $tracks]);
+	}
+
+	/**
+	 * One of the video's subtitle files, as WebVTT
+	 *
+	 * @param int $id Video ID
+	 * @param int $index The track's place in the subtitle list
+	 * @return DataDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: The subtitles
+	 * 401: Not signed in
+	 * 404: No such video or subtitle track
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/video/{id}/subtitles/{index}')]
+	public function subtitle(int $id, int $index): DataDisplayResponse|JSONResponse {
+		$user = $this->userSession->getUser();
+		if (!$user) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			$video = $this->videoMapper->find($user->getUID(), (string)$id);
+		} catch (DoesNotExistException) {
+			return new JSONResponse(['message' => 'Video not found'], Http::STATUS_NOT_FOUND);
+		}
+		$subtitle = $this->subtitles->forVideo($video->getPath())[$index] ?? null;
+		if ($subtitle === null) {
+			return new JSONResponse(['message' => 'Subtitles not found'], Http::STATUS_NOT_FOUND);
+		}
+		$file = $subtitle['file'];
+		$vtt = Subtitles::toWebVtt($file->getContent(), pathinfo($file->getName(), PATHINFO_EXTENSION));
+		$response = new DataDisplayResponse($vtt, Http::STATUS_OK, ['Content-Type' => 'text/vtt; charset=utf-8']);
+		// The address carries the file's modification time
+		$response->cacheFor(7 * 24 * 3600, false, true);
+		return $response;
 	}
 
 	/**
