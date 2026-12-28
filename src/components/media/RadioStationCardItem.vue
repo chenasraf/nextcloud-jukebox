@@ -163,7 +163,9 @@
           emit('add', res.data.station)
         } catch (err) {
           console.error('Failed to add radio station:', err)
-          showError(t('jukebox', 'Couldn’t add {name}', { name: nameOf(station) }))
+          showError(
+            t('jukebox', 'Couldn’t add {name}', { name: nameOf(station) }, { escape: false }),
+          )
         } finally {
           busy.value = null
         }
@@ -182,10 +184,20 @@
           station.favorited = !favorited
           showError(
             favorited
-              ? t('jukebox', 'Couldn’t add {name} to your favorites', { name: nameOf(station) })
-              : t('jukebox', 'Couldn’t remove {name} from your favorites', {
-                  name: nameOf(station),
-                }),
+              ? t(
+                  'jukebox',
+                  'Couldn’t add {name} to your favorites',
+                  { name: nameOf(station) },
+                  { escape: false },
+                )
+              : t(
+                  'jukebox',
+                  'Couldn’t remove {name} from your favorites',
+                  {
+                    name: nameOf(station),
+                  },
+                  { escape: false },
+                ),
           )
         } finally {
           busy.value = null
@@ -200,7 +212,9 @@
           emit('remove', station)
         } catch (err) {
           console.error('Failed to remove radio station:', err)
-          showError(t('jukebox', 'Couldn’t remove {name}', { name: nameOf(station) }))
+          showError(
+            t('jukebox', 'Couldn’t remove {name}', { name: nameOf(station) }, { escape: false }),
+          )
         } finally {
           busy.value = null
         }

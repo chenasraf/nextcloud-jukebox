@@ -15,15 +15,27 @@
           <h2>{{ details.book.title }}</h2>
           <p v-if="details.book.author">{{ details.book.author }}</p>
           <p v-if="details.book.narrator" class="muted">
-            {{ t('jukebox', 'Narrated by {narrator}', { narrator: details.book.narrator }) }}
+            {{
+              t(
+                'jukebox',
+                'Narrated by {narrator}',
+                { narrator: details.book.narrator },
+                { escape: false },
+              )
+            }}
           </p>
           <p v-if="details.book.series" class="muted">
             {{
               details.book.seriesIndex
-                ? t('jukebox', '{series}, book {index}', {
-                    series: details.book.series,
-                    index: details.book.seriesIndex,
-                  })
+                ? t(
+                    'jukebox',
+                    '{series}, book {index}',
+                    {
+                      series: details.book.series,
+                      index: details.book.seriesIndex,
+                    },
+                    { escape: false },
+                  )
                 : details.book.series
             }}
           </p>
@@ -35,10 +47,15 @@
             </NcButton>
             <p class="muted">
               {{
-                t('jukebox', '{chapter}, at {time}', {
-                  chapter: chapterTitle(state.chapterIndex),
-                  time: formatDuration(Math.floor(state.chapterOffsetMs / 1000)),
-                })
+                t(
+                  'jukebox',
+                  '{chapter}, at {time}',
+                  {
+                    chapter: chapterTitle(state.chapterIndex),
+                    time: formatDuration(Math.floor(state.chapterOffsetMs / 1000)),
+                  },
+                  { escape: false },
+                )
               }}
             </p>
           </template>
@@ -113,7 +130,8 @@
       )
 
       const chapterTitle = (index: number) =>
-        details.value?.chapters[index]?.title || t('jukebox', 'Chapter {n}', { n: index + 1 })
+        details.value?.chapters[index]?.title ||
+        t('jukebox', 'Chapter {n}', { n: index + 1 }, { escape: false })
 
       const playFrom = (fileIndex: number, seconds: number) => {
         if (!details.value) {
