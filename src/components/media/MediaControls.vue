@@ -1,9 +1,5 @@
 <template>
   <footer class="jukebox-player">
-    <LyricsPanel
-      v-if="showLyrics && currentTrackId !== null"
-      :track-id="currentTrackId"
-      @close="showLyrics = false" />
     <div class="controls">
       <NcButton
         variant="tertiary"
@@ -41,24 +37,26 @@
         </template>
       </NcButton>
 
-      <QueuePopover v-model:shown="showQueue" :queue="queue">
-        <template #trigger>
-          <NcButton variant="tertiary" aria-label="Queue" size="normal" @click="toggleQueue">
-            <template #icon>
-              <PlaylistMusic :size="20" />
-            </template>
-          </NcButton>
-        </template>
-      </QueuePopover>
-
       <NcButton
-        v-if="currentTrackId !== null"
         variant="tertiary"
         size="normal"
-        :pressed="showLyrics"
+        :pressed="sidebar.isShowing('queue')"
+        :aria-label="t('jukebox', 'Queue')"
+        :title="t('jukebox', 'Queue')"
+        @click="sidebar.toggle('queue')">
+        <template #icon>
+          <PlaylistMusic :size="20" />
+        </template>
+      </NcButton>
+
+      <NcButton
+        v-if="sidebar.hasLyrics.value"
+        variant="tertiary"
+        size="normal"
+        :pressed="sidebar.isShowing('lyrics')"
         :aria-label="t('jukebox', 'Lyrics')"
         :title="t('jukebox', 'Lyrics')"
-        @click="showLyrics = !showLyrics">
+        @click="sidebar.toggle('lyrics')">
         <template #icon>
           <TextBoxOutline :size="20" />
         </template>
@@ -106,7 +104,6 @@
   import { defineComponent, ref, computed, onBeforeUnmount } from 'vue'
   import NcButton from '@nextcloud/vue/components/NcButton'
   import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-  import QueuePopover from '@/components/media/QueuePopover.vue'
   import rawPlayback, { type Playable } from '@/composables/usePlayback'
   import { formatDuration } from '@/utils/time'
 
@@ -117,7 +114,7 @@
   import PlaylistMusic from '@icons/PlaylistMusic.vue'
   import VolumeHigh from '@icons/VolumeHigh.vue'
   import TextBoxOutline from '@icons/TextBoxOutline.vue'
-  import LyricsPanel from '@/components/media/LyricsPanel.vue'
+  import { useSidebar } from '@/composables/useSidebar'
   import VolumeMedium from '@icons/VolumeMedium.vue'
   import VolumeLow from '@icons/VolumeLow.vue'
   import VolumeOff from '@icons/VolumeOff.vue'
@@ -128,7 +125,6 @@
     components: {
       NcButton,
       NcLoadingIcon,
-      QueuePopover,
       SkipPrevious,
       SkipNext,
       Play,
@@ -136,13 +132,11 @@
       PlaylistMusic,
       VolumeHigh,
       TextBoxOutline,
-      LyricsPanel,
       VolumeMedium,
       VolumeLow,
       VolumeOff,
     },
     setup() {
-      const showQueue = ref(false)
       const isDragging = ref(false)
       const seekPercent = ref(0)
       const cachedDuration = ref(0)
@@ -209,12 +203,7 @@
         stopSeek()
       })
 
-      const showLyrics = ref(false)
-      // Lyrics are for songs; the button hides for podcasts, audiobooks and radio
-      const currentTrackId = computed(() => {
-        const media = rawPlayback.currentMedia.value
-        return media?.type === 'track' ? (media.id as number | string) : null
-      })
+      const sidebar = useSidebar()
       const volume = computed(() => rawPlayback.volume.value)
       const isSilent = computed(() => rawPlayback.muted.value || rawPlayback.volume.value === 0)
       const onVolumeInput = (event: Event) =>
@@ -226,17 +215,12 @@
       }
 
       return {
-        showLyrics,
-        currentTrackId,
+        sidebar,
         volume,
         isSilent,
         onVolumeInput,
         toggleMute,
         t,
-        showQueue,
-        toggleQueue: () => {
-          showQueue.value = !showQueue.value
-        },
         playback,
         queue: playback.queue,
         isPlaying: playback.isPlaying,

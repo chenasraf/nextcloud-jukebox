@@ -1,15 +1,5 @@
 <template>
-  <aside class="lyrics-panel" :aria-label="t('jukebox', 'Lyrics')">
-    <header class="lyrics-header">
-      <h3>{{ t('jukebox', 'Lyrics') }}</h3>
-      <NcButton
-        variant="tertiary"
-        :aria-label="t('jukebox', 'Close lyrics')"
-        @click="$emit('close')">
-        <template #icon><Close :size="20" /></template>
-      </NcButton>
-    </header>
-
+  <div class="lyrics-panel">
     <div ref="body" class="lyrics-body">
       <NcLoadingIcon v-if="loading" :size="32" />
       <p v-else-if="failed" class="lyrics-empty">{{ t('jukebox', 'Couldn’t load the lyrics') }}</p>
@@ -39,7 +29,7 @@
         </p>
       </div>
     </div>
-  </aside>
+  </div>
 </template>
 
 <script lang="ts">
@@ -47,9 +37,7 @@
   import { t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
   import playback from '@/composables/usePlayback'
-  import NcButton from '@nextcloud/vue/components/NcButton'
   import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-  import Close from '@icons/Close.vue'
 
   interface Lyrics {
     source: 'file' | 'embedded'
@@ -62,11 +50,10 @@
 
   export default defineComponent({
     name: 'LyricsPanel',
-    components: { NcButton, NcLoadingIcon, Close },
+    components: { NcLoadingIcon },
     props: {
       trackId: { type: [Number, String], required: true },
     },
-    emits: ['close'],
     setup(props) {
       const lyrics = ref<Lyrics | null>(null)
       const loading = ref(false)
@@ -130,36 +117,8 @@
 </script>
 
 <style scoped lang="scss">
-  .lyrics-panel {
-    position: absolute;
-    right: 1rem;
-    bottom: calc(100% + 0.5rem);
-    width: min(26rem, calc(100vw - 2rem));
-    max-height: min(32rem, 60vh);
-    display: flex;
-    flex-direction: column;
-    background: var(--color-main-background);
-    border: 1px solid var(--color-border);
-    border-radius: var(--border-radius-large);
-    box-shadow: 0 0 10px var(--color-box-shadow);
-  }
-
-  .lyrics-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.25rem 0.25rem 0.25rem 1rem;
-    border-bottom: 1px solid var(--color-border);
-
-    h3 {
-      margin: 0;
-      font-size: 1.1em;
-    }
-  }
-
   .lyrics-body {
-    overflow-y: auto;
-    padding: 1rem;
+    padding: 0.5rem 0;
   }
 
   .lyrics-empty {

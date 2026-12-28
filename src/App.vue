@@ -33,6 +33,27 @@
       <!-- Media Player -->
       <MediaControls />
     </NcAppContent>
+    <NcAppSidebar
+      v-if="sidebar.open.value"
+      class="jukebox-sidebar"
+      :name="sidebarName"
+      :subname="sidebarSubname"
+      :active="sidebar.activeTab.value"
+      @update:active="sidebar.tab.value = $event"
+      @close="sidebar.open.value = false">
+      <NcAppSidebarTab id="queue" :name="t('jukebox', 'Queue')" :order="1">
+        <template #icon><PlaylistMusic :size="20" /></template>
+        <QueuePanel />
+      </NcAppSidebarTab>
+      <NcAppSidebarTab
+        v-if="sidebar.hasLyrics.value && playback.currentMedia.value"
+        id="lyrics"
+        :name="t('jukebox', 'Lyrics')"
+        :order="2">
+        <template #icon><TextBoxOutline :size="20" /></template>
+        <LyricsPanel :track-id="playback.currentMedia.value.id as number" />
+      </NcAppSidebarTab>
+    </NcAppSidebar>
   </NcContent>
 </template>
 
@@ -58,6 +79,12 @@
   import NcContent from '@nextcloud/vue/components/NcContent'
   import NcButton from '@nextcloud/vue/components/NcButton'
   import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+  import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
+  import NcAppSidebarTab from '@nextcloud/vue/components/NcAppSidebarTab'
+  import QueuePanel from '@/components/media/QueuePanel.vue'
+  import LyricsPanel from '@/components/media/LyricsPanel.vue'
+  import TextBoxOutline from '@icons/TextBoxOutline.vue'
+  import { useSidebar } from '@/composables/useSidebar'
 
   import MediaControls from '@/components/media/MediaControls.vue'
   import MiniPlayer from '@/components/media/MiniPlayer.vue'
@@ -89,6 +116,11 @@
       NcAppNavigationItem,
       NcAppNavigationSearch,
       NcLoadingIcon,
+      NcAppSidebar,
+      NcAppSidebarTab,
+      QueuePanel,
+      LyricsPanel,
+      TextBoxOutline,
       NcButton,
       MediaControls,
       MiniPlayer,
@@ -197,7 +229,24 @@
         window.removeEventListener('beforeunload', handleBeforeUnload)
       })
 
+      const sidebar = useSidebar()
+      // The sidebar is about what's playing, so its header names it
+      const sidebarName = computed(() => {
+        const media = playback.currentMedia.value
+        const title = media?.title ?? media?.name
+        return typeof title === 'string' && title ? title : t('jukebox', 'Nothing playing')
+      })
+      const sidebarSubname = computed(() => {
+        const media = playback.currentMedia.value
+        const by = media?.artist ?? media?.author
+        return typeof by === 'string' ? by : ''
+      })
+
       return {
+        sidebar,
+        sidebarName,
+        sidebarSubname,
+        playback,
         searchValue,
         isRouterLoading,
         isSection,
@@ -212,8 +261,19 @@
   #jukebox-main {
     display: flex;
     flex-direction: column;
-    height: 100vh;
+    // The content area, not the window: it sits below Nextcloud's header, and
+    // the window's height would push the player bar off the bottom
+    height: 100%;
     overflow: hidden;
+  }
+
+  // On a phone the sidebar covers the page; it stops above the player bar
+  // (160px tall, see MediaControls) so the controls stay usable
+  @media (max-width: 512px) {
+    #app-sidebar-vue.jukebox-sidebar {
+      bottom: 160px;
+      height: auto;
+    }
   }
 
   #jukebox-router {
