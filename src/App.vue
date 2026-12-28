@@ -85,6 +85,7 @@
   import LyricsPanel from '@/components/media/LyricsPanel.vue'
   import TextBoxOutline from '@icons/TextBoxOutline.vue'
   import { useSidebar } from '@/composables/useSidebar'
+  import { useRadioNowPlaying } from '@/composables/useRadioNowPlaying'
 
   import MediaControls from '@/components/media/MediaControls.vue'
   import MiniPlayer from '@/components/media/MiniPlayer.vue'
@@ -236,8 +237,10 @@
         const title = media?.title ?? media?.name
         return typeof title === 'string' && title ? title : t('jukebox', 'Nothing playing')
       })
+      const radio = useRadioNowPlaying()
       const sidebarSubname = computed(() => {
         const media = playback.currentMedia.value
+        if (media?.type === 'radio') return radio.title.value ?? ''
         const by = media?.artist ?? media?.author
         return typeof by === 'string' ? by : ''
       })

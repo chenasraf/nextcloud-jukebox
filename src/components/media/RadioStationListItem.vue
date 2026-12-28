@@ -16,8 +16,14 @@
     </template>
 
     <template #subname>
-      {{ codecInfo }}
-      <span v-if="station.country"> — {{ station.country }}</span>
+      <span v-if="isActive && nowPlaying" class="now-playing">
+        <MusicNote :size="14" />
+        {{ nowPlaying }}
+      </span>
+      <template v-else>
+        {{ codecInfo }}
+        <span v-if="station.country"> — {{ station.country }}</span>
+      </template>
     </template>
 
     <template #actions>
@@ -61,6 +67,8 @@
   import Play from '@icons/Play.vue'
   import SkipNext from '@icons/SkipNext.vue'
   import PlaylistPlus from '@icons/PlaylistPlus.vue'
+  import MusicNote from '@icons/MusicNote.vue'
+  import { useRadioNowPlaying } from '@/composables/useRadioNowPlaying'
 
   export default defineComponent({
     name: 'RadioStationListItem',
@@ -83,6 +91,7 @@
       },
     },
     components: {
+      MusicNote,
       NcListItem,
       NcActionButton,
       Podcast,
@@ -95,6 +104,7 @@
       const { currentMedia, addToQueue, addAsNext } = playback
 
       const isActive = computed(() => props.station.id === currentMedia.value?.id)
+      const nowPlaying = useRadioNowPlaying().title
 
       const codecInfo = computed(() => {
         if (!props.station.codec && !props.station.bitrate) return 'Unknown format'
@@ -108,6 +118,7 @@
       const onAddToQueue = () => addToQueue(radioStationToPlayable(props.station))
 
       return {
+        nowPlaying,
         isActive,
         codecInfo,
         onPlay,
@@ -120,7 +131,13 @@
 
 <style scoped lang="scss">
   .cover {
-  border-radius: 4px;
-  object-fit: cover;
-}
+    border-radius: 4px;
+    object-fit: cover;
+  }
+
+  .now-playing {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
 </style>

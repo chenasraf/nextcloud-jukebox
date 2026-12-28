@@ -11,7 +11,11 @@
     <div class="metadata-container">
       <div class="metadata">
         <div class="title">{{ station.name || 'Untitled Station' }}</div>
-        <div class="meta" v-if="station.country || station.language">
+        <div v-if="nowPlaying" class="meta now-playing" :title="nowPlaying">
+          <MusicNote :size="14" />
+          {{ nowPlaying }}
+        </div>
+        <div class="meta" v-else-if="station.country || station.language">
           {{ [station.country, station.language].filter(Boolean).join(' · ') }}
         </div>
       </div>
@@ -85,7 +89,9 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, ref, type PropType } from 'vue'
+  import MusicNote from '@icons/MusicNote.vue'
+  import { useRadioNowPlaying } from '@/composables/useRadioNowPlaying'
+  import { defineComponent, ref, type PropType, computed } from 'vue'
   import { showError } from '@nextcloud/dialogs'
   import { t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
@@ -133,6 +139,7 @@
     },
     emits: ['click', 'add', 'remove', 'favorite', 'unfavorite', 'play-next', 'add-to-queue'],
     components: {
+      MusicNote,
       RadioTower,
       Star,
       StarOutline,
@@ -148,6 +155,11 @@
     },
     setup(props, { emit }) {
       const onPlay = () => emit('click')
+      const radio = useRadioNowPlaying()
+      // The song, on the card of the station that's playing
+      const nowPlaying = computed(() =>
+        radio.station.value === String(props.station.remoteUuid) ? radio.title.value : null,
+      )
       const onPlayNext = () => emit('play-next', props.station)
       const onAddToQueue = () => emit('add-to-queue', props.station)
 
@@ -220,7 +232,17 @@
         }
       }
 
-      return { busy, onPlay, onPlayNext, onAddToQueue, addStation, setFavorite, remove, t }
+      return {
+        nowPlaying,
+        busy,
+        onPlay,
+        onPlayNext,
+        onAddToQueue,
+        addStation,
+        setFavorite,
+        remove,
+        t,
+      }
     },
   })
 </script>
@@ -281,5 +303,14 @@
     &:hover .actions-button {
       opacity: 1;
     }
+  }
+
+  .now-playing {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 </style>

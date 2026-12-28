@@ -9,6 +9,7 @@ namespace OCA\Jukebox\Controller;
 
 use OCA\Jukebox\Db\RadioStation;
 use OCA\Jukebox\Db\RadioStationMapper;
+use OCA\Jukebox\Service\RadioNowPlaying;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -17,24 +18,24 @@ use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\StreamResponse;
 use OCP\AppFramework\OCSController;
 use OCP\Http\Client\IClientService;
-use OCP\IAppConfig;
-use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
+/**
+ * @psalm-api The router calls the actions
+ */
 class RadioController extends OCSController {
 	public const USER_AGENT = 'Nextcloud-Jukebox/1.0 (+https://github.com/chenasraf/nextcloud-jukebox)';
 
 	public function __construct(
 		string $appName,
 		IRequest $request,
-		private IAppConfig $config,
-		private IL10N $l,
 		private RadioStationMapper $stationMapper,
 		private IUserSession $userSession,
 		private IClientService $httpClientService,
 		private LoggerInterface $logger,
+		private RadioNowPlaying $nowPlaying,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -307,6 +308,31 @@ class RadioController extends OCSController {
 			$this->logger->error('Failed to delete station', ['exception' => $e]);
 			return new JSONResponse(['message' => 'Failed to delete station'], Http::STATUS_INTERNAL_SERVER_ERROR);
 		}
+	}
+
+	/**
+	 * What a saved station is playing right now, when its stream says
+	 *
+	 * @param string $uuid The station's Radio Browser UUID
+	 * @return JSONResponse<Http::STATUS_OK, array{title: ?string}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: The song ("Artist - Title" as the station sends it), or null when the station doesn't say
+	 * 401: Not signed in
+	 * 404: No such saved station
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/radio/{uuid}/now-playing')]
+	public function nowPlaying(string $uuid): JSONResponse {
+		$user = $this->userSession->getUser();
+		if (!$user) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		$station = $this->stationMapper->findByRemoteUuid($user->getUID(), $uuid);
+		if (!$station) {
+			return new JSONResponse(['message' => 'Station not found'], Http::STATUS_NOT_FOUND);
+		}
+		$url = $station->getStreamUrl();
+		return new JSONResponse(['title' => $url ? $this->nowPlaying->title($url) : null]);
 	}
 
 	/**
