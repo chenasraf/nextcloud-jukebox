@@ -15,6 +15,7 @@
   import { axios } from '@/axios'
   import { useRouter } from 'vue-router'
   import type { Track, Artist } from '@/models/media'
+  import { getArtistPath } from '@/utils/routing'
 
   import ArtistListItem from '@/components/media/ArtistListItem.vue'
   import Page from '@/components/Page.vue'
@@ -52,8 +53,7 @@
       }
 
       const openArtistPage = (artist: Artist) => {
-        const id = btoa(unescape(encodeURIComponent(artist.name)))
-        router.push(`/artists/${id}`)
+        router.push(getArtistPath(artist.name))
       }
 
       return {

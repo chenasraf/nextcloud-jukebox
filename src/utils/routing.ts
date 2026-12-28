@@ -1,7 +1,13 @@
 import { useRouter } from 'vue-router'
 
+/**
+ * URL-safe base64 of a name, for use as a route segment. Standard base64 can
+ * contain `/`, which would split the segment.
+ */
 export function hashedPath(str: string) {
-  return btoa(unescape(encodeURIComponent(str)))
+  const bytes = new TextEncoder().encode(str)
+  const binary = Array.from(bytes, (b) => String.fromCharCode(b)).join('')
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
 export function getArtistPath(artist: string): string {

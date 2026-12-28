@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace OCA\Jukebox\Controller;
 
 use OCA\Jukebox\Db\TrackMapper;
+use OCA\Jukebox\Http\PathSlug;
 use OCA\Jukebox\Http\RangedFileResponse;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
@@ -180,13 +181,13 @@ class MusicController extends OCSController {
 				return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
 			}
 
-			$decodedArtist = base64_decode($artist, true);
-			$decodedAlbum = base64_decode($album, true);
+			$decodedArtist = PathSlug::decode($artist);
+			$decodedAlbum = PathSlug::decode($album);
 
-			if ($decodedArtist === false || !mb_check_encoding($decodedArtist, 'UTF-8')) {
+			if ($decodedArtist === false) {
 				return new JSONResponse(['message' => 'Invalid artist encoding'], Http::STATUS_BAD_REQUEST);
 			}
-			if ($decodedAlbum === false || !mb_check_encoding($decodedAlbum, 'UTF-8')) {
+			if ($decodedAlbum === false) {
 				return new JSONResponse(['message' => 'Invalid album encoding'], Http::STATUS_BAD_REQUEST);
 			}
 
@@ -268,9 +269,9 @@ class MusicController extends OCSController {
 			}
 
 			$this->logger->info('Getting artist by ID', ['id' => $id, 'user' => $user->getUID()]);
-			$decoded = base64_decode($id, true);
+			$decoded = PathSlug::decode($id);
 
-			if ($decoded === false || !mb_check_encoding($decoded, 'UTF-8')) {
+			if ($decoded === false) {
 				$this->logger->warning('Invalid artist ID encoding', ['id' => $id]);
 				return new JSONResponse(['message' => 'Invalid artist ID encoding'], Http::STATUS_BAD_REQUEST);
 			}
