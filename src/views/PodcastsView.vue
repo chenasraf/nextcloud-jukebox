@@ -55,6 +55,10 @@
               </template>
               {{ t('jukebox', 'Add') }}
             </NcButton>
+            <NcButton variant="tertiary" :disabled="refreshQueued" @click="refreshAll">
+              <template #icon><Refresh :size="20" /></template>
+              {{ t('jukebox', 'Refresh all') }}
+            </NcButton>
           </h4>
           <div class="podcast-sub-list">
             <PodcastSubscriptionCardItem
@@ -146,7 +150,7 @@
   import type { PodcastSubscription, PodcastEpisode } from '@/models/media'
   import { useGoToPodcast } from '@/utils/routing'
   import playback, { podcastEpisodeToPlayable } from '@/composables/usePlayback'
-  import { showConfirmation, showError } from '@nextcloud/dialogs'
+  import { showConfirmation, showError, showSuccess } from '@nextcloud/dialogs'
   import { t } from '@nextcloud/l10n'
 
   export default defineComponent({
@@ -287,6 +291,24 @@
         }
       }
 
+      // Runs in the background: one check of every feed, which can take a while
+      const refreshQueued = ref(false)
+      const refreshAll = async () => {
+        try {
+          await axios.post('/podcasts/refresh')
+          refreshQueued.value = true
+          showSuccess(
+            t(
+              'jukebox',
+              'Checking your podcasts for new episodes. They show up here within a few minutes.',
+            ),
+          )
+        } catch (err) {
+          console.error('Failed to queue the podcast refresh:', err)
+          showError(t('jukebox', 'Couldn’t start checking for new episodes'))
+        }
+      }
+
       const playEpisode = (episode: PodcastEpisode) => {
         playback.overwriteQueue([podcastEpisodeToPlayable(episode)], 0)
       }
@@ -311,6 +333,8 @@
         removeSubscription,
         openSubscription,
         playEpisode,
+        refreshAll,
+        refreshQueued,
         markPlayed,
         t,
       }

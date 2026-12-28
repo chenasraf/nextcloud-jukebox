@@ -51,7 +51,7 @@ class PodcastRefresherTest extends TestCase {
 
 	public function testAChangedFeedIsStoredWithItsValidators(): void {
 		$sub = $this->sub(1, 'alice');
-		$this->fetcher->expects($this->once())->method('fetch')->with(self::FEED, null, null)
+		$this->fetcher->expects($this->once())->method('fetch')->with(self::FEED, null, null, null)
 			->willReturn(new FeedFetchResult(true, '<rss/>', '"v2"', 'Mon, 28 Dec 2026 10:00:00 GMT'));
 		// The parser's list itself: a shape mismatch fails here instead of hiding in a log line
 		$this->writer->expects($this->once())->method('storeEpisodes')->with('alice', $sub, self::EPISODES);
@@ -65,7 +65,7 @@ class PodcastRefresherTest extends TestCase {
 
 	public function testAnUnchangedFeedIsAskedConditionallyAndLeavesEpisodesAlone(): void {
 		$sub = $this->sub(1, 'alice', lastFetched: self::NOW - 7200, etag: '"v1"', modified: 'Sun, 27 Dec 2026 10:00:00 GMT');
-		$this->fetcher->expects($this->once())->method('fetch')->with(self::FEED, '"v1"', 'Sun, 27 Dec 2026 10:00:00 GMT')
+		$this->fetcher->expects($this->once())->method('fetch')->with(self::FEED, '"v1"', 'Sun, 27 Dec 2026 10:00:00 GMT', null)
 			->willReturn(new FeedFetchResult(false, null, '"v1"', 'Sun, 27 Dec 2026 10:00:00 GMT'));
 		$this->writer->expects($this->never())->method('storeEpisodes');
 

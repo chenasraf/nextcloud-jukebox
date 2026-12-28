@@ -26,7 +26,7 @@ class PodcastFeedFetcher {
 	 * @param string|null $lastModified The Last-Modified from the last download
 	 * @throws \Throwable When the feed can't be downloaded
 	 */
-	public function fetch(string $url, ?string $etag = null, ?string $lastModified = null): FeedFetchResult {
+	public function fetch(string $url, ?string $etag = null, ?string $lastModified = null, ?int $timeout = null): FeedFetchResult {
 		$headers = ['Accept' => 'application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.8'];
 		if ($etag !== null && $etag !== '') {
 			$headers['If-None-Match'] = $etag;
@@ -37,7 +37,7 @@ class PodcastFeedFetcher {
 
 		$response = $this->clientService->newClient()->get($url, [
 			'headers' => $headers,
-			'timeout' => self::TIMEOUT_SECONDS,
+			'timeout' => $timeout ?? self::TIMEOUT_SECONDS,
 		]);
 
 		if ($response->getStatusCode() === 304) {

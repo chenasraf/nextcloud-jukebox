@@ -7,7 +7,7 @@ declare(strict_types=1);
 
 namespace OCA\Jukebox\Controller;
 
-use OCA\Jukebox\Cron\FetchPodcastEpisodesTask;
+use OCA\Jukebox\Cron\RefreshPodcastsJob;
 use OCA\Jukebox\Db\PodcastEpisode;
 use OCA\Jukebox\Db\PodcastEpisodeMapper;
 use OCA\Jukebox\Db\PodcastEpisodePlay;
@@ -20,6 +20,7 @@ use OCA\Jukebox\ResponseDefinitions;
 use OCA\Jukebox\Service\GpodderSyncService;
 use OCA\Jukebox\Service\NextEpisodePicker;
 use OCA\Jukebox\Service\PodcastFeedParserService;
+use OCA\Jukebox\Service\PodcastRefresher;
 use OCA\Jukebox\Service\SettingsService;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
@@ -47,6 +48,9 @@ use Psr\Log\LoggerInterface;
  * @psalm-api The router calls the actions, so psalm sees no caller for them or the code they reach
  */
 class PodcastController extends OCSController {
+	/** Seconds subscribing waits for the feed before leaving it to a queued check */
+	private const SUBSCRIBE_FETCH_TIMEOUT = 8;
+
 	public function __construct(
 		string $appName,
 		IRequest $request,
@@ -64,6 +68,7 @@ class PodcastController extends OCSController {
 		private IURLGenerator $urlGenerator,
 		private GpodderSyncService $gpodderSync,
 		private IDBConnection $db,
+		private PodcastRefresher $refresher,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -160,7 +165,11 @@ class PodcastController extends OCSController {
 		$this->subMapper->insert($subscription);
 		$this->sendToGpodder($subscription);
 		$this->logger->info('Podcast subscription created', ['url' => $url, 'userId' => $userId]);
-		$this->jobList->add(FetchPodcastEpisodesTask::class, ['userId' => $userId, 'subscriptionId' => $subscription->getId()]);
+		// Fetched now so the new podcast isn't empty; a slow feed is left to a queued check
+		$this->refresher->refresh([$subscription], force: true, timeout: self::SUBSCRIBE_FETCH_TIMEOUT);
+		if ($subscription->getLastFetchedAt() === null || $subscription->getLastFetchError() !== null) {
+			$this->jobList->add(RefreshPodcastsJob::class, ['userId' => $userId, 'subscriptionId' => $subscription->getId()]);
+		}
 		return new JSONResponse(['subscription' => $this->subscriptionJson($subscription)], Http::STATUS_CREATED);
 	}
 
@@ -393,7 +402,16 @@ class PodcastController extends OCSController {
 			return new JSONResponse(['error' => 'Subscription not found'], Http::STATUS_NOT_FOUND);
 		}
 
-		$episodes = $this->epMapper->findBySubscription($user->getUID(), $id);
+		return new JSONResponse(['episodes' => $this->episodesJson($user->getUID(), $sub)], Http::STATUS_OK);
+	}
+
+	/**
+	 * A podcast's episodes as the API returns them, in its episode order
+	 *
+	 * @return list<JukeboxPodcastEpisode>
+	 */
+	private function episodesJson(string $userId, PodcastSubscription $sub): array {
+		$episodes = $this->epMapper->findBySubscription($userId, $sub->getId());
 
 		$direction = $sub->getEpisodeOrder() === PodcastSubscription::ORDER_OLDEST ? 1 : -1;
 		usort($episodes, fn (PodcastEpisode $a, PodcastEpisode $b)
@@ -402,16 +420,69 @@ class PodcastController extends OCSController {
 
 		$cover = $this->coverUrl($sub);
 		$plays = $this->playMapper->findLatestPlays(
-			$user->getUID(),
+			$userId,
 			array_values(array_map(fn (PodcastEpisode $ep) => (string)$ep->getGuid(), $episodes)),
 		);
-		$played = function (PodcastEpisode $ep) use ($plays): bool {
+		return array_values(array_map(function (PodcastEpisode $ep) use ($cover, $plays): array {
 			$play = $plays[(string)$ep->getGuid()] ?? null;
-			return $play !== null && $this->nextEpisodePicker->isFinished($ep, $play);
-		};
+			$played = $play !== null && $this->nextEpisodePicker->isFinished($ep, $play);
+			return $this->episodeJson($ep, $cover, $played, $play);
+		}, $episodes));
+	}
+
+	/**
+	 * Check a podcast's feed for new episodes now
+	 *
+	 * Skips the feed's hourly interval, but not a one-minute floor between
+	 * checks. A feed that can't be read is reported in `last_fetch_error`, and
+	 * the episodes already stored are returned.
+	 *
+	 * @param int $id the subscription ID
+	 * @return JSONResponse<Http::STATUS_OK, array{subscription: JukeboxPodcastSubscription, episodes: list<JukeboxPodcastEpisode>}, array{}>
+	 *                                                                                                                                        |JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
+	 *
+	 * 200: Checked (or checked within the last minute); the current state
+	 * 401: Not signed in
+	 * 404: No such subscription for this user
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/podcasts/subscriptions/{id}/refresh')]
+	public function refreshSubscription(int $id): JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			$sub = $this->subMapper->find($user->getUID(), $id);
+		} catch (\OCP\AppFramework\Db\DoesNotExistException) {
+			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+
+		$this->refresher->refresh([$sub], force: true);
 		return new JSONResponse([
-			'episodes' => array_values(array_map(fn (PodcastEpisode $ep) => $this->episodeJson($ep, $cover, $played($ep), $plays[(string)$ep->getGuid()] ?? null), $episodes)),
-		], Http::STATUS_OK);
+			'subscription' => $this->subscriptionJson($sub),
+			'episodes' => $this->episodesJson($user->getUID(), $sub),
+		]);
+	}
+
+	/**
+	 * Check all of the user's podcasts for new episodes, in the background
+	 *
+	 * @return JSONResponse<Http::STATUS_ACCEPTED, array{queued: true}, array{}>
+	 *                                                                           |JSONResponse<Http::STATUS_UNAUTHORIZED, array{error: string}, array{}>
+	 *
+	 * 202: The check is queued and runs with the next background jobs
+	 * 401: Not signed in
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/podcasts/refresh')]
+	public function refreshAll(): JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
+		}
+		$this->jobList->add(RefreshPodcastsJob::class, ['userId' => $user->getUID()]);
+		return new JSONResponse(['queued' => true], Http::STATUS_ACCEPTED);
 	}
 
 	/**

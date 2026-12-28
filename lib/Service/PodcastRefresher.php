@@ -38,9 +38,10 @@ class PodcastRefresher {
 	/**
 	 * @param list<PodcastSubscription> $subscriptions
 	 * @param bool $force Check even within the interval (still not within MIN_INTERVAL_SECONDS)
+	 * @param int|null $timeout Seconds to wait for each feed; the fetcher's default when null
 	 * @return int Feeds downloaded or checked
 	 */
-	public function refresh(array $subscriptions, bool $force = false): int {
+	public function refresh(array $subscriptions, bool $force = false, ?int $timeout = null): int {
 		$byUrl = [];
 		foreach ($subscriptions as $sub) {
 			$url = (string)$sub->getUrl();
@@ -58,7 +59,7 @@ class PodcastRefresher {
 			if ($now - $lastChecked < $minGap) {
 				continue;
 			}
-			$this->refreshFeed($url, $group, $now);
+			$this->refreshFeed($url, $group, $now, $timeout);
 			$checked++;
 		}
 		return $checked;
@@ -67,7 +68,7 @@ class PodcastRefresher {
 	/**
 	 * @param non-empty-list<PodcastSubscription> $group Every subscription to this feed
 	 */
-	private function refreshFeed(string $url, array $group, int $now): void {
+	private function refreshFeed(string $url, array $group, int $now, ?int $timeout): void {
 		// Ask "changed since?" only when every subscriber has the same copy
 		$etags = array_unique(array_map(fn (PodcastSubscription $s) => $s->getEtag() ?? '', $group));
 		$modified = array_unique(array_map(fn (PodcastSubscription $s) => $s->getLastModified() ?? '', $group));
@@ -78,6 +79,7 @@ class PodcastRefresher {
 				$url,
 				$sameCopy ? ($group[0]->getEtag()) : null,
 				$sameCopy ? ($group[0]->getLastModified()) : null,
+				$timeout,
 			);
 			$episodes = $result->changed ? $this->parser->parseEpisodesFromXml((string)$result->body) : null;
 		} catch (\Throwable $e) {

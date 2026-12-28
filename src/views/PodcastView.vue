@@ -17,8 +17,40 @@
         <h2>{{ podcast.title }}</h2>
         <p v-if="podcast.author">By {{ podcast.author }}</p>
         <p v-if="podcast.description" class="description">{{ htmlToText(podcast.description) }}</p>
+        <div class="freshness">
+          <span class="muted">
+            {{
+              podcast.last_fetched_at
+                ? t(
+                    'jukebox',
+                    'Updated {when}',
+                    { when: formatRelativeTime(podcast.last_fetched_at) },
+                    { escape: false },
+                  )
+                : t('jukebox', 'Not checked for episodes yet')
+            }}
+          </span>
+          <NcButton variant="tertiary" :disabled="refreshing" @click="refresh">
+            <template #icon>
+              <NcLoadingIcon v-if="refreshing" :size="20" />
+              <Refresh v-else :size="20" />
+            </template>
+            {{ t('jukebox', 'Refresh') }}
+          </NcButton>
+        </div>
       </div>
     </div>
+
+    <NcNoteCard v-if="podcast?.last_fetch_error" type="warning">
+      {{
+        t(
+          'jukebox',
+          'The feed couldn’t be checked: {error}',
+          { error: podcast.last_fetch_error },
+          { escape: false },
+        )
+      }}
+    </NcNoteCard>
 
     <div v-if="podcast" class="episode-order">
       <NcCheckboxRadioSwitch
@@ -66,7 +98,7 @@
 </template>
 
 <script lang="ts">
-  import { computed, defineComponent } from 'vue'
+  import { computed, defineComponent, ref } from 'vue'
   import { useLoader } from '@/composables/useLoader'
   import { usePodcastCache } from '@/composables/usePodcastCache'
   import { useRoute } from 'vue-router'
@@ -79,12 +111,14 @@
   import NcButton from '@nextcloud/vue/components/NcButton'
   import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
   import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+  import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
   import Refresh from '@icons/Refresh.vue'
   import PodcastEpisodeListItem from '@/components/media/PodcastEpisodeListItem.vue'
   import Podcast from '@icons/Podcast.vue'
   import playback, { podcastEpisodeToPlayable } from '@/composables/usePlayback'
   import type { EpisodeOrder, PodcastSubscription, PodcastEpisode } from '@/models/media'
   import { htmlToText } from '@/utils/text'
+  import { formatRelativeTime } from '@/utils/time'
 
   const byDate = (order: EpisodeOrder) => (a: PodcastEpisode, b: PodcastEpisode) => {
     const diff = new Date(a.pub_date || 0).getTime() - new Date(b.pub_date || 0).getTime()
@@ -94,6 +128,7 @@
   export default defineComponent({
     name: 'PodcastView',
     components: {
+      NcLoadingIcon,
       LoadingPlaceholder,
       NcButton,
       NcNoteCard,
@@ -166,6 +201,21 @@
         }
       }
 
+      const refreshing = ref(false)
+      const refresh = async () => {
+        refreshing.value = true
+        try {
+          const res = await axios.post(`/podcasts/subscriptions/${podcastId}/refresh`)
+          podcast.value = res.data.subscription
+          episodes.value = res.data.episodes
+        } catch (err) {
+          console.error('Failed to refresh podcast:', err)
+          showError(t('jukebox', 'Couldn’t check for new episodes'))
+        } finally {
+          refreshing.value = false
+        }
+      }
+
       const markPlayed = async (episode: PodcastEpisode, played: boolean, upToHere: boolean) => {
         try {
           const res = await axios.post(`/podcasts/episodes/${episode.id}/played`, {
@@ -203,6 +253,9 @@
         setOrder,
         handlePlay,
         markPlayed,
+        refresh,
+        refreshing,
+        formatRelativeTime,
         htmlToText,
         t,
       }
@@ -211,6 +264,17 @@
 </script>
 
 <style scoped lang="scss">
+  .freshness {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.25em;
+  }
+
+  .muted {
+    color: var(--color-text-maxcontrast);
+  }
+
   .episode-order {
     display: flex;
     margin-bottom: 1em;
