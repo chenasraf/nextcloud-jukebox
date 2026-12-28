@@ -215,10 +215,20 @@
 
   .new-playlist {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-end;
     gap: 0.5rem;
-    max-width: 30rem;
     margin-bottom: 1rem;
+
+    // The name field takes what's left; buttons keep their labels whole
+    > :first-child {
+      flex: 0 1 18rem;
+      min-width: 12rem;
+    }
+
+    :deep(.button-vue) {
+      flex-shrink: 0;
+    }
   }
 
   .playlist-list {
