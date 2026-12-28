@@ -30,11 +30,11 @@
         </template>
       </dl>
 
-      <div v-if="filesUrl || pageLink" class="info-actions">
+      <div v-if="filesLink || pageLink" class="info-actions">
         <NcButton v-if="pageLink" variant="secondary" :to="pageLink.to">
           {{ pageLink.label }}
         </NcButton>
-        <NcButton v-if="filesUrl" variant="tertiary" :href="filesUrl">
+        <NcButton v-if="filesLink" variant="tertiary" :href="filesLink">
           <template #icon><FolderOpenOutline :size="20" /></template>
           {{ t('jukebox', 'Open in Files') }}
         </NcButton>
@@ -90,7 +90,7 @@
 
 <script lang="ts">
   import { computed, defineComponent, ref, watch } from 'vue'
-  import { generateUrl } from '@nextcloud/router'
+  import { filesUrl } from '@/utils/files'
   import { n, t } from '@nextcloud/l10n'
   import NcButton from '@nextcloud/vue/components/NcButton'
   import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
@@ -146,16 +146,6 @@
     return candidates.filter(
       (r): r is Row => typeof r === 'object' && r !== null && (r as Row).value !== '',
     )
-  }
-
-  /** The Files app, opened on the folder holding a file of the user's storage */
-  function folderInFiles(path: unknown): string | null {
-    const full = text(path)
-    if (!full) return null
-    // Stored as /<user>/files/<path in their storage>
-    const inStorage = full.replace(/^\/[^/]+\/files(?=\/)/, '')
-    const folder = inStorage.slice(0, inStorage.lastIndexOf('/')) || '/'
-    return generateUrl('/apps/files/') + '?dir=' + encodeURIComponent(folder)
   }
 
   export default defineComponent({
@@ -437,9 +427,9 @@
         return []
       })
 
-      const filesUrl = computed(() => {
+      const filesLink = computed(() => {
         const item = media.value
-        return item?.type === 'track' || item?.type === 'video' ? folderInFiles(item.path) : null
+        return item?.type === 'track' || item?.type === 'video' ? filesUrl(item.path) : null
       })
 
       const pageLink = computed(() => {
@@ -499,7 +489,7 @@
         heading,
         subheading,
         rows,
-        filesUrl,
+        filesLink,
         pageLink,
         album,
         artist,

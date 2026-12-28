@@ -19,6 +19,10 @@
           <p v-if="album.year">Released: {{ album.year }}</p>
           <p v-if="album.genre">Genre: {{ album.genre }}</p>
         </div>
+        <NcButton v-if="albumFolder" variant="tertiary" :href="albumFolder">
+          <template #icon><FolderOpenOutline :size="20" /></template>
+          {{ t('jukebox', 'Open in Files') }}
+        </NcButton>
       </div>
     </div>
 
@@ -46,6 +50,8 @@
   import { axios } from '@/axios'
   import type { Album, Track } from '@/models/media'
   import { useGoToArtist } from '@/utils/routing'
+  import { filesUrl } from '@/utils/files'
+  import FolderOpenOutline from '@icons/FolderOpenOutline.vue'
 
   import Page from '@/components/Page.vue'
   import TrackListItem from '@/components/media/TrackListItem.vue'
@@ -55,7 +61,7 @@
 
   export default defineComponent({
     name: 'AlbumView',
-    components: { Page, TrackListItem, Music, NcButton },
+    components: { Page, TrackListItem, Music, NcButton, FolderOpenOutline },
     setup() {
       const route = useRoute()
       const album = ref<Album | null>(null)
@@ -95,10 +101,13 @@
       })
 
       const goToArtist = useGoToArtist()
+      // The folder of the album's first track; albums usually sit in one folder
+      const albumFolder = computed(() => filesUrl(album.value?.tracks[0]?.path))
 
       return {
         goToArtist,
         album,
+        albumFolder,
         discs,
         loader,
         errorMessage,

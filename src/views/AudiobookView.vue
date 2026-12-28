@@ -63,6 +63,13 @@
             <template #icon><Play :size="20" /></template>
             {{ state.kind === 'finished' ? t('jukebox', 'Listen again') : t('jukebox', 'Play') }}
           </NcButton>
+          <NcButton
+            v-if="filesUrl(details.book.folderPath, true)"
+            variant="tertiary"
+            :href="filesUrl(details.book.folderPath, true) ?? undefined">
+            <template #icon><FolderOpenOutline :size="20" /></template>
+            {{ t('jukebox', 'Open in Files') }}
+          </NcButton>
         </div>
       </div>
 
@@ -145,6 +152,8 @@
   import NcTextField from '@nextcloud/vue/components/NcTextField'
   import Bookmark from '@icons/Bookmark.vue'
   import BookmarkPlus from '@icons/BookmarkPlus.vue'
+  import FolderOpenOutline from '@icons/FolderOpenOutline.vue'
+  import { filesUrl } from '@/utils/files'
   import Delete from '@icons/Delete.vue'
   import {
     audiobookCoverUrl,
@@ -171,6 +180,7 @@
       Bookmark,
       BookmarkPlus,
       Delete,
+      FolderOpenOutline,
     },
     setup() {
       const route = useRoute()
@@ -313,6 +323,7 @@
         playChapter,
         resume,
         jumpTo,
+        filesUrl,
         bookmarks,
         here,
         addingBookmark,

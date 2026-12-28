@@ -455,6 +455,7 @@ class AudiobookController extends OCSController {
 			'duration' => $book->getDuration(),
 			'hasCover' => $book->getCover() !== null && $book->getCover() !== '',
 			'progressMs' => $progressMs,
+			'folderPath' => $book->getFolderPath(),
 		];
 	}
 }

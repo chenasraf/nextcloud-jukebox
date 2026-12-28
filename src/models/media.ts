@@ -148,6 +148,8 @@ export interface AudiobookSummary {
   hasCover: boolean
   /** How far into the book the listener is, or null if never started */
   progressMs: number | null
+  /** The book's folder in the listener's storage */
+  folderPath: string
 }
 
 export interface AudiobookBookmark {

@@ -20,6 +20,7 @@ namespace OCA\Jukebox;
  *   duration: int,
  *   hasCover: bool,
  *   progressMs: ?int,
+ *   folderPath: string,
  * }
  *
  * @psalm-type JukeboxBookmark = array{

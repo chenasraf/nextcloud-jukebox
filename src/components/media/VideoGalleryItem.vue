@@ -54,6 +54,14 @@
 
           {{ t('jukebox', 'Add to playlist…') }}
         </NcActionButton>
+
+        <NcActionLink v-if="filesUrl(video.path)" :href="filesUrl(video.path) ?? undefined">
+          <template #icon>
+            <FolderOpenOutline :size="20" />
+          </template>
+
+          {{ t('jukebox', 'Open in Files') }}
+        </NcActionLink>
       </NcActions>
     </div>
     <div class="metadata">
@@ -75,6 +83,9 @@
 </template>
 
 <script lang="ts">
+  import NcActionLink from '@nextcloud/vue/components/NcActionLink'
+  import FolderOpenOutline from '@icons/FolderOpenOutline.vue'
+  import { filesUrl } from '@/utils/files'
   import PlaylistStar from '@icons/PlaylistStar.vue'
   import { useAddToPlaylist } from '@/composables/useAddToPlaylist'
   import { computed, defineComponent, ref, type PropType } from 'vue'
@@ -108,6 +119,8 @@
       },
     },
     components: {
+      NcActionLink,
+      FolderOpenOutline,
       PlaylistStar,
       VideoIcon,
       NcActions,
@@ -154,6 +167,7 @@
 
       return {
         addToPlaylist: useAddToPlaylist().addToPlaylist,
+        filesUrl,
         t,
         watched,
         posterFailed,
