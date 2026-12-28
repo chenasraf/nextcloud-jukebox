@@ -120,6 +120,21 @@ class PodcastEpisodeMapper extends QBMapper {
 		return array_values($this->findEntities($qb));
 	}
 
+	/**
+	 * The podcast's episode with this GUID. Scoped to the podcast: GUIDs are
+	 * only unique within a feed, and two feeds may reuse one.
+	 */
+	public function findInSubscriptionByGuid(string $userId, int $subscriptionId, string $guid): ?PodcastEpisode {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->eq('subscription_id', $qb->createNamedParameter($subscriptionId, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('guid', $qb->createNamedParameter($guid)))
+			->setMaxResults(1);
+		$episodes = $this->findEntities($qb);
+		return $episodes[0] ?? null;
+	}
+
 	public function hasEpisodes(string $userId, int $subscriptionId): bool {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('id')->from($this->getTableName())

@@ -44,17 +44,8 @@ class PodcastEpisodeWriterService {
 				continue;
 			}
 
-			/** @var PodcastEpisode $existing */
-			$ep = new PodcastEpisode();
-			/** @var PodcastEpisode|null $existing */
-			$existing = null;
-
-			try {
-				$existing = $this->epMapper->findByGuid($userId, (string)$data['guid']);
-				$ep = $existing;
-			} catch (\OCP\AppFramework\Db\DoesNotExistException $e) {
-				//
-			}
+			$existing = $this->epMapper->findInSubscriptionByGuid($userId, $sub->getId(), (string)$data['guid']);
+			$ep = $existing ?? new PodcastEpisode();
 
 			$this->logger->debug('Processing episode', [
 				'guid' => $data['guid'],
