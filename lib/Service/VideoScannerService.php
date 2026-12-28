@@ -63,20 +63,29 @@ class VideoScannerService {
 		// whole transaction, and every file after it would fail too.
 		try {
 			$userFolder = $this->rootFolder->getUserFolder($uid);
-
 			$relativePath = $this->appConfig->getValueString(Application::APP_ID, 'videos_folder_path_' . $uid, 'Videos');
 
-			/** @var Folder $videoFolder */
-			$videoFolder = $userFolder->get($relativePath);
+			try {
+				$videoFolder = $userFolder->get($relativePath);
+			} catch (NotFoundException) {
+				$videoFolder = null;
+			}
 			if (!($videoFolder instanceof Folder)) {
-				$this->logger->warning("Configured video path '$relativePath' for user $uid is not a folder.");
+				// The library mirrors the folder, so no folder means no videos
+				$this->logger->warning("Video folder '$relativePath' for user $uid does not exist or is not a folder.");
+				$this->videoMapper->deleteMissing($uid, []);
 				return;
 			}
 
 			$this->logger->info("Starting video scan for user '$uid' in folder '$relativePath'");
-			$this->traverseFolder($videoFolder, $uid);
-		} catch (NotFoundException $e) {
-			$this->logger->error("Could not find video folder for user $uid: " . $e->getMessage());
+			$seenPaths = [];
+			$this->traverseFolder($videoFolder, $uid, $seenPaths);
+
+			// Only prune after a complete walk: an aborted scan must not drop videos it never reached
+			$removed = $this->videoMapper->deleteMissing($uid, $seenPaths);
+			if ($removed > 0) {
+				$this->logger->info("Removed $removed videos whose files are gone for user '$uid'");
+			}
 		} catch (\Throwable $e) {
 			$this->logger->error('Scan failed: ' . $e->getMessage());
 		}
@@ -89,7 +98,10 @@ class VideoScannerService {
 	 * @param string $uid
 	 * @return void
 	 */
-	private function traverseFolder(Folder $folder, string $uid): void {
+	/**
+	 * @param list<string> $seenPaths Collects the path of every video file found
+	 */
+	private function traverseFolder(Folder $folder, string $uid, array &$seenPaths): void {
 		$this->logger->info('Scanning folder: ' . $folder->getPath());
 
 		foreach ($folder->getDirectoryListing() as $node) {
@@ -97,10 +109,11 @@ class VideoScannerService {
 				$mimeType = $node->getMimeType();
 				if (str_starts_with($mimeType, 'video/')) {
 					$this->logger->info('Found video file: ' . $node->getPath() . " (MIME: $mimeType)");
+					$seenPaths[] = $node->getPath();
 					$this->processVideoFile($node, $uid);
 				}
 			} elseif ($node instanceof Folder) {
-				$this->traverseFolder($node, $uid);
+				$this->traverseFolder($node, $uid, $seenPaths);
 			}
 		}
 	}

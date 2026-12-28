@@ -6,6 +6,7 @@ namespace OCA\Jukebox\Tests\Integration\Db;
 
 use OCA\Jukebox\Db\Track;
 use OCA\Jukebox\Db\TrackMapper;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\Server;
 use PHPUnit\Framework\TestCase;
@@ -16,6 +17,7 @@ use PHPUnit\Framework\TestCase;
  */
 class TrackMapperTest extends TestCase {
 	private const USER = 'jukebox-test-user';
+	private const OTHER_USER = 'jukebox-test-other';
 
 	/** JPEG header bytes: invalid UTF-8, which a text-typed parameter rejects on PostgreSQL */
 	private const ART = "\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xd9";
@@ -65,6 +67,51 @@ class TrackMapperTest extends TestCase {
 		$this->assertSame('data:image/jpeg;base64,' . base64_encode(self::ART), $artists[0]['cover']);
 	}
 
+	public function testDeleteMissingRemovesOnlyUnseenTracks(): void {
+		$kept = $this->mapper->insert($this->track('/' . self::USER . '/files/Music/kept.mp3'));
+		$this->mapper->insert($this->track('/' . self::USER . '/files/Music/deleted.mp3'));
+
+		$removed = $this->mapper->deleteMissing(self::USER, [$kept->getPath()]);
+
+		$this->assertSame(1, $removed);
+		$paths = array_map(fn (Track $t) => $t->getPath(), $this->mapper->findByUserId(self::USER));
+		$this->assertSame([$kept->getPath()], $paths);
+	}
+
+	public function testDeleteMissingWithNothingSeenEmptiesTheLibrary(): void {
+		$this->mapper->insert($this->track('/' . self::USER . '/files/Music/a.mp3'));
+		$this->mapper->insert($this->track('/' . self::USER . '/files/Music/b.mp3'));
+
+		$this->assertSame(2, $this->mapper->deleteMissing(self::USER, []));
+		$this->assertSame([], $this->mapper->findByUserId(self::USER));
+	}
+
+	public function testDeleteMissingLeavesOtherUsersAlone(): void {
+		$other = $this->track('/' . self::OTHER_USER . '/files/Music/a.mp3');
+		$other->setUserId(self::OTHER_USER);
+		$this->mapper->insert($other);
+
+		$this->mapper->deleteMissing(self::USER, []);
+
+		$this->assertCount(1, $this->mapper->findByUserId(self::OTHER_USER));
+	}
+
+	public function testDeleteMissingHandlesMoreRowsThanOneQueryChunk(): void {
+		$seen = [];
+		for ($i = 0; $i < 1100; $i++) {
+			$path = '/' . self::USER . "/files/Music/$i.mp3";
+			$track = $this->track($path);
+			$track->setAlbumArt(null);
+			$this->mapper->insert($track);
+			if ($i % 2 === 0) {
+				$seen[] = $path;
+			}
+		}
+
+		$this->assertSame(550, $this->mapper->deleteMissing(self::USER, $seen));
+		$this->assertCount(550, $this->mapper->findByUserId(self::USER));
+	}
+
 	private function track(string $path): Track {
 		$track = new Track();
 		$track->setUserId(self::USER);
@@ -81,7 +128,7 @@ class TrackMapperTest extends TestCase {
 	private function deleteTestRows(): void {
 		$qb = Server::get(IDBConnection::class)->getQueryBuilder();
 		$qb->delete('jukebox_music')
-			->where($qb->expr()->eq('user_id', $qb->createNamedParameter(self::USER)))
+			->where($qb->expr()->in('user_id', $qb->createNamedParameter([self::USER, self::OTHER_USER], IQueryBuilder::PARAM_STR_ARRAY)))
 			->executeStatement();
 	}
 }

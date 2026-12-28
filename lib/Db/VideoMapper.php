@@ -18,6 +18,8 @@ use Psr\Log\LoggerInterface;
  * @template-extends QBMapper<Video>
  */
 class VideoMapper extends QBMapper {
+	use DeletesMissingPaths;
+
 	public function __construct(
 		IDBConnection $db,
 		private LoggerInterface $logger,

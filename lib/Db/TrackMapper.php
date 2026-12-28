@@ -17,6 +17,8 @@ use Psr\Log\LoggerInterface;
  * @template-extends QBMapper<Track>
  */
 class TrackMapper extends QBMapper {
+	use DeletesMissingPaths;
+
 	public function __construct(
 		IDBConnection $db,
 		private LoggerInterface $logger,

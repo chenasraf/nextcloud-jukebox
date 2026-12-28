@@ -63,20 +63,29 @@ class MusicScannerService {
 		// whole transaction, and every file after it would fail too.
 		try {
 			$userFolder = $this->rootFolder->getUserFolder($uid);
-
 			$relativePath = $this->appConfig->getValueString(Application::APP_ID, 'music_folder_path_' . $uid, 'Music');
 
-			/** @var Folder $musicFolder */
-			$musicFolder = $userFolder->get($relativePath);
+			try {
+				$musicFolder = $userFolder->get($relativePath);
+			} catch (NotFoundException) {
+				$musicFolder = null;
+			}
 			if (!($musicFolder instanceof Folder)) {
-				$this->logger->warning("Configured music path '$relativePath' for user $uid is not a folder.");
+				// The library mirrors the folder, so no folder means no tracks
+				$this->logger->warning("Music folder '$relativePath' for user $uid does not exist or is not a folder.");
+				$this->musicMapper->deleteMissing($uid, []);
 				return;
 			}
 
 			$this->logger->info("Starting music scan for user '$uid' in folder '$relativePath'");
-			$this->traverseFolder($musicFolder, $uid);
-		} catch (NotFoundException $e) {
-			$this->logger->error("Could not find music folder for user $uid: " . $e->getMessage());
+			$seenPaths = [];
+			$this->traverseFolder($musicFolder, $uid, $seenPaths);
+
+			// Only prune after a complete walk: an aborted scan must not drop tracks it never reached
+			$removed = $this->musicMapper->deleteMissing($uid, $seenPaths);
+			if ($removed > 0) {
+				$this->logger->info("Removed $removed tracks whose files are gone for user '$uid'");
+			}
 		} catch (\Throwable $e) {
 			$this->logger->error('Scan failed: ' . $e->getMessage());
 		}
@@ -89,7 +98,10 @@ class MusicScannerService {
 	 * @param string $uid
 	 * @return void
 	 */
-	private function traverseFolder(Folder $folder, string $uid): void {
+	/**
+	 * @param list<string> $seenPaths Collects the path of every audio file found
+	 */
+	private function traverseFolder(Folder $folder, string $uid, array &$seenPaths): void {
 		$this->logger->info('Scanning folder: ' . $folder->getPath());
 
 		foreach ($folder->getDirectoryListing() as $node) {
@@ -97,10 +109,11 @@ class MusicScannerService {
 				$mimeType = $node->getMimeType();
 				if (str_starts_with($mimeType, 'audio/')) {
 					$this->logger->info('Found audio file: ' . $node->getPath() . " (MIME: $mimeType)");
+					$seenPaths[] = $node->getPath();
 					$this->processAudioFile($node, $uid);
 				}
 			} elseif ($node instanceof Folder) {
-				$this->traverseFolder($node, $uid);
+				$this->traverseFolder($node, $uid, $seenPaths);
 			}
 		}
 	}
