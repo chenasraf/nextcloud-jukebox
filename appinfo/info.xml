@@ -23,6 +23,9 @@
 	<licence>agpl</licence>
 	<author mail="contact@casraf.dev" homepage="https://casraf.dev">Chen Asraf</author>
 	<namespace>Jukebox</namespace>
+	<types>
+		<dav/>
+	</types>
 
 	<documentation>
 		<user>https://github.com/chenasraf/nextcloud-jukebox/blob/master/README.md</user>
@@ -72,4 +75,10 @@
 			<order>6</order>
 		</navigation>
 	</navigations>
+
+	<sabre>
+		<collections>
+			<collection>OCA\Jukebox\Dav\PlaylistsCollection</collection>
+		</collections>
+	</sabre>
 </info>

@@ -52,6 +52,10 @@
         </template>
       </NcListItem>
     </ul>
+    <p v-if="playlists.length" class="dav-hint">
+      {{ t('jukebox', 'Other players can open these playlists from this WebDAV address:') }}
+      <code>{{ davAddress }}</code>
+    </p>
 
     <NcEmptyContent
       v-else
@@ -68,6 +72,7 @@
 </template>
 
 <script lang="ts">
+  import { generateRemoteUrl } from '@nextcloud/router'
   import { defineComponent, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import { n, t } from '@nextcloud/l10n'
@@ -174,7 +179,12 @@
         }
       }
 
+      // Read by other players with the user's Nextcloud login
+
+      const davAddress = generateRemoteUrl('dav/jukebox-playlists/')
+
       return {
+        davAddress,
         playlists,
         loader,
         newName,
@@ -193,6 +203,16 @@
 </script>
 
 <style scoped lang="scss">
+  .dav-hint {
+    margin-top: 1rem;
+    color: var(--color-text-maxcontrast);
+
+    code {
+      user-select: all;
+      word-break: break-all;
+    }
+  }
+
   .new-playlist {
     display: flex;
     align-items: flex-end;

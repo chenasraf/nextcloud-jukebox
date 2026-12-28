@@ -187,12 +187,8 @@ class PlaylistController extends OCSController {
 		if ($playlist === null) {
 			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
 		}
-		$rules = $this->rulesOf($playlist);
-		$items = $rules !== null
-			? $this->service->evaluate($userId, $rules)
-			: $this->service->resolve($userId, $this->items->findForPlaylist($id));
 		$file = PodcastDownloader::safeName($playlist->getName(), 'Playlist') . '.m3u8';
-		return new DataDownloadResponse(M3u::build($this->service->m3uEntries($userId, $items)), $file, 'audio/x-mpegurl');
+		return new DataDownloadResponse($this->service->m3uFor($userId, $playlist), $file, 'audio/x-mpegurl');
 	}
 
 	/**
@@ -216,10 +212,7 @@ class PlaylistController extends OCSController {
 		if ($playlist === null) {
 			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
 		}
-		$rules = $this->rulesOf($playlist);
-		$items = $rules !== null
-			? $this->service->evaluate($userId, $rules)
-			: $this->service->resolve($userId, $this->items->findForPlaylist($id));
+		$items = $this->service->itemsOf($userId, $playlist);
 		return new JSONResponse(['playlist' => $this->summary($playlist, count($items)), 'items' => $items]);
 	}
 
@@ -471,13 +464,7 @@ class PlaylistController extends OCSController {
 	 * @return SmartRules|null Null for a playlist of chosen items
 	 */
 	private function rulesOf(Playlist $playlist): ?array {
-		$json = $playlist->getRules();
-		if ($json === null) {
-			return null;
-		}
-		/** @var mixed $decoded */
-		$decoded = json_decode($json, true);
-		return SmartPlaylistRules::clean(is_array($decoded) ? $decoded : []);
+		return $this->service->rulesOf($playlist);
 	}
 
 	private static function cleanName(string $name): string {

@@ -120,3 +120,76 @@ interface IResult {
 
 	public function rowCount(): int;
 }
+
+/*
+ * Sabre ships with the server, not with `nextcloud/ocp`. Only what the app's
+ * WebDAV playlists use.
+ */
+
+namespace Sabre\DAV;
+
+interface INode {
+	/** @return string */
+	public function getName();
+	/** @return int|null */
+	public function getLastModified();
+}
+
+interface IFile extends INode {
+	/** @return string|resource|null */
+	public function get();
+	/** @return int|null */
+	public function getSize();
+	/** @return string|null */
+	public function getETag();
+	/** @return string|null */
+	public function getContentType();
+}
+
+interface ICollection extends INode {
+	/** @return INode[] */
+	public function getChildren();
+	/**
+	 * @param string $name
+	 * @return INode
+	 */
+	public function getChild($name);
+}
+
+abstract class Node implements INode {
+	/** @return int|null */
+	public function getLastModified() {
+	}
+}
+
+abstract class File extends Node implements IFile {
+	/** @return string|resource|null */
+	public function get() {
+	}
+	/** @return int|null */
+	public function getSize() {
+	}
+	/** @return string|null */
+	public function getETag() {
+	}
+	/** @return string|null */
+	public function getContentType() {
+	}
+}
+
+abstract class Collection extends Node implements ICollection {
+	/**
+	 * @param string $name
+	 * @return INode
+	 */
+	public function getChild($name) {
+	}
+}
+
+namespace Sabre\DAV\Exception;
+
+class Forbidden extends \Exception {
+}
+
+class NotFound extends \Exception {
+}

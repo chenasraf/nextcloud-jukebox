@@ -8,7 +8,9 @@ declare(strict_types=1);
 namespace OCA\Jukebox\Service;
 
 use OCA\Jukebox\AppInfo\Application;
+use OCA\Jukebox\Db\Playlist;
 use OCA\Jukebox\Db\PlaylistItem;
+use OCA\Jukebox\Db\PlaylistItemMapper;
 use OCA\Jukebox\Db\PodcastEpisode;
 use OCA\Jukebox\Db\PodcastEpisodePlayMapper;
 use OCA\Jukebox\Db\RadioStation;
@@ -29,6 +31,7 @@ class PlaylistService {
 		private IDBConnection $db,
 		private PodcastEpisodePlayMapper $plays,
 		private NextEpisodePicker $picker,
+		private PlaylistItemMapper $items,
 	) {
 	}
 
@@ -55,6 +58,53 @@ class PlaylistService {
 			}
 		}
 		return $resolved;
+	}
+
+	/**
+	 * A playlist's rules, or null for a playlist of chosen items
+	 *
+	 * @return SmartRules|null
+	 */
+	public function rulesOf(Playlist $playlist): ?array {
+		$json = $playlist->getRules();
+		if ($json === null) {
+			return null;
+		}
+		/** @var mixed $decoded */
+		$decoded = json_decode($json, true);
+		return SmartPlaylistRules::clean(is_array($decoded) ? $decoded : []);
+	}
+
+	/**
+	 * What a playlist holds now: its chosen items, or what its rules pick out
+	 *
+	 * @return list<array{itemId: int, type: string, media: array<string, mixed>}>
+	 */
+	public function itemsOf(string $userId, Playlist $playlist): array {
+		$rules = $this->rulesOf($playlist);
+		return $rules !== null
+			? $this->evaluate($userId, $rules)
+			: $this->resolve($userId, $this->items->findForPlaylist($playlist->getId()));
+	}
+
+	/**
+	 * A playlist as an M3U8 file
+	 *
+	 * @param string|null $filesBase Where the user's files are served, for a
+	 *                               playlist read away from them; without it,
+	 *                               files are given by their path in the user's storage
+	 */
+	public function m3uFor(string $userId, Playlist $playlist, ?string $filesBase = null): string {
+		$entries = $this->m3uEntries($userId, $this->itemsOf($userId, $playlist));
+		if ($filesBase !== null) {
+			foreach ($entries as &$entry) {
+				if (preg_match('#^[a-z][a-z0-9+.-]*://#i', $entry['location']) !== 1) {
+					$entry['location'] = $filesBase . implode('/', array_map('rawurlencode', explode('/', $entry['location'])));
+				}
+			}
+			unset($entry);
+		}
+		return M3u::build($entries);
 	}
 
 	/**
