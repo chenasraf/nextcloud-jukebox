@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace OCA\Jukebox\Service;
 
+use OCA\Jukebox\Db\PodcastEpisodeMapper;
 use OCA\Jukebox\Db\PodcastSubscription;
 use OCA\Jukebox\Db\PodcastSubscriptionMapper;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -32,6 +33,8 @@ class PodcastRefresher {
 		private PodcastSubscriptionMapper $subMapper,
 		private ITimeFactory $time,
 		private LoggerInterface $logger,
+		private PodcastEpisodeMapper $episodeMapper,
+		private PodcastNotifications $notifications,
 	) {
 	}
 
@@ -95,7 +98,13 @@ class PodcastRefresher {
 		foreach ($group as $sub) {
 			try {
 				if ($episodes !== null) {
-					$this->writer->storeEpisodes((string)$sub->getUserId(), $sub, $episodes);
+					// A podcast's first check fills in its back catalogue: nothing to announce
+					$announce = $sub->getLastFetchedAt() !== null && $this->episodeMapper->hasEpisodes((string)$sub->getUserId(), $sub->getId());
+					$added = [];
+					$this->writer->storeEpisodes((string)$sub->getUserId(), $sub, $episodes, $added);
+					if ($announce && $added !== null && $added !== []) {
+						$this->notifications->newEpisodes($sub, $added);
+					}
 					$sub->setEtag($result->etag);
 					$sub->setLastModified($result->lastModified);
 				}

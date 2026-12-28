@@ -3335,6 +3335,12 @@
                                         "nullable": true,
                                         "default": null,
                                         "description": "Seconds an episode starts at the first time it plays, up to 600"
+                                    },
+                                    "notifyNewEpisodes": {
+                                        "type": "boolean",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Send a notification when new episodes come out"
                                     }
                                 }
                             }

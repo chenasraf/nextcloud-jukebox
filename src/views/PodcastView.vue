@@ -104,6 +104,16 @@
       <div class="podcast-settings">
         <NcCheckboxRadioSwitch
           type="switch"
+          :model-value="podcast.notify_new_episodes"
+          @update:model-value="saveSetting({ notifyNewEpisodes: $event })">
+          {{ t('jukebox', 'Notify me of new episodes') }}
+        </NcCheckboxRadioSwitch>
+        <p class="hint">{{
+          t('jukebox', 'A Nextcloud notification when an episode comes out.')
+        }}</p>
+
+        <NcCheckboxRadioSwitch
+          type="switch"
           :model-value="podcast.auto_download"
           @update:model-value="saveSetting({ autoDownload: $event })">
           {{ t('jukebox', 'Download new episodes automatically') }}
@@ -317,6 +327,7 @@
       ]
       const saveSetting = async (change: {
         autoDownload?: boolean
+        notifyNewEpisodes?: boolean
         keepLatest?: number
         skipIntro?: number
       }) => {

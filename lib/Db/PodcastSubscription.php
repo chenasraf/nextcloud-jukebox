@@ -14,6 +14,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setKeepLatest(int $count)
  * @method int getSkipIntro()
  * @method void setSkipIntro(int $seconds)
+ * @method bool getNotifyNewEpisodes()
+ * @method void setNotifyNewEpisodes(bool $notify)
  * @method int|null getSubscriptionId()
  * @method void setSubscriptionId(?int $id)
  * @method string|null getTitle()
@@ -75,6 +77,8 @@ class PodcastSubscription extends Entity implements JsonSerializable {
 	protected int $keepLatest = 0;
 	/** Seconds into an episode it starts at, the first time it plays */
 	protected int $skipIntro = 0;
+	/** Tell the listener when new episodes come out */
+	protected bool $notifyNewEpisodes = true;
 
 	public function __construct() {
 		$this->addType('subscriptionId', 'integer');
@@ -95,6 +99,7 @@ class PodcastSubscription extends Entity implements JsonSerializable {
 		$this->addType('autoDownloadSince', 'integer');
 		$this->addType('keepLatest', 'integer');
 		$this->addType('skipIntro', 'integer');
+		$this->addType('notifyNewEpisodes', 'boolean');
 	}
 
 	public function jsonSerialize(): array {

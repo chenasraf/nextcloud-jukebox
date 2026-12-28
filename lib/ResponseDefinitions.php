@@ -61,6 +61,7 @@ namespace OCA\Jukebox;
  *   auto_download: bool,
  *   keep_latest: int,
  *   skip_intro: int,
+ *   notify_new_episodes: bool,
  * }
  *
  * @psalm-type JukeboxPodcastEpisode = array{

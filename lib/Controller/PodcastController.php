@@ -24,6 +24,7 @@ use OCA\Jukebox\Service\Opml;
 use OCA\Jukebox\Service\PodcastChapters;
 use OCA\Jukebox\Service\PodcastDownloader;
 use OCA\Jukebox\Service\PodcastFeedParserService;
+use OCA\Jukebox\Service\PodcastNotifications;
 use OCA\Jukebox\Service\PodcastRefresher;
 use OCA\Jukebox\Service\SettingsService;
 use OCP\AppFramework\Http;
@@ -82,6 +83,7 @@ class PodcastController extends OCSController {
 		private PodcastDownloader $downloader,
 		private PodcastChapters $chapters,
 		private IClientService $clientService,
+		private PodcastNotifications $notifications,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -331,6 +333,7 @@ class PodcastController extends OCSController {
 	 * @param bool|null $autoDownload Download episodes published from now on by themselves
 	 * @param int|null $keepLatest Remove played downloads past the newest this many: 1, 3, 5 or 10; 0 keeps all
 	 * @param int|null $skipIntro Seconds an episode starts at the first time it plays, up to 600
+	 * @param bool|null $notifyNewEpisodes Send a notification when new episodes come out
 	 * @return JSONResponse<Http::STATUS_OK, JukeboxPodcastSubscription, array{}>
 	 *                                                                            |JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
 	 *
@@ -347,6 +350,7 @@ class PodcastController extends OCSController {
 		?bool $autoDownload = null,
 		?int $keepLatest = null,
 		?int $skipIntro = null,
+		?bool $notifyNewEpisodes = null,
 	): JSONResponse {
 		$user = $this->userSession->getUser();
 		if ($user === null) {
@@ -379,6 +383,9 @@ class PodcastController extends OCSController {
 		}
 		if ($skipIntro !== null) {
 			$subscription->setSkipIntro($skipIntro);
+		}
+		if ($notifyNewEpisodes !== null) {
+			$subscription->setNotifyNewEpisodes($notifyNewEpisodes);
 		}
 		$this->subMapper->update($subscription);
 
@@ -565,6 +572,8 @@ class PodcastController extends OCSController {
 
 		try {
 			$sub = $this->subMapper->find($user->getUID(), $id);
+			// Looking at the podcast is seeing its new episodes
+			$this->notifications->dismiss($user->getUID(), $id);
 			return new JSONResponse(['subscription' => $this->subscriptionJson($sub)], Http::STATUS_OK);
 		} catch (\OCP\AppFramework\Db\DoesNotExistException) {
 			$this->logger->error('Podcast subscription not found', ['id' => $id, 'userId' => $user->getUID()]);
@@ -837,6 +846,7 @@ class PodcastController extends OCSController {
 			'auto_download' => $sub->getAutoDownloadSince() !== null,
 			'keep_latest' => $sub->getKeepLatest(),
 			'skip_intro' => $sub->getSkipIntro(),
+			'notify_new_episodes' => $sub->getNotifyNewEpisodes(),
 		];
 	}
 

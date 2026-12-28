@@ -36,9 +36,10 @@ class PodcastEpisodeWriterService {
 	 *     chapters?: list<array{start: float, title: string, image: ?string, url: ?string}>|null
 	 * }> $episodes Parsed episode data
 	 *
+	 * @param list<PodcastEpisode>|null $added Filled with the episodes that weren't stored before
 	 * @return PodcastEpisode[]
 	 */
-	public function storeEpisodes(string $userId, PodcastSubscription $sub, array $episodes): array {
+	public function storeEpisodes(string $userId, PodcastSubscription $sub, array $episodes, ?array &$added = null): array {
 		$results = [];
 		foreach ($episodes as $data) {
 			if (empty($data['guid'])) {
@@ -77,6 +78,7 @@ class PodcastEpisodeWriterService {
 				$this->epMapper->update($ep);
 			} else {
 				$this->epMapper->insert($ep);
+				$added[] = $ep;
 			}
 			$results[] = $ep;
 		}

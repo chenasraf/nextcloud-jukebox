@@ -48,6 +48,8 @@ export interface PodcastSubscription {
   keep_latest: number
   /** Seconds an episode starts at the first time it plays */
   skip_intro: number
+  /** A notification comes when new episodes are out */
+  notify_new_episodes: boolean
 }
 
 /** The order a podcast's episodes are listed in, which also decides its next episode */

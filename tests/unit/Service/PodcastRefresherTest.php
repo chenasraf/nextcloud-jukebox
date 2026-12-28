@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace OCA\Jukebox\Tests\Unit\Service;
 
+use OCA\Jukebox\Db\PodcastEpisode;
+use OCA\Jukebox\Db\PodcastEpisodeMapper;
 use OCA\Jukebox\Db\PodcastSubscription;
 use OCA\Jukebox\Db\PodcastSubscriptionMapper;
 use OCA\Jukebox\Service\FeedFetchResult;
 use OCA\Jukebox\Service\PodcastEpisodeWriterService;
 use OCA\Jukebox\Service\PodcastFeedFetcher;
 use OCA\Jukebox\Service\PodcastFeedParserService;
+use OCA\Jukebox\Service\PodcastNotifications;
 use OCA\Jukebox\Service\PodcastRefresher;
 use OCP\AppFramework\Utility\ITimeFactory;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -32,6 +35,8 @@ class PodcastRefresherTest extends TestCase {
 	private PodcastFeedParserService&MockObject $parser;
 	private PodcastEpisodeWriterService&MockObject $writer;
 	private PodcastSubscriptionMapper&MockObject $subs;
+	private PodcastEpisodeMapper&MockObject $episodes;
+	private PodcastNotifications&MockObject $notifications;
 	private PodcastRefresher $refresher;
 
 	protected function setUp(): void {
@@ -44,8 +49,11 @@ class PodcastRefresherTest extends TestCase {
 		$this->subs->method('update')->willReturnArgument(0);
 		$time = $this->createMock(ITimeFactory::class);
 		$time->method('getTime')->willReturn(self::NOW);
+		$this->episodes = $this->createMock(PodcastEpisodeMapper::class);
+		$this->notifications = $this->createMock(PodcastNotifications::class);
 		$this->refresher = new PodcastRefresher(
 			$this->fetcher, $this->parser, $this->writer, $this->subs, $time, $this->createMock(LoggerInterface::class),
+			$this->episodes, $this->notifications,
 		);
 	}
 
@@ -106,6 +114,36 @@ class PodcastRefresherTest extends TestCase {
 		$this->assertSame('cURL error 6: Could not resolve host', $sub->getLastFetchError());
 		$this->assertSame('"v1"', $sub->getEtag());
 		$this->assertSame(self::NOW, $sub->getLastFetchedAt());
+	}
+
+	public function testNewEpisodesFromARegularCheckAreAnnounced(): void {
+		$this->fetcher->method('fetch')->willReturn(new FeedFetchResult(true, '<rss/>', null, null));
+		$this->episodes->method('hasEpisodes')->willReturn(true);
+		$new = new PodcastEpisode();
+		$this->writer->method('storeEpisodes')->willReturnCallback(
+			function (string $user, PodcastSubscription $sub, array $episodes, ?array &$added = null) use ($new): array {
+				$added = [$new];
+				return [$new];
+			},
+		);
+		$sub = $this->sub(1, 'alice', self::NOW - 7200);
+
+		$this->notifications->expects($this->once())->method('newEpisodes')->with($sub, [$new]);
+		$this->refresher->refresh([$sub]);
+	}
+
+	public function testAPodcastsFirstCheckAnnouncesNothing(): void {
+		$this->fetcher->method('fetch')->willReturn(new FeedFetchResult(true, '<rss/>', null, null));
+		$this->episodes->method('hasEpisodes')->willReturn(false);
+		$this->writer->method('storeEpisodes')->willReturnCallback(
+			function (string $user, PodcastSubscription $sub, array $episodes, ?array &$added = null): array {
+				$added = [new PodcastEpisode()];
+				return $added;
+			},
+		);
+
+		$this->notifications->expects($this->never())->method('newEpisodes');
+		$this->refresher->refresh([$this->sub(1, 'alice')]);
 	}
 
 	private function sub(int $id, string $user, ?int $lastFetched = null, ?string $etag = null, ?string $modified = null): PodcastSubscription {
