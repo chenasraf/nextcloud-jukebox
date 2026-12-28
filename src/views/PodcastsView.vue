@@ -59,6 +59,8 @@
   import Plus from '@icons/Plus.vue'
   import type { PodcastSubscription, PodcastEpisode } from '@/models/media'
   import { useGoToPodcast } from '@/utils/routing'
+  import { showConfirmation, showError } from '@nextcloud/dialogs'
+  import { t } from '@nextcloud/l10n'
 
   export default defineComponent({
     name: 'PodcastsView',
@@ -108,10 +110,31 @@
       }
 
       const removeSubscription = async (sub: PodcastSubscription) => {
-        const index = subscriptions.value.findIndex((s) => s.id === sub.id)
-        if (index !== -1) {
-          subscriptions.value.splice(index, 1)
+        const title = sub.title || t('jukebox', 'this podcast')
+        const confirmed = await showConfirmation({
+          name: t('jukebox', 'Unsubscribe from {title}?', { title }),
+          text: t(
+            'jukebox',
+            'New episodes stop arriving. Your listening progress is kept if you subscribe again.',
+          ),
+          labelConfirm: t('jukebox', 'Unsubscribe'),
+          labelReject: t('jukebox', 'Cancel'),
+          severity: 'warning',
+        })
+        if (!confirmed) {
+          return
         }
+
+        try {
+          await axios.delete(`/podcasts/subscriptions/${sub.id}`)
+        } catch (err) {
+          console.error('Failed to unsubscribe:', err)
+          showError(t('jukebox', 'Could not unsubscribe from {title}', { title }))
+          return
+        }
+
+        subscriptions.value = subscriptions.value.filter((s) => s.id !== sub.id)
+        fetchEpisodes()
       }
 
       const openSubscription = (id: number) => {

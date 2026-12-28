@@ -157,6 +157,41 @@ class PodcastController extends OCSController {
 	}
 
 	/**
+	 * Unsubscribe from a podcast
+	 *
+	 * Episodes and listening progress are kept, so subscribing to the same feed
+	 * again picks up where it left off.
+	 *
+	 * @param int $id the subscription ID
+	 * @return JSONResponse<Http::STATUS_OK, array{status: 'ok'}, array{}>
+	 *                                                                     |JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
+	 *
+	 * 200: Unsubscribed
+	 * 401: Not signed in
+	 * 404: No such subscription for this user
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'DELETE', url: '/api/podcasts/subscriptions/{id}')]
+	public function unsubscribe(int $id): JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
+		}
+
+		try {
+			$subscription = $this->subMapper->find($user->getUID(), $id);
+		} catch (\OCP\AppFramework\Db\DoesNotExistException) {
+			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+
+		$subscription->setSubscribed(false);
+		$subscription->setUpdated(new \DateTime());
+		$this->subMapper->update($subscription);
+
+		return new JSONResponse(['status' => 'ok'], Http::STATUS_OK);
+	}
+
+	/**
 	 * Track a podcast playback action
 	 *
 	 * @param int $id Episode ID
