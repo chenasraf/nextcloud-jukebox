@@ -100,7 +100,7 @@
   import { axios } from '@/axios'
   import playback from '@/composables/usePlayback'
   import { useRadioNowPlaying } from '@/composables/useRadioNowPlaying'
-  import type { Album, Artist, AudiobookDetails, PodcastSubscription } from '@/models/media'
+  import type { Album, Artist, AudiobookDetails } from '@/models/media'
   import { audiobookCoverUrl, audiobookToPlayables } from '@/utils/audiobooks'
   import { getAlbumPath, getArtistPath, getGenrePath } from '@/utils/routing'
   import { sanitizeShowNotes } from '@/utils/showNotes'
@@ -168,7 +168,12 @@
       // Filled from the detail endpoints for the item showing
       const albumDetails = ref<Album | null>(null)
       const artistDetails = ref<Artist | null>(null)
-      const podcast = ref<PodcastSubscription | null>(null)
+      // The episode names its podcast; asking for the podcast would also clear its notifications
+      const podcast = computed(() => {
+        const item = media.value
+        const id = item?.type === 'podcast' ? number(item.subscription_id) : null
+        return id ? { id, title: text(item?.podcast_title), image: null as string | null } : null
+      })
       const notes = ref('')
       const book = ref<AudiobookDetails | null>(null)
 
@@ -178,7 +183,6 @@
           if (item && previous && item.type === previous.type && item.id === previous.id) return
           albumDetails.value = null
           artistDetails.value = null
-          podcast.value = null
           notes.value = ''
           if (!item) return
           // Only the item still playing gets its details shown
@@ -197,14 +201,6 @@
                 .catch(() => {})
             }
           } else if (item.type === 'podcast') {
-            const subscriptionId = number(item.subscription_id)
-            if (subscriptionId) {
-              cachedGet<{ subscription: PodcastSubscription }>(
-                `/podcasts/subscriptions/${subscriptionId}`,
-              )
-                .then((data) => still() && (podcast.value = data.subscription))
-                .catch(() => {})
-            }
             cachedGet<{ notes: string | null }>(`/podcasts/episodes/${item.id}/details`)
               .then(
                 (data) =>

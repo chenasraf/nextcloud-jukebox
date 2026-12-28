@@ -544,7 +544,7 @@ class PodcastController extends OCSController {
 			if ($ep === null) {
 				continue;
 			}
-			$results[] = $this->episodeJson($ep, $this->coverUrl($sub), false, $plays[(string)$ep->getGuid()] ?? null);
+			$results[] = $this->episodeJson($ep, $sub, $this->coverUrl($sub), false, $plays[(string)$ep->getGuid()] ?? null);
 		}
 
 		return new JSONResponse(['episodes' => $results], Http::STATUS_OK);
@@ -630,10 +630,10 @@ class PodcastController extends OCSController {
 			$userId,
 			array_values(array_map(fn (PodcastEpisode $ep) => (string)$ep->getGuid(), $episodes)),
 		);
-		return array_values(array_map(function (PodcastEpisode $ep) use ($cover, $plays): array {
+		return array_values(array_map(function (PodcastEpisode $ep) use ($sub, $cover, $plays): array {
 			$play = $plays[(string)$ep->getGuid()] ?? null;
 			$played = $play !== null && $this->nextEpisodePicker->isFinished($ep, $play);
-			return $this->episodeJson($ep, $cover, $played, $play);
+			return $this->episodeJson($ep, $sub, $cover, $played, $play);
 		}, $episodes));
 	}
 
@@ -853,7 +853,7 @@ class PodcastController extends OCSController {
 	/**
 	 * @return JukeboxPodcastEpisode
 	 */
-	private function episodeJson(PodcastEpisode $ep, ?string $cover, bool $played = false, ?PodcastEpisodePlay $lastPlay = null): array {
+	private function episodeJson(PodcastEpisode $ep, PodcastSubscription $sub, ?string $cover, bool $played = false, ?PodcastEpisodePlay $lastPlay = null): array {
 		return [
 			'played' => $played,
 			'position' => $lastPlay?->getPosition(),
@@ -870,6 +870,8 @@ class PodcastController extends OCSController {
 			'description' => self::summary($ep->getDescription()),
 			'user_id' => $ep->getUserId(),
 			'image' => $cover,
+			// So an episode in the queue can name its podcast without asking for it
+			'podcast_title' => $sub->getTitle(),
 			'downloaded' => $ep->getDownloadFileId() !== null,
 		];
 	}

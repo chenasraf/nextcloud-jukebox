@@ -74,6 +74,8 @@ export interface PodcastEpisode {
   last_played_at: number | null
   /** Has a downloaded copy in the listener's files */
   downloaded: boolean
+  /** The podcast it's from */
+  podcast_title: string | null
 }
 
 export interface RadioStation {

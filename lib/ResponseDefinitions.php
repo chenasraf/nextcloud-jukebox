@@ -80,6 +80,7 @@ namespace OCA\Jukebox;
  *   position: ?int,
  *   last_played_at: ?int,
  *   downloaded: bool,
+ *   podcast_title: ?string,
  * }
  */
 class ResponseDefinitions {

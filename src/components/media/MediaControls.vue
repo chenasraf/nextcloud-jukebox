@@ -1,104 +1,110 @@
 <template>
   <footer class="jukebox-player">
-    <div class="controls">
-      <NcButton
-        variant="tertiary"
-        aria-label="Previous"
-        size="normal"
-        @click="playback.prev"
-        :disabled="isLoading">
-        <template #icon>
-          <SkipPrevious :size="20" />
-        </template>
-      </NcButton>
+    <div class="player-main">
+      <NowPlaying class="zone-now" />
 
-      <NcButton
-        class="play-button"
-        variant="primary"
-        aria-label="Play/Pause"
-        size="normal"
-        @click="playback.togglePlay"
-        :disabled="isLoading">
-        <template #icon>
-          <NcLoadingIcon v-if="isLoading" :size="24" />
-          <Play v-else-if="!isPlaying" :size="24" />
-          <Pause v-else :size="24" />
-        </template>
-      </NcButton>
+      <div class="controls zone-transport">
+        <NcButton
+          variant="tertiary"
+          aria-label="Previous"
+          size="normal"
+          @click="playback.prev"
+          :disabled="isLoading">
+          <template #icon>
+            <SkipPrevious :size="20" />
+          </template>
+        </NcButton>
 
-      <NcButton
-        variant="tertiary"
-        aria-label="Next"
-        size="normal"
-        @click="playback.next"
-        :disabled="isLoading">
-        <template #icon>
-          <SkipNext :size="20" />
-        </template>
-      </NcButton>
+        <NcButton
+          class="play-button"
+          variant="primary"
+          aria-label="Play/Pause"
+          size="normal"
+          @click="playback.togglePlay"
+          :disabled="isLoading">
+          <template #icon>
+            <NcLoadingIcon v-if="isLoading" :size="24" />
+            <Play v-else-if="!isPlaying" :size="24" />
+            <Pause v-else :size="24" />
+          </template>
+        </NcButton>
 
-      <NcButton
-        variant="tertiary"
-        size="normal"
-        :pressed="sidebar.isShowing('info')"
-        :aria-label="t('jukebox', 'Info')"
-        :title="t('jukebox', 'Info')"
-        @click="sidebar.toggle('info')">
-        <template #icon>
-          <InformationOutline :size="20" />
-        </template>
-      </NcButton>
+        <NcButton
+          variant="tertiary"
+          aria-label="Next"
+          size="normal"
+          @click="playback.next"
+          :disabled="isLoading">
+          <template #icon>
+            <SkipNext :size="20" />
+          </template>
+        </NcButton>
+      </div>
 
-      <NcButton
-        variant="tertiary"
-        size="normal"
-        :pressed="sidebar.isShowing('queue')"
-        :aria-label="t('jukebox', 'Queue')"
-        :title="t('jukebox', 'Queue')"
-        @click="sidebar.toggle('queue')">
-        <template #icon>
-          <PlaylistMusic :size="20" />
-        </template>
-      </NcButton>
-
-      <NcButton
-        v-if="sidebar.hasLyrics.value"
-        variant="tertiary"
-        size="normal"
-        :pressed="sidebar.isShowing('lyrics')"
-        :aria-label="t('jukebox', 'Lyrics')"
-        :title="t('jukebox', 'Lyrics')"
-        @click="sidebar.toggle('lyrics')">
-        <template #icon>
-          <TextBoxOutline :size="20" />
-        </template>
-      </NcButton>
-
-      <div class="volume">
+      <div class="controls zone-end">
         <NcButton
           variant="tertiary"
           size="normal"
-          :aria-label="isSilent ? t('jukebox', 'Unmute') : t('jukebox', 'Mute')"
-          :title="isSilent ? t('jukebox', 'Unmute') : t('jukebox', 'Mute')"
-          @click="toggleMute">
+          :pressed="sidebar.isShowing('info')"
+          :aria-label="t('jukebox', 'Info')"
+          :title="t('jukebox', 'Info')"
+          @click="sidebar.toggle('info')">
           <template #icon>
-            <VolumeOff v-if="isSilent" :size="20" />
-            <VolumeLow v-else-if="volume < 0.34" :size="20" />
-            <VolumeMedium v-else-if="volume < 0.67" :size="20" />
-            <VolumeHigh v-else :size="20" />
+            <InformationOutline :size="20" />
           </template>
         </NcButton>
-        <input
-          class="volume-slider"
-          type="range"
-          min="0"
-          max="100"
-          step="1"
-          :value="isSilent ? 0 : Math.round(volume * 100)"
-          :aria-label="t('jukebox', 'Volume')"
-          :aria-valuetext="isSilent ? t('jukebox', 'Muted') : `${Math.round(volume * 100)}%`"
-          :style="{ '--volume': `${isSilent ? 0 : volume * 100}%` }"
-          @input="onVolumeInput" />
+
+        <NcButton
+          variant="tertiary"
+          size="normal"
+          :pressed="sidebar.isShowing('queue')"
+          :aria-label="t('jukebox', 'Queue')"
+          :title="t('jukebox', 'Queue')"
+          @click="sidebar.toggle('queue')">
+          <template #icon>
+            <PlaylistMusic :size="20" />
+          </template>
+        </NcButton>
+
+        <NcButton
+          v-if="sidebar.hasLyrics.value"
+          variant="tertiary"
+          size="normal"
+          :pressed="sidebar.isShowing('lyrics')"
+          :aria-label="t('jukebox', 'Lyrics')"
+          :title="t('jukebox', 'Lyrics')"
+          @click="sidebar.toggle('lyrics')">
+          <template #icon>
+            <TextBoxOutline :size="20" />
+          </template>
+        </NcButton>
+
+        <div class="volume">
+          <NcButton
+            variant="tertiary"
+            size="normal"
+            :aria-label="isSilent ? t('jukebox', 'Unmute') : t('jukebox', 'Mute')"
+            :title="isSilent ? t('jukebox', 'Unmute') : t('jukebox', 'Mute')"
+            @click="toggleMute">
+            <template #icon>
+              <VolumeOff v-if="isSilent" :size="20" />
+              <VolumeLow v-else-if="volume < 0.34" :size="20" />
+              <VolumeMedium v-else-if="volume < 0.67" :size="20" />
+              <VolumeHigh v-else :size="20" />
+            </template>
+          </NcButton>
+          <input
+            class="volume-slider"
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            :value="isSilent ? 0 : Math.round(volume * 100)"
+            :aria-label="t('jukebox', 'Volume')"
+            :aria-valuetext="isSilent ? t('jukebox', 'Muted') : `${Math.round(volume * 100)}%`"
+            :style="{ '--volume': `${isSilent ? 0 : volume * 100}%` }"
+            @input="onVolumeInput" />
+        </div>
       </div>
     </div>
 
@@ -128,6 +134,7 @@
   import TextBoxOutline from '@icons/TextBoxOutline.vue'
   import InformationOutline from '@icons/InformationOutline.vue'
   import { useSidebar } from '@/composables/useSidebar'
+  import NowPlaying from '@/components/media/NowPlaying.vue'
   import VolumeMedium from '@icons/VolumeMedium.vue'
   import VolumeLow from '@icons/VolumeLow.vue'
   import VolumeOff from '@icons/VolumeOff.vue'
@@ -146,6 +153,7 @@
       VolumeHigh,
       TextBoxOutline,
       InformationOutline,
+      NowPlaying,
       VolumeMedium,
       VolumeLow,
       VolumeOff,
@@ -264,6 +272,22 @@
     background: var(--color-background-light);
     z-index: 1;
     height: 160px;
+    // NowPlaying narrows with the bar, not the window, since a sidebar can sit beside it
+    container: jukebox-player / inline-size;
+
+    .player-main {
+      width: 100%;
+      display: grid;
+      // The transport stays centred; the zones either side share what's left
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 1rem;
+      padding: 0 0.5rem;
+    }
+
+    .zone-end {
+      justify-content: flex-end;
+    }
 
     .controls {
       display: flex;
@@ -291,6 +315,35 @@
     display: flex;
     align-items: center;
     gap: 0.25rem;
+  }
+
+  // Narrow bars: the volume keeps its mute button, and buttons and gaps shrink so nothing wraps
+  @container jukebox-player (max-width: 720px) {
+    .jukebox-player .volume-slider {
+      display: none;
+    }
+  }
+
+  // Too narrow to centre the transport: the buttons take what they need, the cover the rest
+  @container jukebox-player (max-width: 640px) {
+    .jukebox-player .player-main {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+  }
+
+  @container jukebox-player (max-width: 520px) {
+    .jukebox-player .player-main,
+    .jukebox-player .controls {
+      gap: 0.25rem;
+    }
+
+    .jukebox-player .controls button {
+      --button-size: 36px;
+    }
+
+    .jukebox-player .controls .play-button {
+      --button-size: 44px;
+    }
   }
 
   .volume-slider {

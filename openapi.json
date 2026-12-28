@@ -184,7 +184,8 @@
                     "played",
                     "position",
                     "last_played_at",
-                    "downloaded"
+                    "downloaded",
+                    "podcast_title"
                 ],
                 "properties": {
                     "id": {
@@ -249,6 +250,10 @@
                     },
                     "downloaded": {
                         "type": "boolean"
+                    },
+                    "podcast_title": {
+                        "type": "string",
+                        "nullable": true
                     }
                 }
             },
