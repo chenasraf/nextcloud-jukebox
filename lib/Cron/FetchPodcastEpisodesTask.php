@@ -8,70 +8,34 @@ declare(strict_types=1);
 namespace OCA\Jukebox\Cron;
 
 use OCA\Jukebox\Db\PodcastSubscriptionMapper;
-use OCA\Jukebox\Service\PodcastEpisodeWriterService;
-use OCA\Jukebox\Service\PodcastFeedParserService;
+use OCA\Jukebox\Service\PodcastRefresher;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\TimedJob;
-use Psr\Log\LoggerInterface;
 
+/**
+ * Checks podcast feeds for new episodes. Each feed is due hourly
+ * (PodcastRefresher::INTERVAL_SECONDS); the job wakes more often so a feed
+ * doesn't wait a second hour when one run lands just short of its interval.
+ *
+ * Queued with a user and subscription (on subscribe), it checks that one.
+ */
 class FetchPodcastEpisodesTask extends TimedJob {
 	public function __construct(
 		ITimeFactory $time,
-		private LoggerInterface $logger,
 		private PodcastSubscriptionMapper $subMapper,
-		private PodcastFeedParserService $parser,
-		private PodcastEpisodeWriterService $writer,
+		private PodcastRefresher $refresher,
 	) {
 		parent::__construct($time);
-
-		// Run once an hour
-		$this->setInterval(3600);
+		$this->setInterval(900);
 	}
 
-	protected function run($argument): void {
-		$this->logger->info('Running FetchPodcastEpisodesTask', [
-			'arguments' => $argument,
-		]);
-		if (isset($argument['userId']) && isset($argument['subscriptionId'])) {
-			$sub = $this->subMapper->find($argument['userId'], $argument['subscriptionId']);
-			$allSubs = $sub ? [$sub] : [];
+	#[\Override]
+	protected function run(mixed $argument): void {
+		if (is_array($argument) && isset($argument['userId'], $argument['subscriptionId'])) {
+			$subs = [$this->subMapper->find((string)$argument['userId'], (int)$argument['subscriptionId'])];
 		} else {
-			$allSubs = $this->subMapper->findAllSubscribed();
+			$subs = array_values($this->subMapper->findAllSubscribed());
 		}
-
-		foreach ($allSubs as $sub) {
-			$userId = $sub->getUserId();
-			$url = $sub->getUrl();
-
-			if (!$userId || !$url) {
-				$this->logger->warning('Skipping podcast subscription with missing userId or url', [
-					'subscriptionId' => $sub->getId(),
-					'userId' => $userId,
-					'url' => $url,
-				]);
-				continue;
-			}
-
-			$this->logger->info('Fetching podcast episodes', [
-				'userId' => $userId,
-				'url' => $url,
-			]);
-
-			try {
-				$episodes = $this->parser->parseEpisodes($url);
-				$this->writer->storeEpisodes($userId, $sub, $episodes);
-				$this->logger->info('Fetched podcast episodes', [
-					'userId' => $userId,
-					'url' => $url,
-					'episodesCount' => count($episodes),
-				]);
-			} catch (\Throwable $e) {
-				$this->logger->error('Failed to fetch podcast episodes', [
-					'userId' => $userId,
-					'url' => $url,
-					'error' => $e->getMessage(),
-				]);
-			}
-		}
+		$this->refresher->refresh($subs);
 	}
 }

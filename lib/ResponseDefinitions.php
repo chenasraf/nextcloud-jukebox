@@ -34,6 +34,8 @@ namespace OCA\Jukebox;
  *   image: ?string,
  *   updated: ?string,
  *   episode_order: string,
+ *   last_fetched_at: ?int,
+ *   last_fetch_error: ?string,
  * }
  *
  * @psalm-type JukeboxPodcastEpisode = array{

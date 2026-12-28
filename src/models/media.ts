@@ -35,6 +35,10 @@ export interface PodcastSubscription {
   subscribed: boolean
   updated: string
   episode_order: EpisodeOrder
+  /** When the feed was last checked (Unix seconds), null if never */
+  last_fetched_at: number | null
+  /** Why the last check failed, null after a good one */
+  last_fetch_error: string | null
 }
 
 /** The order a podcast's episodes are listed in, which also decides its next episode */

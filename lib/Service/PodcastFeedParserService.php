@@ -56,7 +56,47 @@ class PodcastFeedParserService {
 	 * @throws \RuntimeException If the feed cannot be parsed.
 	 */
 	public function parseEpisodes(string $feedUrl): array {
-		$feed = $this->loadFeed($feedUrl);
+		return $this->episodesOf($this->loadFeed($feedUrl));
+	}
+
+	/**
+	 * Parse episode entries from a feed that's already downloaded.
+	 *
+	 * @return list<array{
+	 * 	 guid: string|null,
+	 * 	 title: string|null,
+	 * 	 pubDate: \DateTimeInterface|null,
+	 * 	 duration: int|null,
+	 * 	 mediaUrl: string|null,
+	 * 	 description: string|null
+	 * }>
+	 *
+	 * @throws \RuntimeException If the feed cannot be parsed.
+	 */
+	public function parseEpisodesFromXml(string $xml): array {
+		$feed = new SimplePie();
+		$feed->set_raw_data($xml);
+		$feed->enable_cache(false);
+		$feed->init();
+		$error = $feed->error();
+		if ($error !== null && $error !== '' && $error !== []) {
+			$message = is_array($error) ? implode('; ', $error) : $error;
+			throw new \RuntimeException("Failed to parse podcast feed: {$message}");
+		}
+		return $this->episodesOf($feed);
+	}
+
+	/**
+	 * @return list<array{
+	 * 	 guid: string|null,
+	 * 	 title: string|null,
+	 * 	 pubDate: \DateTimeInterface|null,
+	 * 	 duration: int|null,
+	 * 	 mediaUrl: string|null,
+	 * 	 description: string|null
+	 * }>
+	 */
+	private function episodesOf(SimplePie $feed): array {
 		$episodes = [];
 
 		foreach ($feed->get_items() as $item) {

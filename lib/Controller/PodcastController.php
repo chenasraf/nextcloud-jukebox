@@ -563,6 +563,8 @@ class PodcastController extends OCSController {
 			'image' => $this->coverUrl($sub),
 			'updated' => $sub->getUpdated()?->format(DATE_ATOM),
 			'episode_order' => $sub->getEpisodeOrder(),
+			'last_fetched_at' => $sub->getLastFetchedAt(),
+			'last_fetch_error' => $sub->getLastFetchError(),
 		];
 	}
 

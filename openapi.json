@@ -189,7 +189,9 @@
                     "subscribed",
                     "image",
                     "updated",
-                    "episode_order"
+                    "episode_order",
+                    "last_fetched_at",
+                    "last_fetch_error"
                 ],
                 "properties": {
                     "id": {
@@ -234,6 +236,15 @@
                     },
                     "episode_order": {
                         "type": "string"
+                    },
+                    "last_fetched_at": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
+                    },
+                    "last_fetch_error": {
+                        "type": "string",
+                        "nullable": true
                     }
                 }
             }

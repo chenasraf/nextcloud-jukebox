@@ -30,6 +30,14 @@ use OCP\AppFramework\Db\Entity;
  * @method void setEpisodeOrder(string $order)
  * @method int|null getGpodderSyncedAt()
  * @method void setGpodderSyncedAt(?int $time)
+ * @method int|null getLastFetchedAt()
+ * @method void setLastFetchedAt(?int $time)
+ * @method string|null getEtag()
+ * @method void setEtag(?string $etag)
+ * @method string|null getLastModified()
+ * @method void setLastModified(?string $lastModified)
+ * @method string|null getLastFetchError()
+ * @method void setLastFetchError(?string $error)
  */
 class PodcastSubscription extends Entity implements JsonSerializable {
 	public const ORDER_NEWEST = 'newest';
@@ -47,6 +55,13 @@ class PodcastSubscription extends Entity implements JsonSerializable {
 	protected string $episodeOrder = self::ORDER_NEWEST;
 	/** When the subscribed state last reached gPodder Sync; null while a change is unsent */
 	protected ?int $gpodderSyncedAt = null;
+	/** When the feed was last checked, whether or not it had changed */
+	protected ?int $lastFetchedAt = null;
+	/** The feed server's validators from the last download, sent back to ask "changed since?" */
+	protected ?string $etag = null;
+	protected ?string $lastModified = null;
+	/** Why the last check failed; null after a good one */
+	protected ?string $lastFetchError = null;
 	protected ?\DateTimeInterface $updated = null;
 
 	public function __construct() {
@@ -61,6 +76,10 @@ class PodcastSubscription extends Entity implements JsonSerializable {
 		$this->addType('updated', 'datetime');
 		$this->addType('episodeOrder', 'string');
 		$this->addType('gpodderSyncedAt', 'integer');
+		$this->addType('lastFetchedAt', 'integer');
+		$this->addType('etag', 'string');
+		$this->addType('lastModified', 'string');
+		$this->addType('lastFetchError', 'string');
 	}
 
 	public function jsonSerialize(): array {

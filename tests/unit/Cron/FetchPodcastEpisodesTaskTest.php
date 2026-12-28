@@ -7,39 +7,33 @@ namespace OCA\Jukebox\Tests\Unit\Cron;
 use OCA\Jukebox\Cron\FetchPodcastEpisodesTask;
 use OCA\Jukebox\Db\PodcastSubscription;
 use OCA\Jukebox\Db\PodcastSubscriptionMapper;
-use OCA\Jukebox\Service\PodcastEpisodeWriterService;
-use OCA\Jukebox\Service\PodcastFeedParserService;
+use OCA\Jukebox\Service\PodcastRefresher;
 use OCP\AppFramework\Utility\ITimeFactory;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\LoggerInterface;
 
 class FetchPodcastEpisodesTaskTest extends TestCase {
-	public function testTheParsedEpisodesAreStoredForEachSubscription(): void {
+	public function testEverySubscribedFeedIsChecked(): void {
+		$subs = [new PodcastSubscription(), new PodcastSubscription()];
+		$mapper = $this->createMock(PodcastSubscriptionMapper::class);
+		$mapper->method('findAllSubscribed')->willReturn($subs);
+		$refresher = $this->createMock(PodcastRefresher::class);
+		$refresher->expects($this->once())->method('refresh')->with($subs, false);
+
+		$this->run_($mapper, $refresher, null);
+	}
+
+	public function testAJobForOneSubscriptionChecksThatOne(): void {
 		$sub = new PodcastSubscription();
-		$sub->setId(3);
-		$sub->setUserId('alice');
-		$sub->setUrl('https://example.com/feed.xml');
+		$mapper = $this->createMock(PodcastSubscriptionMapper::class);
+		$mapper->expects($this->once())->method('find')->with('alice', 3)->willReturn($sub);
+		$refresher = $this->createMock(PodcastRefresher::class);
+		$refresher->expects($this->once())->method('refresh')->with([$sub], false);
 
-		$episodes = [[
-			'guid' => 'ep-1',
-			'title' => 'Episode 1',
-			'pubDate' => new \DateTimeImmutable('2026-12-01'),
-			'duration' => 1800,
-			'mediaUrl' => 'https://example.com/1.mp3',
-			'description' => null,
-		]];
+		$this->run_($mapper, $refresher, ['userId' => 'alice', 'subscriptionId' => 3]);
+	}
 
-		$subs = $this->createMock(PodcastSubscriptionMapper::class);
-		$subs->method('findAllSubscribed')->willReturn([$sub]);
-		$parser = $this->createMock(PodcastFeedParserService::class);
-		$parser->method('parseEpisodes')->with('https://example.com/feed.xml')->willReturn($episodes);
-		$writer = $this->createMock(PodcastEpisodeWriterService::class);
-		// The list the parser returns, exactly: a shape mismatch here fails instead of hiding in a log line
-		$writer->expects($this->once())->method('storeEpisodes')->with('alice', $sub, $episodes)->willReturn([]);
-		$logger = $this->createMock(LoggerInterface::class);
-		$logger->expects($this->never())->method('error');
-
-		$task = new FetchPodcastEpisodesTask($this->createMock(ITimeFactory::class), $logger, $subs, $parser, $writer);
-		(new \ReflectionMethod($task, 'run'))->invoke($task, null);
+	private function run_(PodcastSubscriptionMapper $mapper, PodcastRefresher $refresher, mixed $argument): void {
+		$task = new FetchPodcastEpisodesTask($this->createMock(ITimeFactory::class), $mapper, $refresher);
+		(new \ReflectionMethod($task, 'run'))->invoke($task, $argument);
 	}
 }
