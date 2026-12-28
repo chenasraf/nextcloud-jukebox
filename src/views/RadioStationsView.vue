@@ -27,7 +27,8 @@
           @unfavorite="setFavorite(station, false)"
           @remove="removeStation(station)"
           @play-next="playNext(station)"
-          @add-to-queue="addToQueue(station)" />
+          @add-to-queue="addToQueue(station)"
+          @edit-groups="editingGroups = station" />
       </div>
     </div>
 
@@ -42,9 +43,27 @@
           Add
         </NcButton>
       </h4>
+      <div
+        v-if="allGroups.length"
+        class="group-filter"
+        role="group"
+        :aria-label="t('jukebox', 'Show stations in')">
+        <NcCheckboxRadioSwitch
+          v-for="option in groupOptions"
+          :key="option.value"
+          :model-value="groupFilter"
+          :value="option.value"
+          name="station-group"
+          type="radio"
+          button-variant
+          button-variant-grouped="horizontal"
+          @update:model-value="groupFilter = option.value">
+          {{ option.label }}
+        </NcCheckboxRadioSwitch>
+      </div>
       <div class="radio-station-list">
         <RadioStationCardItem
-          v-for="station in stations"
+          v-for="station in shownStations"
           :key="station.remoteUuid"
           :station="station"
           @click="playStation(station)"
@@ -52,9 +71,17 @@
           @unfavorite="setFavorite(station, false)"
           @remove="removeStation(station)"
           @play-next="playNext(station)"
-          @add-to-queue="addToQueue(station)" />
+          @add-to-queue="addToQueue(station)"
+          @edit-groups="editingGroups = station" />
       </div>
     </div>
+
+    <StationGroupsDialog
+      v-if="editingGroups"
+      :station="editingGroups"
+      :all-groups="allGroups"
+      @saved="saveGroups"
+      @close="editingGroups = null" />
 
     <NcEmptyContent
       v-if="!favorites.length && !stations.length && !favoritesLoader.loading"
@@ -74,10 +101,12 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, ref } from 'vue'
+  import { computed, defineComponent, ref } from 'vue'
   import { t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
   import { useLoader } from '@/composables/useLoader'
+  import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
+  import StationGroupsDialog from '@/components/media/StationGroupsDialog.vue'
   import Page from '@/components/Page.vue'
   import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
   import Radio from '@icons/Radio.vue'
@@ -94,6 +123,8 @@
   export default defineComponent({
     name: 'RadioStationsView',
     components: {
+      NcCheckboxRadioSwitch,
+      StationGroupsDialog,
       NcEmptyContent,
       Radio,
       Magnify,
@@ -155,6 +186,35 @@
         }
       }
 
+      // The listener's own groups, and which one the list is narrowed to ('' for all)
+      const groupFilter = ref('')
+      const allGroups = computed(() =>
+        [...new Set(stations.value.flatMap((s) => s.groups ?? []))].sort((a, b) =>
+          a.localeCompare(b),
+        ),
+      )
+      const groupOptions = computed(() => [
+        { value: '', label: t('jukebox', 'All') },
+        ...allGroups.value.map((group) => ({ value: group, label: group })),
+      ])
+      const shownStations = computed(() =>
+        groupFilter.value === ''
+          ? stations.value
+          : stations.value.filter((s) => (s.groups ?? []).includes(groupFilter.value)),
+      )
+      const editingGroups = ref<RadioStation | null>(null)
+      const saveGroups = (groups: string[]) => {
+        const edited = editingGroups.value
+        if (!edited) return
+        for (const list of [stations.value, favorites.value]) {
+          const match = list.find((s) => s.remoteUuid === edited.remoteUuid)
+          if (match) match.groups = groups
+        }
+        // A group that's now empty can't stay selected
+        if (groupFilter.value && !allGroups.value.includes(groupFilter.value))
+          groupFilter.value = ''
+      }
+
       const removeStation = async (station: RadioStation) => {
         try {
           const index = stations.value.findIndex((s) => s.remoteUuid === station.remoteUuid)
@@ -170,6 +230,12 @@
       }
 
       return {
+        groupFilter,
+        allGroups,
+        groupOptions,
+        shownStations,
+        editingGroups,
+        saveGroups,
         stationsLoader,
         favoritesLoader,
         errorMessage,
@@ -202,5 +268,11 @@
     display: flex;
     gap: 1rem;
     align-items: center;
+  }
+
+  .group-filter {
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
   }
 </style>

@@ -263,6 +263,10 @@ class RadioController extends OCSController {
 				$stationEntity->setFavorited((bool)$station['favorited']);
 				$modified = true;
 			}
+			if (array_key_exists('groups', $station) && is_array($station['groups'])) {
+				$stationEntity->setGroups($station['groups']);
+				$modified = true;
+			}
 
 			if ($modified) {
 				$stationEntity->setLastUpdated(time());

@@ -94,6 +94,8 @@ export interface RadioStation {
   rawData: string | null
   favorited: boolean
   lastUpdated: number
+  /** The listener's own groups for the station */
+  groups: string[]
 }
 
 export interface Album {

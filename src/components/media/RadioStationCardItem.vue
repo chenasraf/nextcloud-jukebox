@@ -60,6 +60,14 @@
           </NcActionButton>
 
           <NcActionButton
+            v-if="station.id != null"
+            close-after-click
+            @click.stop="$emit('edit-groups', station)">
+            <template #icon><TagMultipleOutline :size="20" /></template>
+            {{ t('jukebox', 'Groups…') }}
+          </NcActionButton>
+
+          <NcActionButton
             v-if="!disableDelete"
             :disabled="busy !== null"
             @click.stop="remove(station)">
@@ -90,6 +98,7 @@
 
 <script lang="ts">
   import MusicNote from '@icons/MusicNote.vue'
+  import TagMultipleOutline from '@icons/TagMultipleOutline.vue'
   import { useRadioNowPlaying } from '@/composables/useRadioNowPlaying'
   import { defineComponent, ref, type PropType, computed } from 'vue'
   import { showError } from '@nextcloud/dialogs'
@@ -137,9 +146,19 @@
         default: false,
       },
     },
-    emits: ['click', 'add', 'remove', 'favorite', 'unfavorite', 'play-next', 'add-to-queue'],
+    emits: [
+      'click',
+      'add',
+      'remove',
+      'favorite',
+      'unfavorite',
+      'play-next',
+      'add-to-queue',
+      'edit-groups',
+    ],
     components: {
       MusicNote,
+      TagMultipleOutline,
       RadioTower,
       Star,
       StarOutline,

@@ -28,6 +28,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setLanguage(?string $language)
  * @method int|null getBitrate()
  * @method void setBitrate(?int $bitrate)
+ * @method string|null getUserGroups()
+ * @method void setUserGroups(?string $json)
  * @method string|null getCodec()
  * @method void setCodec(?string $codec)
  * @method string|null getTags()
@@ -57,6 +59,8 @@ class RadioStation extends Entity implements JsonSerializable {
 	protected string $userId = '';
 	protected int $lastUpdated = 0;
 	protected bool $favorited = false;
+	/** The listener's own groups for the station, as a JSON list */
+	protected ?string $userGroups = null;
 
 	public function __construct() {
 		$this->addType('remoteUuid', 'string');
@@ -74,6 +78,34 @@ class RadioStation extends Entity implements JsonSerializable {
 		$this->addType('userId', 'string');
 		$this->addType('lastUpdated', 'integer');
 		$this->addType('favorited', 'boolean');
+		$this->addType('userGroups', 'string');
+	}
+
+	/** @return list<string> */
+	public function getGroups(): array {
+		/** @var mixed $groups */
+		$groups = json_decode($this->userGroups ?? '[]', true);
+		return is_array($groups) ? array_values(array_filter($groups, 'is_string')) : [];
+	}
+
+	/**
+	 * Trimmed, each once whatever its case, at most 20 of up to 40 characters
+	 *
+	 * @param array<array-key, mixed> $groups
+	 */
+	public function setGroups(array $groups): void {
+		$clean = [];
+		foreach ($groups as $group) {
+			if (!is_string($group)) {
+				continue;
+			}
+			$group = mb_substr(trim((string)preg_replace('/\s+/u', ' ', $group)), 0, 40);
+			if ($group !== '' && !isset($clean[mb_strtolower($group)])) {
+				$clean[mb_strtolower($group)] = $group;
+			}
+		}
+		$clean = array_slice(array_values($clean), 0, 20);
+		$this->setUserGroups($clean === [] ? null : (string)json_encode($clean));
 	}
 
 	public function jsonSerialize(): array {
@@ -94,6 +126,7 @@ class RadioStation extends Entity implements JsonSerializable {
 			'userId' => $this->userId,
 			'lastUpdated' => $this->lastUpdated,
 			'favorited' => $this->favorited,
+			'groups' => $this->getGroups(),
 		];
 	}
 }
