@@ -38,6 +38,13 @@
         :cover="podcast?.image ?? undefined"
         @play="handlePlay(ep)" />
     </div>
+
+    <NcEmptyContent
+      v-else-if="podcast"
+      :name="t('jukebox', 'No episodes yet')"
+      :description="t('jukebox', 'New episodes are checked for every hour.')">
+      <template #icon><Podcast /></template>
+    </NcEmptyContent>
   </Page>
 </template>
 
@@ -50,6 +57,7 @@
   import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
   import { axios } from '@/axios'
   import Page from '@/components/Page.vue'
+  import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
   import PodcastEpisodeListItem from '@/components/media/PodcastEpisodeListItem.vue'
   import Podcast from '@icons/Podcast.vue'
   import playback, { podcastEpisodeToPlayable } from '@/composables/usePlayback'
@@ -64,6 +72,7 @@
   export default defineComponent({
     name: 'PodcastView',
     components: {
+      NcEmptyContent,
       NcCheckboxRadioSwitch,
       Page,
       PodcastEpisodeListItem,
@@ -128,6 +137,7 @@
         setOrder,
         handlePlay,
         htmlToText,
+        t,
       }
     },
   })

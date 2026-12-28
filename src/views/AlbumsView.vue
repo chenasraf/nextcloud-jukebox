@@ -7,6 +7,8 @@
       :key="album.album + '|' + album.albumArtist"
       :album="album"
       @play="handlePlay" />
+
+    <EmptyLibrary v-if="!albums.length" kind="music" />
   </Page>
 </template>
 
@@ -19,11 +21,12 @@
 
   import AlbumListItem from '@/components/media/AlbumListItem.vue'
   import Page from '@/components/Page.vue'
+  import EmptyLibrary from '@/components/EmptyLibrary.vue'
   import playback, { trackToPlayable } from '@/composables/usePlayback'
 
   export default defineComponent({
     name: 'AlbumsView',
-    components: { AlbumListItem, Page },
+    components: { EmptyLibrary, AlbumListItem, Page },
     setup() {
       const albums = ref<Album[]>([])
       const { overwriteQueue } = playback

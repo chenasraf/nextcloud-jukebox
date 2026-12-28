@@ -5,6 +5,8 @@
     <div class="video-gallery">
       <VideoGalleryItem v-for="video in videos" :key="video.id" :video="video" />
     </div>
+
+    <EmptyLibrary v-if="!videos.length" kind="videos" />
   </Page>
 </template>
 
@@ -17,10 +19,11 @@
 
   import VideoGalleryItem from '@/components/media/VideoGalleryItem.vue'
   import Page from '@/components/Page.vue'
+  import EmptyLibrary from '@/components/EmptyLibrary.vue'
 
   export default defineComponent({
     name: 'VideosView',
-    components: { VideoGalleryItem, Page },
+    components: { EmptyLibrary, VideoGalleryItem, Page },
     setup() {
       const videos = ref<Video[]>([])
 

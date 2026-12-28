@@ -33,14 +33,7 @@
       </button>
     </div>
 
-    <p v-else class="empty-state">
-      {{
-        t(
-          'jukebox',
-          'No audiobooks yet. Put .m4b files, or folders of audio files, in your audiobooks folder.',
-        )
-      }}
-    </p>
+    <EmptyLibrary v-else kind="audiobooks" />
   </Page>
 </template>
 
@@ -54,11 +47,12 @@
   import { audiobookCoverUrl, progressFraction } from '@/utils/audiobooks'
 
   import Page from '@/components/Page.vue'
+  import EmptyLibrary from '@/components/EmptyLibrary.vue'
   import BookOpenVariant from '@icons/BookOpenVariant.vue'
 
   export default defineComponent({
     name: 'AudiobooksView',
-    components: { Page, BookOpenVariant },
+    components: { Page, EmptyLibrary, BookOpenVariant },
     setup() {
       const router = useRouter()
       const books = ref<AudiobookSummary[]>([])
@@ -163,10 +157,5 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-
-  .empty-state {
-    color: var(--color-text-maxcontrast);
-    padding: 1rem;
   }
 </style>

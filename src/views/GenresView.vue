@@ -4,9 +4,7 @@
 
     <GenreListItem v-for="genre in genres" :key="genre.name" :genre="genre" @select="openGenre" />
 
-    <p v-if="!genres.length" class="empty-state">
-      {{ t('jukebox', 'No genres yet. Genres come from the tags of your music files.') }}
-    </p>
+    <EmptyLibrary v-if="!genres.length" kind="genres" />
   </Page>
 </template>
 
@@ -21,10 +19,11 @@
 
   import GenreListItem from '@/components/media/GenreListItem.vue'
   import Page from '@/components/Page.vue'
+  import EmptyLibrary from '@/components/EmptyLibrary.vue'
 
   export default defineComponent({
     name: 'GenresView',
-    components: { GenreListItem, Page },
+    components: { EmptyLibrary, GenreListItem, Page },
     setup() {
       const router = useRouter()
       const genres = ref<Genre[]>([])
@@ -46,10 +45,3 @@
     },
   })
 </script>
-
-<style scoped lang="scss">
-  .empty-state {
-    color: var(--color-text-maxcontrast);
-    padding: 1rem;
-  }
-</style>

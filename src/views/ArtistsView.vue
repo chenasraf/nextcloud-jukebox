@@ -7,6 +7,8 @@
       :key="artist.name"
       :artist="artist"
       @select="openArtistPage" />
+
+    <EmptyLibrary v-if="!artists.length" kind="music" />
   </Page>
 </template>
 
@@ -21,11 +23,12 @@
 
   import ArtistListItem from '@/components/media/ArtistListItem.vue'
   import Page from '@/components/Page.vue'
+  import EmptyLibrary from '@/components/EmptyLibrary.vue'
   import playback, { trackToPlayable } from '@/composables/usePlayback'
 
   export default defineComponent({
     name: 'ArtistsView',
-    components: { ArtistListItem, Page },
+    components: { EmptyLibrary, ArtistListItem, Page },
     setup() {
       const router = useRouter()
       const artists = ref<Artist[]>([])

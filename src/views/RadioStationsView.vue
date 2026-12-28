@@ -56,15 +56,20 @@
       </div>
     </div>
 
-    <div v-if="!favorites.length && !stations.length" class="empty-state">
-      <p>No radio stations found. Add some to get started!</p>
-      <NcButton @click="isSearchModalOpen = true">
-        <template #icon>
-          <Plus />
-        </template>
-        Add
-      </NcButton>
-    </div>
+    <NcEmptyContent
+      v-if="!favorites.length && !stations.length"
+      :name="t('jukebox', 'No stations yet')"
+      :description="
+        t('jukebox', 'Find radio stations from around the world and keep the ones you like here.')
+      ">
+      <template #icon><Radio /></template>
+      <template #action>
+        <NcButton variant="primary" @click="isSearchModalOpen = true">
+          <template #icon><Magnify :size="20" /></template>
+          {{ t('jukebox', 'Search stations') }}
+        </NcButton>
+      </template>
+    </NcEmptyContent>
   </Page>
 </template>
 
@@ -74,6 +79,9 @@
   import { axios } from '@/axios'
   import { useLoader } from '@/composables/useLoader'
   import Page from '@/components/Page.vue'
+  import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+  import Radio from '@icons/Radio.vue'
+  import Magnify from '@icons/Magnify.vue'
   import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
   import Refresh from '@icons/Refresh.vue'
   import RadioStationCardItem from '@/components/media/RadioStationCardItem.vue'
@@ -86,6 +94,9 @@
   export default defineComponent({
     name: 'RadioStationsView',
     components: {
+      NcEmptyContent,
+      Radio,
+      Magnify,
       Page,
       NcButton,
       RadioStationCardItem,
@@ -191,11 +202,5 @@
     display: flex;
     gap: 1rem;
     align-items: center;
-  }
-
-  .empty-state {
-    text-align: center;
-    font-style: italic;
-    color: var(--color-text-maxcontrast);
   }
 </style>

@@ -8,6 +8,8 @@
       :media="track"
       media-type="track"
       @play="handlePlay" />
+
+    <EmptyLibrary v-if="!tracks.length" kind="music" />
   </Page>
 </template>
 
@@ -20,11 +22,12 @@
 
   import TrackListItem from '@/components/media/TrackListItem.vue'
   import Page from '@/components/Page.vue'
+  import EmptyLibrary from '@/components/EmptyLibrary.vue'
   import playback, { trackToPlayable } from '@/composables/usePlayback'
 
   export default defineComponent({
     name: 'TracksView',
-    components: { TrackListItem, Page },
+    components: { EmptyLibrary, TrackListItem, Page },
     setup() {
       const tracks = ref<Track[]>([])
       const { overwriteQueue } = playback

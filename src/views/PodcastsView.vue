@@ -43,15 +43,20 @@
       </div>
     </div>
 
-    <div v-if="!subscriptions.length" class="empty-state">
-      <p>No podcast subscriptions found. Add some to get started!</p>
-      <NcButton @click="isAddModalOpen = true">
-        <template #icon>
-          <Plus />
-        </template>
-        Add
-      </NcButton>
-    </div>
+    <NcEmptyContent
+      v-if="!subscriptions.length"
+      :name="t('jukebox', 'No podcasts yet')"
+      :description="
+        t('jukebox', 'Subscribe to a podcast with its feed address, and new episodes show up here.')
+      ">
+      <template #icon><Podcast /></template>
+      <template #action>
+        <NcButton variant="primary" @click="isAddModalOpen = true">
+          <template #icon><Plus :size="20" /></template>
+          {{ t('jukebox', 'Add podcast') }}
+        </NcButton>
+      </template>
+    </NcEmptyContent>
   </Page>
 </template>
 
@@ -60,6 +65,8 @@
   import { axios } from '@/axios'
   import { useLoader } from '@/composables/useLoader'
   import Page from '@/components/Page.vue'
+  import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+  import Podcast from '@icons/Podcast.vue'
   import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
   import Refresh from '@icons/Refresh.vue'
   import AddPodcastModal from '@/components/media/AddPodcastModal.vue'
@@ -75,6 +82,8 @@
   export default defineComponent({
     name: 'PodcastsView',
     components: {
+      NcEmptyContent,
+      Podcast,
       Page,
       NcButton,
       AddPodcastModal,
@@ -185,11 +194,5 @@
     display: flex;
     gap: 1rem;
     align-items: center;
-  }
-
-  .empty-state {
-    text-align: center;
-    font-style: italic;
-    color: var(--color-text-maxcontrast);
   }
 </style>

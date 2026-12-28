@@ -18,26 +18,52 @@
         </div>
       </div>
 
-      <div v-else-if="searching" class="empty-state">
+      <div v-else-if="searching" class="loading">
         <NcLoadingIcon :size="36" />
       </div>
 
-      <div v-else-if="searchTerm.trim()" class="empty-state">
-        <p>No results found.</p>
-      </div>
+      <NcEmptyContent
+        v-else-if="searchFailed"
+        :name="t('jukebox', 'Couldn’t search stations')"
+        :description="t('jukebox', 'Check your connection, or try again in a moment.')">
+        <template #icon><AlertCircleOutline /></template>
+        <template #action>
+          <NcButton @click="performSearch">
+            <template #icon><Refresh :size="20" /></template>
+            {{ t('jukebox', 'Try again') }}
+          </NcButton>
+        </template>
+      </NcEmptyContent>
 
-      <div v-else class="empty-state">
-        <p>Start searching for radio stations!</p>
-      </div>
+      <NcEmptyContent
+        v-else-if="searchTerm.trim()"
+        :name="t('jukebox', 'No stations found')"
+        :description="t('jukebox', 'Try a station name, a city or a genre.')">
+        <template #icon><MagnifyRemoveOutline /></template>
+      </NcEmptyContent>
+
+      <NcEmptyContent
+        v-else
+        :name="t('jukebox', 'Search radio stations')"
+        :description="t('jukebox', 'Search by station name, city or genre.')">
+        <template #icon><Radio /></template>
+      </NcEmptyContent>
     </div>
   </NcModal>
 </template>
 
 <script lang="ts">
   import { defineComponent, ref, watch } from 'vue'
+  import { t } from '@nextcloud/l10n'
   import NcModal from '@nextcloud/vue/components/NcModal'
   import NcAppNavigationSearch from '@nextcloud/vue/components/NcAppNavigationSearch'
+  import NcButton from '@nextcloud/vue/components/NcButton'
+  import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
   import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+  import AlertCircleOutline from '@icons/AlertCircleOutline.vue'
+  import MagnifyRemoveOutline from '@icons/MagnifyRemoveOutline.vue'
+  import Radio from '@icons/Radio.vue'
+  import Refresh from '@icons/Refresh.vue'
   import RadioStationCardItem from '@/components/media/RadioStationCardItem.vue'
   import { axios } from '@/axios'
   import type { RadioStation } from '@/models/media'
@@ -48,7 +74,13 @@
       NcModal,
       NcAppNavigationSearch,
       RadioStationCardItem,
+      NcButton,
+      NcEmptyContent,
       NcLoadingIcon,
+      AlertCircleOutline,
+      MagnifyRemoveOutline,
+      Radio,
+      Refresh,
     },
     emits: ['close', 'add-station'],
     props: {
@@ -61,8 +93,10 @@
       const searchTerm = ref('')
       const searchResults = ref<RadioStation[]>([])
       const searching = ref(false)
+      const searchFailed = ref(false)
 
       const performSearch = async () => {
+        searchFailed.value = false
         if (!searchTerm.value.trim()) {
           searchResults.value = []
           return
@@ -75,6 +109,8 @@
           })
         } catch (err) {
           console.error('Search failed:', err)
+          searchResults.value = []
+          searchFailed.value = true
         }
       }
 
@@ -92,9 +128,12 @@
 
       return {
         searching,
+        searchFailed,
         searchTerm,
         searchResults,
+        performSearch,
         onAddStation,
+        t,
       }
     },
   })
@@ -102,25 +141,25 @@
 
 <style scoped>
   .modal {
-  padding: 1rem;
-}
+    padding: 1rem;
+  }
 
-.modal h4 {
-  margin-top: 0;
-}
+  .modal h4 {
+    margin-top: 0;
+  }
 
-.modal-search-bar {
-  margin-bottom: 1rem;
-}
+  .modal-search-bar {
+    margin-bottom: 1rem;
+  }
 
-.radio-station-list {
-  display: flex;
-  flex-wrap: wrap;
-}
+  .radio-station-list {
+    display: flex;
+    flex-wrap: wrap;
+  }
 
-.empty-state {
-  text-align: center;
-  font-style: italic;
-  color: var(--color-text-maxcontrast);
-}
+  .loading {
+    display: flex;
+    justify-content: center;
+    padding: 2rem;
+  }
 </style>
