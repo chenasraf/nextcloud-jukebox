@@ -9,6 +9,9 @@ use SimplePie\Item;
 use SimplePie\SimplePie;
 
 class PodcastFeedParserService {
+	private const PODCAST_NAMESPACE = 'https://podcastindex.org/namespace/1.0';
+	private const PSC_NAMESPACE = 'http://podlove.org/simple-chapters';
+
 	public function __construct(
 		private LoggerInterface $logger,
 	) {
@@ -50,7 +53,9 @@ class PodcastFeedParserService {
 	 * 	 pubDate: \DateTimeInterface|null,
 	 * 	 duration: int|null,
 	 * 	 mediaUrl: string|null,
-	 * 	 description: string|null
+	 * 	 description: string|null,
+	 * 	 chaptersUrl: string|null,
+	 * 	 chapters: list<array{start: float, title: string, image: ?string, url: ?string}>|null
 	 * }>
 	 *
 	 * @throws \RuntimeException If the feed cannot be parsed.
@@ -68,7 +73,9 @@ class PodcastFeedParserService {
 	 * 	 pubDate: \DateTimeInterface|null,
 	 * 	 duration: int|null,
 	 * 	 mediaUrl: string|null,
-	 * 	 description: string|null
+	 * 	 description: string|null,
+	 * 	 chaptersUrl: string|null,
+	 * 	 chapters: list<array{start: float, title: string, image: ?string, url: ?string}>|null
 	 * }>
 	 *
 	 * @throws \RuntimeException If the feed cannot be parsed.
@@ -93,7 +100,9 @@ class PodcastFeedParserService {
 	 * 	 pubDate: \DateTimeInterface|null,
 	 * 	 duration: int|null,
 	 * 	 mediaUrl: string|null,
-	 * 	 description: string|null
+	 * 	 description: string|null,
+	 * 	 chaptersUrl: string|null,
+	 * 	 chapters: list<array{start: float, title: string, image: ?string, url: ?string}>|null
 	 * }>
 	 */
 	private function episodesOf(SimplePie $feed): array {
@@ -108,7 +117,10 @@ class PodcastFeedParserService {
 				'pubDate' => ($date = $item->get_date('c')) ? new \DateTimeImmutable($date) : null,
 				'duration' => $this->parseDuration($item),
 				'mediaUrl' => $enclosure?->get_link(),
-				'description' => $item->get_description(),
+				// The full show notes (content:encoded) when the feed has them, else the summary
+				'description' => self::orNull($item->get_content()) ?? $item->get_description(),
+				'chaptersUrl' => $this->chaptersUrl($item),
+				'chapters' => $this->simpleChapters($item),
 			];
 		}
 
@@ -145,6 +157,62 @@ class PodcastFeedParserService {
 		}
 
 		return $feed;
+	}
+
+	/**
+	 * A value deep in SimplePie's nested tag arrays, or null where any level is missing
+	 *
+	 * @param list<int|string> $path
+	 */
+	private static function dig(mixed $value, array $path): mixed {
+		foreach ($path as $key) {
+			if (!is_array($value) || !array_key_exists($key, $value)) {
+				return null;
+			}
+			/** @var mixed $value */
+			$value = $value[$key];
+		}
+		return $value;
+	}
+
+	private static function orNull(?string $value): ?string {
+		return $value === null || $value === '' ? null : $value;
+	}
+
+	/** A Podcasting 2.0 chapters file (`<podcast:chapters url="…" type="application/json+chapters"/>`) */
+	private function chaptersUrl(Item $item): ?string {
+		$tags = $item->get_item_tags(self::PODCAST_NAMESPACE, 'chapters');
+		/** @var mixed $url */
+		$url = self::dig($tags, [0, 'attribs', '', 'url']);
+		return is_string($url) && $url !== '' ? $url : null;
+	}
+
+	/**
+	 * Podlove Simple Chapters listed in the feed itself
+	 *
+	 * @return list<array{start: float, title: string, image: ?string, url: ?string}>|null
+	 */
+	private function simpleChapters(Item $item): ?array {
+		$tags = $item->get_item_tags(self::PSC_NAMESPACE, 'chapters');
+		/** @var mixed $children */
+		$children = self::dig($tags, [0, 'child', self::PSC_NAMESPACE, 'chapter']);
+		if (!is_array($children) || $children === []) {
+			return null;
+		}
+		$attributes = [];
+		/** @var mixed $child */
+		foreach ($children as $child) {
+			$found = is_array($child) && is_array($child['attribs'][''] ?? null) ? $child['attribs'][''] : [];
+			$chapter = [];
+			/** @var mixed $value */
+			foreach ($found as $name => $value) {
+				if (is_scalar($value)) {
+					$chapter[(string)$name] = (string)$value;
+				}
+			}
+			$attributes[] = $chapter;
+		}
+		return PodcastChapters::fromSimpleChapters($attributes);
 	}
 
 	/**

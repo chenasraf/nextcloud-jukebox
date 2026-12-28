@@ -56,6 +56,11 @@
         Add to Queue
       </NcActionButton>
 
+      <NcActionButton close-after-click @click.stop="detailsOpen = true">
+        <template #icon><TextBoxOutline :size="20" /></template>
+        {{ t('jukebox', 'Show notes and chapters') }}
+      </NcActionButton>
+
       <template v-if="markable">
         <NcActionButton v-if="!episode.played" close-after-click @click.stop="mark(true, false)">
           <template #icon><Check :size="20" /></template>
@@ -86,10 +91,11 @@
       <slot name="actions-end" />
     </template>
   </NcListItem>
+  <EpisodeDetailsDialog v-if="detailsOpen" :episode="episode" @close="detailsOpen = false" />
 </template>
 
 <script lang="ts">
-  import { defineComponent, computed, type PropType } from 'vue'
+  import { defineComponent, computed, ref, type PropType } from 'vue'
   import { t } from '@nextcloud/l10n'
   import { type PodcastEpisode } from '@/models/media'
   import playback, { podcastEpisodeToPlayable } from '@/composables/usePlayback'
@@ -98,6 +104,8 @@
   import NcListItem from '@nextcloud/vue/components/NcListItem'
   import NcActionButton from '@nextcloud/vue/components/NcActionButton'
   import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+  import EpisodeDetailsDialog from '@/components/media/EpisodeDetailsDialog.vue'
+  import TextBoxOutline from '@icons/TextBoxOutline.vue'
   import Download from '@icons/Download.vue'
   import DownloadOutline from '@icons/DownloadOutline.vue'
   import DownloadOffOutline from '@icons/DownloadOffOutline.vue'
@@ -148,6 +156,8 @@
       CheckAll,
       Undo,
       NcLoadingIcon,
+      EpisodeDetailsDialog,
+      TextBoxOutline,
       Download,
       DownloadOutline,
       DownloadOffOutline,
@@ -172,12 +182,14 @@
       })
 
       const onPlay = () => emit('play', props.episode)
+      const detailsOpen = ref(false)
       const onPlayNext = () => addAsNext(podcastEpisodeToPlayable(props.episode))
       const onAddToQueue = () => addToQueue(podcastEpisodeToPlayable(props.episode))
       const mark = (played: boolean, upToHere: boolean) =>
         emit('mark', props.episode, played, upToHere)
 
       return {
+        detailsOpen,
         isActive,
         durationFormatted,
         pubDateFormatted,

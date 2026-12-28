@@ -8,6 +8,10 @@ use JsonSerializable;
 use OCP\AppFramework\Db\Entity;
 
 /**
+ * @method string|null getChaptersUrl()
+ * @method void setChaptersUrl(?string $url)
+ * @method string|null getChapters()
+ * @method void setChapters(?string $json)
  * @method int|null getDownloadFileId()
  * @method void setDownloadFileId(?int $fileId)
  * @method bool|null getDownloadSkipped()
@@ -45,6 +49,10 @@ class PodcastEpisode extends Entity implements JsonSerializable {
 	protected ?int $downloadFileId = null;
 	/** Removed by the listener, or not downloadable: automatic downloads leave it alone */
 	protected ?bool $downloadSkipped = false;
+	/** The Podcasting 2.0 chapters file the feed links to */
+	protected ?string $chaptersUrl = null;
+	/** The chapters as JSON, once read from that file or the feed; null while unread */
+	protected ?string $chapters = null;
 
 	public function __construct() {
 		$this->addType('actionId', 'integer');
@@ -58,6 +66,8 @@ class PodcastEpisode extends Entity implements JsonSerializable {
 		$this->addType('userId', 'string');
 		$this->addType('downloadFileId', 'integer');
 		$this->addType('downloadSkipped', 'boolean');
+		$this->addType('chaptersUrl', 'string');
+		$this->addType('chapters', 'string');
 	}
 
 	public function jsonSerialize(): array {

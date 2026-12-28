@@ -21,6 +21,7 @@ use OCA\Jukebox\ResponseDefinitions;
 use OCA\Jukebox\Service\GpodderSyncService;
 use OCA\Jukebox\Service\NextEpisodePicker;
 use OCA\Jukebox\Service\Opml;
+use OCA\Jukebox\Service\PodcastChapters;
 use OCA\Jukebox\Service\PodcastDownloader;
 use OCA\Jukebox\Service\PodcastFeedParserService;
 use OCA\Jukebox\Service\PodcastRefresher;
@@ -38,6 +39,7 @@ use OCP\BackgroundJob\IJobList;
 use OCP\Files\File;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
+use OCP\Http\Client\IClientService;
 use OCP\IDBConnection;
 use OCP\IRequest;
 use OCP\IURLGenerator;
@@ -78,6 +80,8 @@ class PodcastController extends OCSController {
 		private IDBConnection $db,
 		private PodcastRefresher $refresher,
 		private PodcastDownloader $downloader,
+		private PodcastChapters $chapters,
+		private IClientService $clientService,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -852,7 +856,8 @@ class PodcastController extends OCSController {
 			'pub_date' => $ep->getPubDate()?->format(DATE_ATOM),
 			'duration' => $ep->getDuration(),
 			'media_url' => $ep->getMediaUrl(),
-			'description' => $ep->getDescription(),
+			// A text summary: the full notes come with the episode's details
+			'description' => self::summary($ep->getDescription()),
 			'user_id' => $ep->getUserId(),
 			'image' => $cover,
 			'downloaded' => $ep->getDownloadFileId() !== null,
@@ -1007,6 +1012,87 @@ class PodcastController extends OCSController {
 	}
 
 	/**
+	 * An episode's full show notes and its chapters
+	 *
+	 * @param int $id Episode ID
+	 * @return JSONResponse<Http::STATUS_OK, array{notes: ?string, chapters: list<array{start: float, title: string, image: ?string, url: ?string}>}, array{}>
+	 *                                                                                                                                                         |JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
+	 *
+	 * 200: Show notes (HTML as the feed has it; sanitize before showing) and chapters, in order; chapter images point at this app
+	 * 401: Not signed in
+	 * 404: No such episode for this user
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/podcasts/episodes/{id}/details')]
+	public function episodeDetails(int $id): JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			$episode = $this->epMapper->find($user->getUID(), $id);
+		} catch (\OCP\AppFramework\Db\DoesNotExistException) {
+			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+		$chapters = [];
+		foreach ($this->chapters->forEpisode($episode) as $index => $chapter) {
+			if ($chapter['image'] !== null) {
+				// Remote images are blocked by Nextcloud's content policy, so they come through Jukebox
+				$chapter['image'] = $this->urlGenerator->linkToOCSRouteAbsolute('jukebox.podcast.chapterImage', ['id' => $id, 'index' => $index])
+					. '?v=' . substr(hash('xxh128', $chapter['image']), 0, 12);
+			}
+			$chapters[] = $chapter;
+		}
+		return new JSONResponse(['notes' => $episode->getDescription(), 'chapters' => $chapters]);
+	}
+
+	/**
+	 * A chapter's image
+	 *
+	 * @param int $id Episode ID
+	 * @param int $index The chapter's place in the episode's chapters
+	 * @return DataDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_GATEWAY, array{error: string}, array{}>
+	 *
+	 * 200: The image
+	 * 401: Not signed in
+	 * 404: No such episode, chapter or image
+	 * 502: The image couldn't be fetched
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/podcasts/episodes/{id}/chapters/{index}/image')]
+	public function chapterImage(int $id, int $index): DataDisplayResponse|JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			$episode = $this->epMapper->find($user->getUID(), $id);
+		} catch (\OCP\AppFramework\Db\DoesNotExistException) {
+			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+		$url = $this->chapters->forEpisode($episode)[$index]['image'] ?? null;
+		if ($url === null) {
+			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+		try {
+			$response = $this->clientService->newClient()->get($url, ['timeout' => 10, 'headers' => ['User-Agent' => 'Nextcloud Jukebox']]);
+			$type = strtolower(trim(explode(';', $response->getHeader('Content-Type'))[0]));
+			$body = $response->getBody();
+			$bytes = is_resource($body) ? (string)stream_get_contents($body, PodcastChapters::MAX_IMAGE_BYTES + 1) : (string)$body;
+		} catch (\Throwable $e) {
+			return new JSONResponse(['error' => 'Couldn’t fetch the image'], Http::STATUS_BAD_GATEWAY);
+		}
+		// Only images, so a chapter can't make Jukebox serve a page as its own
+		if (!in_array($type, PodcastChapters::IMAGE_TYPES, true) || strlen($bytes) > PodcastChapters::MAX_IMAGE_BYTES) {
+			return new JSONResponse(['error' => 'Not an image'], Http::STATUS_BAD_GATEWAY);
+		}
+		$image = new DataDisplayResponse($bytes, Http::STATUS_OK, ['Content-Type' => $type]);
+		$image->cacheFor(7 * 24 * 3600, false, true);
+		return $image;
+	}
+
+	/**
 	 * Get the last known playback position for a podcast episode
 	 *
 	 * @param int $id Episode ID
@@ -1049,5 +1135,15 @@ class PodcastController extends OCSController {
 		}
 		$duration = $episode->getDuration();
 		return $duration !== null && $duration > 0 && $skip >= $duration ? 0 : $skip;
+	}
+
+	/** Show notes as a few lines of plain text */
+	private static function summary(?string $html): ?string {
+		if ($html === null || $html === '') {
+			return $html;
+		}
+		$text = html_entity_decode(strip_tags((string)preg_replace('/<(br|\/p|\/li|\/h\d)\b[^>]*>/i', ' ', $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+		$text = trim((string)preg_replace('/\s+/u', ' ', $text));
+		return mb_strlen($text) > 400 ? rtrim(mb_substr($text, 0, 400)) . '…' : $text;
 	}
 }

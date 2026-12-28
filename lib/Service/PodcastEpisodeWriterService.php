@@ -31,7 +31,9 @@ class PodcastEpisodeWriterService {
 	 *     pubDate: DateTimeInterface|null,
 	 *     duration: int|null,
 	 *     mediaUrl: string|null,
-	 *     description: string|null
+	 *     description: string|null,
+	 *     chaptersUrl?: string|null,
+	 *     chapters?: list<array{start: float, title: string, image: ?string, url: ?string}>|null
 	 * }> $episodes Parsed episode data
 	 *
 	 * @return PodcastEpisode[]
@@ -62,6 +64,14 @@ class PodcastEpisodeWriterService {
 			$ep->setDuration($data['duration']);
 			$ep->setMediaUrl($data['mediaUrl']);
 			$ep->setDescription($data['description']);
+			$chaptersUrl = $data['chaptersUrl'] ?? null;
+			if (isset($data['chapters'])) {
+				$ep->setChapters((string)json_encode($data['chapters']));
+			} elseif ($chaptersUrl !== $ep->getChaptersUrl()) {
+				// A different chapters file: read it again when the episode is opened
+				$ep->setChapters(null);
+			}
+			$ep->setChaptersUrl($chaptersUrl);
 
 			if ($existing) {
 				$this->epMapper->update($ep);
