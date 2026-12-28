@@ -12,7 +12,6 @@
       <div class="recent-episodes">
         <h4>Recently Played / Latest Episodes</h4>
         <PodcastEpisodeCardItem v-for="ep in nextEpisodes" :key="ep.id" :episode="ep" />
-        <p class="empty-state">Coming soon…</p>
       </div>
     </div>
 
@@ -92,11 +91,9 @@
       const fetchEpisodes = async () => {
         try {
           const res = await axios.get('/podcasts/next')
-          subscriptions.value = res.data.subscriptions
+          nextEpisodes.value = res.data.episodes ?? []
         } catch (err) {
-          console.error('Failed to load subscriptions:', err)
-        } finally {
-          isLoading.value = false
+          console.error('Failed to load next episodes:', err)
         }
       }
 
@@ -104,9 +101,10 @@
         const index = subscriptions.value.findIndex((s) => s.id === sub.id)
         if (index !== -1) {
           subscriptions.value[index] = sub
-          return
+        } else {
+          subscriptions.value.unshift(sub)
         }
-        subscriptions.value.unshift(sub)
+        fetchEpisodes()
       }
 
       const removeSubscription = async (sub: PodcastSubscription) => {
@@ -122,6 +120,7 @@
 
       onMounted(() => {
         fetchSubscriptions()
+        fetchEpisodes()
       })
 
       return {
@@ -139,23 +138,23 @@
 
 <style scoped>
   .podcast-sub-list {
-  display: flex;
-  flex-wrap: wrap;
-}
+    display: flex;
+    flex-wrap: wrap;
+  }
 
-.recent-episodes {
-  margin-top: 2rem;
-}
+  .recent-episodes {
+    margin-top: 2rem;
+  }
 
-h4 {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-}
+  h4 {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+  }
 
-.empty-state {
-  text-align: center;
-  font-style: italic;
-  color: var(--color-text-maxcontrast);
-}
+  .empty-state {
+    text-align: center;
+    font-style: italic;
+    color: var(--color-text-maxcontrast);
+  }
 </style>
