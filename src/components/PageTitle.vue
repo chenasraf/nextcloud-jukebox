@@ -12,6 +12,9 @@
     <h3>
       <slot />
     </h3>
+    <div v-if="$slots.actions" class="title-actions">
+      <slot name="actions" />
+    </div>
   </header>
 </template>
 
@@ -68,6 +71,17 @@
       // Clear of the back button on both sides, so the title stays centred
       padding-inline: calc(2 * var(--default-clickable-area, 34px) + 1rem);
     }
+  }
+
+  // The page's own controls, at the far end so the title stays centred
+  .title-actions {
+    position: absolute;
+    inset-inline-end: var(--app-navigation-padding, 8px);
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
   }
 
   // Beside the sidebar toggle Nextcloud puts in the content's top corner, not under it

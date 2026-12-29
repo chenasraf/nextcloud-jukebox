@@ -2,6 +2,9 @@
   <div class="page">
     <PageTitle>
       <slot name="title" />
+      <template v-if="$slots['title-actions']" #actions>
+        <slot name="title-actions" />
+      </template>
     </PageTitle>
 
     <main v-if="isLoading && placeholder" class="page-content">

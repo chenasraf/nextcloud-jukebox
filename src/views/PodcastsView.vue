@@ -1,6 +1,41 @@
 <template>
   <Page placeholder="podcasts" :loader="subscriptionsLoader" :error-message="errorMessage">
     <template #title> Podcasts </template>
+    <template v-if="subscriptions.length" #title-actions>
+      <NcActions :aria-label="t('jukebox', 'View options')" :title="t('jukebox', 'View options')">
+        <template #icon><ViewSplitVertical :size="20" /></template>
+        <NcActionCaption :name="t('jukebox', 'Layout on wide screens')" />
+        <NcActionRadio
+          name="podcasts-layout"
+          value="columns"
+          :model-value="layout"
+          @update:model-value="setView('podcasts_layout', 'columns')">
+          {{ t('jukebox', 'Side by side') }}
+        </NcActionRadio>
+        <NcActionRadio
+          name="podcasts-layout"
+          value="stacked"
+          :model-value="layout"
+          @update:model-value="setView('podcasts_layout', 'stacked')">
+          {{ t('jukebox', 'Stacked') }}
+        </NcActionRadio>
+        <NcActionCaption :name="t('jukebox', 'Order')" />
+        <NcActionRadio
+          name="podcasts-order"
+          value="podcasts-first"
+          :model-value="order"
+          @update:model-value="setView('podcasts_order', 'podcasts-first')">
+          {{ t('jukebox', 'Podcasts first') }}
+        </NcActionRadio>
+        <NcActionRadio
+          name="podcasts-order"
+          value="episodes-first"
+          :model-value="order"
+          @update:model-value="setView('podcasts_order', 'episodes-first')">
+          {{ t('jukebox', 'Episodes first') }}
+        </NcActionRadio>
+      </NcActions>
+    </template>
 
     <AddPodcastModal
       v-if="isAddModalOpen"
@@ -33,37 +68,6 @@
                   <template #icon><FileDownloadOutline :size="20" /></template>
                   {{ t('jukebox', 'Export to a file (OPML)') }}
                 </NcActionLink>
-                <NcActionSeparator />
-                <NcActionCaption :name="t('jukebox', 'Layout on wide screens')" />
-                <NcActionRadio
-                  name="podcasts-layout"
-                  value="columns"
-                  :model-value="layout"
-                  @update:model-value="setView('podcasts_layout', 'columns')">
-                  {{ t('jukebox', 'Side by side') }}
-                </NcActionRadio>
-                <NcActionRadio
-                  name="podcasts-layout"
-                  value="stacked"
-                  :model-value="layout"
-                  @update:model-value="setView('podcasts_layout', 'stacked')">
-                  {{ t('jukebox', 'Stacked') }}
-                </NcActionRadio>
-                <NcActionCaption :name="t('jukebox', 'Order')" />
-                <NcActionRadio
-                  name="podcasts-order"
-                  value="podcasts-first"
-                  :model-value="order"
-                  @update:model-value="setView('podcasts_order', 'podcasts-first')">
-                  {{ t('jukebox', 'Podcasts first') }}
-                </NcActionRadio>
-                <NcActionRadio
-                  name="podcasts-order"
-                  value="episodes-first"
-                  :model-value="order"
-                  @update:model-value="setView('podcasts_order', 'episodes-first')">
-                  {{ t('jukebox', 'Episodes first') }}
-                </NcActionRadio>
               </NcActions>
             </span>
           </h4>
@@ -142,7 +146,7 @@
   import NcActions from '@nextcloud/vue/components/NcActions'
   import NcActionCaption from '@nextcloud/vue/components/NcActionCaption'
   import NcActionRadio from '@nextcloud/vue/components/NcActionRadio'
-  import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
+  import ViewSplitVertical from '@icons/ViewSplitVertical.vue'
   import { axios } from '@/axios'
   import { useLoader } from '@/composables/useLoader'
   import Page from '@/components/Page.vue'
@@ -187,7 +191,7 @@
       NcActionLink,
       FileUploadOutline,
       FileDownloadOutline,
-      NcActionSeparator,
+      ViewSplitVertical,
     },
     setup() {
       // Shown straight from the session cache on a return visit, then refreshed quietly
