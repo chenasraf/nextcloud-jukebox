@@ -52,6 +52,8 @@ export interface PodcastSubscription {
   favorited: boolean
   /** The listener's own groups for the podcast */
   groups: string[]
+  /** The podcast's page leaves out played episodes */
+  hide_played: boolean
 }
 
 /** The order a podcast's episodes are listed in, which also decides its next episode */

@@ -46,6 +46,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setLastModified(?string $lastModified)
  * @method string|null getLastFetchError()
  * @method void setLastFetchError(?string $error)
+ * @method bool getHidePlayed()
+ * @method void setHidePlayed(bool $hide)
  * @method bool getFavorited()
  * @method void setFavorited(bool $favorited)
  */
@@ -84,6 +86,8 @@ class PodcastSubscription extends Entity implements JsonSerializable {
 	/** Tell the listener when new episodes come out; opt-in */
 	protected bool $notifyNewEpisodes = false;
 	protected bool $favorited = false;
+	/** The podcast's page leaves out played episodes */
+	protected bool $hidePlayed = false;
 	/** The listener's own groups for the podcast, as a JSON list */
 	protected ?string $userGroups = null;
 
@@ -108,6 +112,7 @@ class PodcastSubscription extends Entity implements JsonSerializable {
 		$this->addType('skipIntro', 'integer');
 		$this->addType('notifyNewEpisodes', 'boolean');
 		$this->addType('favorited', 'boolean');
+		$this->addType('hidePlayed', 'boolean');
 		$this->addType('userGroups', 'string');
 	}
 

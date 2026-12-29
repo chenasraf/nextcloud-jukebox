@@ -108,17 +108,26 @@
     </NcNoteCard>
 
     <div v-if="podcast" class="episode-order">
+      <span class="order-buttons">
+        <NcCheckboxRadioSwitch
+          v-for="option in orderOptions"
+          :key="option.value"
+          :model-value="podcast.episode_order"
+          :value="option.value"
+          name="episode-order"
+          type="radio"
+          button-variant
+          button-variant-grouped="horizontal"
+          @update:model-value="setOrder(option.value)">
+          {{ option.label }}
+        </NcCheckboxRadioSwitch>
+      </span>
       <NcCheckboxRadioSwitch
-        v-for="option in orderOptions"
-        :key="option.value"
-        :model-value="podcast.episode_order"
-        :value="option.value"
-        name="episode-order"
-        type="radio"
-        button-variant
-        button-variant-grouped="horizontal"
-        @update:model-value="setOrder(option.value)">
-        {{ option.label }}
+        class="hide-played"
+        type="switch"
+        :model-value="podcast.hide_played"
+        @update:model-value="setHidePlayed($event)">
+        {{ t('jukebox', 'Hide played') }}
       </NcCheckboxRadioSwitch>
     </div>
 
@@ -132,9 +141,18 @@
 
     <LoadingPlaceholder v-else-if="episodesLoader.loading && !episodes.length" variant="row" />
 
+    <NcNoteCard v-else-if="episodes.length && !shownEpisodes.length" type="info">
+      <p>
+        {{
+          n('jukebox', 'The %n episode is played.', 'All %n episodes are played.', episodes.length)
+        }}
+      </p>
+      <NcButton @click="setHidePlayed(false)">{{ t('jukebox', 'Show them') }}</NcButton>
+    </NcNoteCard>
+
     <div v-else-if="episodes.length">
       <PodcastEpisodeListItem
-        v-for="ep in episodes"
+        v-for="ep in shownEpisodes"
         :key="ep.id"
         :episode="ep"
         :cover="podcast?.image ?? undefined"
@@ -347,6 +365,23 @@
         }
       }
 
+      // Played episodes can stay out of the way, as each podcast is set
+      const shownEpisodes = computed(() =>
+        podcast.value?.hide_played ? episodes.value.filter((ep) => !ep.played) : episodes.value,
+      )
+      const setHidePlayed = async (hide: boolean) => {
+        const current = podcast.value
+        if (!current || current.hide_played === hide) return
+        current.hide_played = hide
+        try {
+          await axios.put(`/podcasts/subscriptions/${current.id}`, { hidePlayed: hide })
+        } catch (err) {
+          console.error('Failed to save hide played:', err)
+          current.hide_played = !hide
+          showError(t('jukebox', 'Couldn’t save the setting'))
+        }
+      }
+
       const refreshing = ref(false)
       const refresh = async () => {
         refreshing.value = true
@@ -494,6 +529,9 @@
         keepOptions,
         skipOptions,
         saveSetting,
+        shownEpisodes,
+        setHidePlayed,
+        n,
         downloading,
         setDownloaded,
         refresh,
@@ -533,7 +571,15 @@
 
   .episode-order {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.5rem;
     margin-bottom: 1em;
+  }
+
+  // The order choices are one set of buttons, with no gap between them
+  .order-buttons {
+    display: flex;
   }
 
   .section-error p {

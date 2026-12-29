@@ -336,6 +336,7 @@ class PodcastController extends OCSController {
 	 * @param int|null $skipIntro Seconds an episode starts at the first time it plays, up to 600
 	 * @param bool|null $notifyNewEpisodes Send a notification when new episodes come out
 	 * @param bool|null $favorited Keep the podcast among your favorites
+	 * @param bool|null $hidePlayed Leave played episodes out of the podcast's page
 	 * @param list<string>|null $groups Your own groups for the podcast; an empty list takes it out of all of them
 	 * @return JSONResponse<Http::STATUS_OK, JukeboxPodcastSubscription, array{}>
 	 *                                                                            |JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
@@ -356,6 +357,7 @@ class PodcastController extends OCSController {
 		?bool $notifyNewEpisodes = null,
 		?bool $favorited = null,
 		?array $groups = null,
+		?bool $hidePlayed = null,
 	): JSONResponse {
 		$user = $this->userSession->getUser();
 		if ($user === null) {
@@ -394,6 +396,9 @@ class PodcastController extends OCSController {
 		}
 		if ($favorited !== null) {
 			$subscription->setFavorited($favorited);
+		}
+		if ($hidePlayed !== null) {
+			$subscription->setHidePlayed($hidePlayed);
 		}
 		if ($groups !== null) {
 			$subscription->setGroups($groups);
@@ -860,6 +865,7 @@ class PodcastController extends OCSController {
 			'notify_new_episodes' => $sub->getNotifyNewEpisodes(),
 			'favorited' => $sub->getFavorited(),
 			'groups' => $sub->getGroups(),
+			'hide_played' => $sub->getHidePlayed(),
 		];
 	}
 

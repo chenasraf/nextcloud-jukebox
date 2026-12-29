@@ -335,7 +335,8 @@
                     "skip_intro",
                     "notify_new_episodes",
                     "favorited",
-                    "groups"
+                    "groups",
+                    "hide_played"
                 ],
                 "properties": {
                     "id": {
@@ -412,6 +413,9 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "hide_played": {
+                        "type": "boolean"
                     }
                 }
             },
@@ -6277,6 +6281,12 @@
                                         "items": {
                                             "type": "string"
                                         }
+                                    },
+                                    "hidePlayed": {
+                                        "type": "boolean",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Leave played episodes out of the podcast's page"
                                     }
                                 }
                             }

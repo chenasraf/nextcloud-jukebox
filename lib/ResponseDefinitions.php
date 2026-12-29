@@ -77,6 +77,7 @@ namespace OCA\Jukebox;
  *   notify_new_episodes: bool,
  *   favorited: bool,
  *   groups: list<string>,
+ *   hide_played: bool,
  * }
  *
  * @psalm-type JukeboxPodcastEpisode = array{
