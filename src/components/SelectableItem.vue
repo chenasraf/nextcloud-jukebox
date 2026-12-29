@@ -131,10 +131,11 @@
     margin-top: -14px;
   }
 
-  // In a card's top corner, clear of a star or menu at the other end
+  // In a card's top corner, clear of a star or menu at the other end; a page
+  // can move it onto a picture that sits further in
   .selectable--card .selectable__box {
-    inset-inline-start: 0.375rem;
-    top: 0.375rem;
+    inset-inline-start: var(--select-box-start, 0.375rem);
+    top: var(--select-box-top, 0.375rem);
   }
 
   .selectable:hover .selectable__box,

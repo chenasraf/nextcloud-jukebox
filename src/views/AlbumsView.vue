@@ -6,7 +6,9 @@
       v-for="album in albums"
       :key="album.album + '|' + album.albumArtist"
       :selection="selection"
-      :item-key="album.albumArtist + '|' + album.album">
+      :item-key="album.albumArtist + '|' + album.album"
+      layout="card"
+      class="album-row">
       <AlbumListItem :album="album" @play="handlePlay" />
     </SelectableItem>
 
@@ -82,5 +84,11 @@
 </script>
 
 <style scoped lang="scss">
+  // On the album cover's corner, which sits inside the row's padding
+  .album-row {
+    --select-box-start: 1.625rem;
+    --select-box-top: 1.5rem;
+  }
+
   /* Page component handles layout, no need for separate .albums-view styles */
 </style>
