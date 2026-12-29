@@ -510,6 +510,20 @@ function playIndex(index: number) {
   }
 }
 
+/** Something comes after the current item in the queue */
+const canNext = computed(
+  () => currentIndex.value >= 0 && currentIndex.value + 1 < queue.value.length,
+)
+/**
+ * Previous goes back an item, or restarts the current one when it's a few
+ * seconds in; a live station has nothing to restart
+ */
+const canPrev = computed(() => {
+  const media = currentMedia.value
+  if (!media) return false
+  return currentIndex.value > 0 || (media.type !== 'radio' && currentTime.value >= 2)
+})
+
 function next() {
   if (currentIndex.value + 1 < queue.value.length) {
     playIndex(currentIndex.value + 1)
@@ -922,6 +936,8 @@ function usePlayback() {
     playIndex,
     next,
     prev,
+    canNext,
+    canPrev,
     togglePlay,
     pause,
     setSeek,

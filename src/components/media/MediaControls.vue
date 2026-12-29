@@ -18,7 +18,7 @@
           aria-label="Previous"
           size="normal"
           @click="playback.prev"
-          :disabled="isLoading">
+          :disabled="isLoading || !canPrev">
           <template #icon>
             <SkipPrevious :size="20" />
           </template>
@@ -43,7 +43,7 @@
           aria-label="Next"
           size="normal"
           @click="playback.next"
-          :disabled="isLoading">
+          :disabled="isLoading || !canNext">
           <template #icon>
             <SkipNext :size="20" />
           </template>
@@ -378,6 +378,8 @@
       }
 
       return {
+        canPrev: rawPlayback.canPrev,
+        canNext: rawPlayback.canNext,
         showFullscreen,
 
         isFullscreen: computed(() =>
