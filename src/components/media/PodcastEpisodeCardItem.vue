@@ -52,6 +52,14 @@
           <template #icon><Podcast :size="20" /></template>
           {{ t('jukebox', 'Open podcast') }}
         </NcActionRouter>
+        <NcActionButton close-after-click @click.stop="playNext">
+          <template #icon><SkipNext :size="20" /></template>
+          {{ t('jukebox', 'Play next') }}
+        </NcActionButton>
+        <NcActionButton close-after-click @click.stop="addToQueue">
+          <template #icon><PlaylistPlus :size="20" /></template>
+          {{ t('jukebox', 'Add to queue') }}
+        </NcActionButton>
         <NcActionButton :disabled="pending" close-after-click @click.stop="mark(false)">
           <template #icon><Check :size="20" /></template>
           {{ t('jukebox', 'Mark as played') }}
@@ -75,6 +83,9 @@
   import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
   import { usePendingEpisodes } from '@/composables/usePendingEpisodes'
   import Check from '@icons/Check.vue'
+  import SkipNext from '@icons/SkipNext.vue'
+  import PlaylistPlus from '@icons/PlaylistPlus.vue'
+  import playback, { podcastEpisodeToPlayable } from '@/composables/usePlayback'
   import CheckAll from '@icons/CheckAll.vue'
   import Play from '@icons/Play.vue'
   import Podcast from '@icons/Podcast.vue'
@@ -107,6 +118,8 @@
       NcActionButton,
       NcActions,
       NcActionRouter,
+      SkipNext,
+      PlaylistPlus,
       NcButton,
     },
     setup(props, { emit }) {
@@ -127,7 +140,12 @@
           : null
       })
 
+      const playNext = () => playback.addAsNext(podcastEpisodeToPlayable(props.episode))
+      const addToQueue = () => playback.addToQueue(podcastEpisodeToPlayable(props.episode))
+
       return {
+        playNext,
+        addToQueue,
         pending,
         progress,
         timeLeft,
