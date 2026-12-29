@@ -130,6 +130,31 @@ class GpodderSyncServiceTest extends TestCase {
 		$this->assertSame('2026-12-01 10:00:00', $this->prefs[GpodderSyncService::SUBSCRIPTIONS_MARKER]);
 	}
 
+	public function testEveryNewSubscriptionExistsBeforeAnyFeedIsFetched(): void {
+		$this->gpSubs->method('findChangedSince')->willReturn([
+			$this->gpSub(7, self::FEED, true, '2026-12-01 10:00:00'),
+			$this->gpSub(8, 'https://example.com/other.xml', true, '2026-12-01 10:00:01'),
+		]);
+		$countsAtFetch = [];
+		$this->subWriter->method('fetchSubscriptionMetadata')->willReturnCallback(function () use (&$countsAtFetch): void {
+			$countsAtFetch[] = count($this->jukeboxSubs);
+		});
+
+		$this->service()->syncUser(self::USER);
+
+		$this->assertSame([2, 2], $countsAtFetch);
+	}
+
+	public function testAFeedThatCantBeReadDuringImportSaysWhy(): void {
+		$this->gpSubs->method('findChangedSince')->willReturn([$this->gpSub(7, self::FEED, true, '2026-12-01 10:00:00')]);
+		$this->subWriter->method('fetchSubscriptionMetadata')->willThrowException(new \RuntimeException('Connection timed out'));
+
+		$this->service()->syncUser(self::USER);
+
+		$this->assertSame('Connection timed out', $this->jukeboxSubs[0]->getLastFetchError());
+		$this->assertNotNull($this->jukeboxSubs[0]->getLastFetchedAt());
+	}
+
 	public function testAnExistingJukeboxSubscriptionWithTheSameUrlIsLinkedNotDuplicated(): void {
 		$this->jukeboxSubs[] = $this->jukeboxSub(1, self::FEED, gpodderId: null);
 		$this->gpSubs->method('findChangedSince')->willReturn([$this->gpSub(7, self::FEED, true, '2026-12-01 10:00:00')]);

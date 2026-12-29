@@ -7,11 +7,24 @@
       width="128"
       height="128"
       class="cover" />
-    <Podcast v-else :size="128" />
+    <div v-else class="cover cover--empty">
+      <Podcast :size="64" />
+    </div>
 
     <div class="metadata-container">
       <div class="metadata">
-        <div class="title">{{ subscription.title || 'Untitled Podcast' }}</div>
+        <div class="title">{{ title }}</div>
+        <div
+          v-if="subscription.last_fetch_error"
+          class="status status--error"
+          :title="subscription.last_fetch_error">
+          <AlertCircleOutline :size="16" />
+          {{ t('jukebox', 'Couldn’t read this feed') }}
+        </div>
+        <div v-else-if="fetching" class="status">
+          <NcLoadingIcon :size="16" />
+          {{ t('jukebox', 'Fetching…') }}
+        </div>
         <div class="author" v-if="subscription.author">{{ subscription.author }}</div>
         <div class="description" v-if="subscription.description">
           {{ htmlToText(subscription.description) }}
@@ -30,8 +43,11 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, type PropType } from 'vue'
+  import { computed, defineComponent, type PropType } from 'vue'
+  import { t } from '@nextcloud/l10n'
   import NcButton from '@nextcloud/vue/components/NcButton'
+  import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+  import AlertCircleOutline from '@icons/AlertCircleOutline.vue'
   import Podcast from '@icons/Podcast.vue'
   import Delete from '@icons/Delete.vue'
   import type { PodcastSubscription } from '@/models/media'
@@ -51,15 +67,32 @@
     },
     emits: ['click', 'remove'],
     components: {
+      NcLoadingIcon,
+      AlertCircleOutline,
       Podcast,
       Delete,
       NcButton,
     },
-    setup(_, { emit }) {
+    setup(props, { emit }) {
       const onClick = () => emit('click')
       const remove = (sub: PodcastSubscription) => emit('remove', sub)
 
-      return { onClick, remove, htmlToText }
+      // Before its feed is read, a podcast is known only by its address
+      const title = computed(() => {
+        const sub = props.subscription
+        if (sub.title) return sub.title
+        try {
+          return new URL(sub.url ?? '').host.replace(/^www\./, '')
+        } catch {
+          return t('jukebox', 'Untitled podcast')
+        }
+      })
+      // Its feed hasn't been read yet: it was just added
+      const fetching = computed(
+        () => props.subscription.last_fetched_at === null && !props.subscription.title,
+      )
+
+      return { t, onClick, remove, htmlToText, title, fetching }
     },
   })
 </script>
@@ -90,6 +123,26 @@
       aspect-ratio: 1;
       border-radius: 8px;
       object-fit: cover;
+
+      &--empty {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: var(--color-background-dark);
+        color: var(--color-text-maxcontrast);
+      }
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      font-size: 0.85rem;
+      color: var(--color-text-maxcontrast);
+
+      &--error {
+        color: var(--color-text-error, var(--color-error-text));
+      }
     }
 
     .metadata-container {

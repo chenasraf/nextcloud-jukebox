@@ -137,7 +137,7 @@
 
 <script lang="ts">
   import { usePendingEpisodes } from '@/composables/usePendingEpisodes'
-  import { computed, defineComponent, onMounted, ref } from 'vue'
+  import { computed, defineComponent, onMounted, onUnmounted, ref, watch } from 'vue'
   import { usePodcastCache, type PodcastsView } from '@/composables/usePodcastCache'
   import NcActions from '@nextcloud/vue/components/NcActions'
   import NcActionCaption from '@nextcloud/vue/components/NcActionCaption'
@@ -256,6 +256,39 @@
         { label: 'next episodes', quiet: () => cache.nextEpisodes.value !== null },
       )
       const fetchEpisodes = () => episodesLoader.reload()
+
+      // Podcasts just added, by hand or from gPodder Sync, fill in as their
+      // feeds are read in the background: the page checks back until they have
+      const POLL_MS = 10_000
+      const POLL_FOR_MS = 10 * 60_000
+      let pollTimer: number | undefined
+      let pollingSince = 0
+      const waitingForFeeds = computed(() =>
+        subscriptions.value.some((s) => s.last_fetched_at === null && !s.title),
+      )
+      const stopPolling = () => {
+        window.clearTimeout(pollTimer)
+        pollTimer = undefined
+      }
+      const poll = () => {
+        stopPolling()
+        if (!waitingForFeeds.value || Date.now() - pollingSince > POLL_FOR_MS) return
+        pollTimer = window.setTimeout(async () => {
+          await Promise.all([subscriptionsLoader.reload(), episodesLoader.reload()])
+          poll()
+        }, POLL_MS)
+      }
+      watch(
+        waitingForFeeds,
+        (waiting) => {
+          if (waiting && pollTimer === undefined) {
+            pollingSince = Date.now()
+            poll()
+          }
+        },
+        { immediate: true },
+      )
+      onUnmounted(stopPolling)
 
       const addSubscription = async (sub: PodcastSubscription) => {
         const index = subscriptions.value.findIndex((s) => s.id === sub.id)

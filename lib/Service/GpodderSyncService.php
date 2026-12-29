@@ -36,6 +36,9 @@ use Psr\Log\LoggerInterface;
  * up from there with no manual step.
  */
 class GpodderSyncService {
+	/** @var list<PodcastSubscription> Created by the running import, feeds not fetched yet */
+	private array $created = [];
+
 	public const SUBSCRIPTIONS_MARKER = 'gpodder_subscriptions_marker';
 	public const ACTIONS_MARKER = 'gpodder_actions_marker';
 	/** Seconds between play/resume updates sent for one episode */
@@ -264,7 +267,40 @@ class GpodderSyncService {
 		if ($advanceTo !== null && $advanceTo !== '') {
 			$this->setMarker($userId, self::SUBSCRIPTIONS_MARKER, $advanceTo);
 		}
+		$this->fetchCreated();
 		return $changed;
+	}
+
+	/**
+	 * Fetches the feeds of the subscriptions this run created, so progress for
+	 * their episodes can be imported in the same run. They're all created
+	 * first: fetching dozens of feeds takes minutes, and until then the
+	 * Podcasts page would list only some of them.
+	 */
+	private function fetchCreated(): void {
+		$created = $this->created;
+		$this->created = [];
+		foreach ($created as $sub) {
+			$userId = (string)$sub->getUserId();
+			$url = (string)$sub->getUrl();
+			try {
+				$this->subWriter->fetchSubscriptionMetadata($sub);
+				$this->epWriter->storeEpisodes($userId, $sub, $this->parser->parseEpisodes($url));
+				$sub->setLastFetchError(null);
+			} catch (\Throwable $e) {
+				// The regular feed checks try again; the error says why meanwhile
+				$this->logger->warning('Could not fetch a podcast feed from gpoddersync', [
+					'userId' => $userId, 'url' => $url, 'exception' => $e,
+				]);
+				$sub->setLastFetchError(mb_substr($e->getMessage(), 0, 500));
+			}
+			$sub->setLastFetchedAt($this->time->getTime());
+			try {
+				$this->subMapper->update($sub);
+			} catch (\Throwable $e) {
+				$this->logger->warning('Could not save a podcast feed check', ['userId' => $userId, 'url' => $url, 'exception' => $e]);
+			}
+		}
 	}
 
 	/**
@@ -319,9 +355,7 @@ class GpodderSyncService {
 	}
 
 	/**
-	 * Fetches the feed straight away, so progress for its episodes can be
-	 * imported in the same run. A failed fetch leaves the subscription for the
-	 * regular feed jobs to fill in.
+	 * Its feed is fetched once every new subscription of the run exists
 	 */
 	private function createSubscription(string $userId, int $gpodderId, string $url): void {
 		$sub = new PodcastSubscription();
@@ -332,16 +366,7 @@ class GpodderSyncService {
 		$sub->setSubscribed(true);
 		$sub->setUpdated(new \DateTime('@' . $this->time->getTime()));
 		$sub->setGpodderSyncedAt($this->time->getTime());
-		$sub = $this->subMapper->insert($sub);
-
-		try {
-			$this->subWriter->fetchSubscriptionMetadata($sub);
-			$this->epWriter->storeEpisodes($userId, $sub, $this->parser->parseEpisodes($url));
-		} catch (\Throwable $e) {
-			$this->logger->warning('Could not fetch a podcast feed from gpoddersync', [
-				'userId' => $userId, 'url' => $url, 'exception' => $e,
-			]);
-		}
+		$this->created[] = $this->subMapper->insert($sub);
 	}
 
 	/**
