@@ -11,7 +11,7 @@
 
     <div v-if="podcast" class="podcast-info">
       <img v-if="podcast.image" :src="podcast.image" alt="Podcast cover" class="cover" />
-      <Podcast v-else :size="100" />
+      <div v-else class="cover cover--empty"><Podcast :size="56" /></div>
 
       <div class="meta">
         <h2>{{ podcast.title }}</h2>
@@ -40,6 +40,10 @@
           <NcButton variant="tertiary" @click="settingsOpen = true">
             <template #icon><CogOutline :size="20" /></template>
             {{ t('jukebox', 'Settings') }}
+          </NcButton>
+          <NcButton variant="tertiary" @click="unsubscribeHere">
+            <template #icon><Delete :size="20" /></template>
+            {{ t('jukebox', 'Unsubscribe') }}
           </NcButton>
         </div>
       </div>
@@ -168,7 +172,9 @@
   import { computed, defineComponent, ref } from 'vue'
   import { useLoader } from '@/composables/useLoader'
   import { usePodcastCache } from '@/composables/usePodcastCache'
-  import { useRoute } from 'vue-router'
+  import { useRoute, useRouter } from 'vue-router'
+  import { unsubscribe } from '@/composables/useUnsubscribe'
+  import Delete from '@icons/Delete.vue'
   import { n, t } from '@nextcloud/l10n'
   import { showError } from '@nextcloud/dialogs'
   import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
@@ -202,6 +208,7 @@
       NcDialog,
       NcSelect,
       CogOutline,
+      Delete,
       LoadingPlaceholder,
       NcButton,
       NcNoteCard,
@@ -214,6 +221,7 @@
     },
     setup() {
       const route = useRoute()
+      const router = useRouter()
       const podcastId = Number(route.params.id)
 
       // Shown straight from the session cache on a return visit, then refreshed quietly
@@ -381,7 +389,12 @@
         overwriteQueue([podcastEpisodeToPlayable(episode)], 0)
       }
 
+      const unsubscribeHere = async () => {
+        if (podcast.value && (await unsubscribe(podcast.value))) router.push('/podcasts')
+      }
+
       return {
+        unsubscribeHere,
         podcast,
         episodes,
         loader,
@@ -447,10 +460,20 @@
     margin-bottom: 1em;
 
     .cover {
+      flex-shrink: 0;
       width: 100px;
       height: 100px;
       object-fit: cover;
       margin-right: 1em;
+      border-radius: var(--border-radius-large);
+
+      &--empty {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: var(--color-background-dark);
+        color: var(--color-text-maxcontrast);
+      }
     }
 
     .meta {
