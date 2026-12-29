@@ -90,37 +90,29 @@
               :class="{ 'entry--played': entry.media.played === true }"
               :name="entryTitle(entry)"
               :bold="false"
-              :active="isCurrent(entry)"
+              :active="playStateOfEntry(entry, index) !== null"
               @click.prevent="playFrom(index)">
               <template #icon>
                 <span class="entry-number">{{ index + 1 }}</span>
-                <span class="cover-wrap">
-                  <MediaCover
-                    :src="coverFor(entry)"
-                    :icon="iconFor(entry)"
-                    :badge="iconFor(entry)"
-                    :badge-label="kindFor(entry)" />
-                  <span
-                    v-if="progressOf(entry) !== null"
-                    class="progress"
-                    role="progressbar"
-                    :aria-valuenow="Math.round(progressOf(entry)! * 100)"
-                    aria-valuemin="0"
-                    aria-valuemax="100"
-                    :aria-label="t('jukebox', 'Listened')">
-                    <span
-                      class="progress-fill"
-                      :style="{ width: `${progressOf(entry)! * 100}%` }" />
-                  </span>
-                </span>
+                <MediaCover
+                  :src="coverFor(entry)"
+                  :state="playStateOfEntry(entry, index)"
+                  hover-play
+                  :icon="iconFor(entry)"
+                  :badge="iconFor(entry)"
+                  :badge-label="kindFor(entry)" />
+                <RowProgress
+                  v-if="progressOf(entry, index) !== null"
+                  :value="progressOf(entry, index)!"
+                  :label="t('jukebox', 'Listened')" />
               </template>
               <template #subname>
                 <span v-if="entry.media.played === true" class="played-badge">
                   <Check :size="14" />
                   {{ t('jukebox', 'Played') }} ·
                 </span>
-                <template v-if="timeLeftOf(entry)">
-                  {{ t('jukebox', '{time} left', { time: timeLeftOf(entry) ?? '' }) }} ·
+                <template v-if="timeLeftOf(entry, index)">
+                  {{ t('jukebox', '{time} left', { time: timeLeftOf(entry, index) ?? '' }) }} ·
                 </template>
                 {{ entrySubtitle(entry) }}
               </template>
@@ -211,6 +203,8 @@
   import DragVertical from '@icons/DragVertical.vue'
   import ShuffleVariant from '@icons/ShuffleVariant.vue'
   import Check from '@icons/Check.vue'
+  import RowProgress from '@/components/media/RowProgress.vue'
+  import { liveElapsed, playStateOf } from '@/composables/useNowPlaying'
   import Undo from '@icons/Undo.vue'
   import type { PlaylistTarget } from '@/composables/useAddToPlaylist'
   import DeleteIcon from '@icons/Delete.vue'
@@ -270,6 +264,7 @@
   export default defineComponent({
     name: 'PlaylistView',
     components: {
+      RowProgress,
       Check,
       Undo,
       ShuffleVariant,
@@ -334,14 +329,9 @@
       // Turns shuffle on and starts from a random entry
       const shuffleAll = () => playback.playShuffled(entries.value.map(toPlayable))
 
-      const isCurrent = (entry: PlaylistEntry) => {
-        const media = playback.currentMedia.value
-        return (
-          media?.playlistId === id &&
-          media.type === playableType(entry.type) &&
-          media.id === entry.media.id
-        )
-      }
+      // Whatever list it was played from: a chapter by the stretch of the book playing
+      const playStateOfEntry = (entry: PlaylistEntry, index: number) =>
+        playStateOf(toPlayable(entry, index))
 
       const entryTitle = (entry: PlaylistEntry) =>
         text(entry.media.title) || text(entry.media.name) || t('jukebox', 'Untitled')
@@ -492,19 +482,23 @@
         run: (items: PlaylistEntry[]) => markEntries(items, i === 0),
       }))
 
-      // How far in a started, unfinished episode or chapter is
-      const progressOf = (entry: PlaylistEntry) => {
-        const { elapsed, duration, played } = entry.media
-        if (played === true || typeof elapsed !== 'number' || typeof duration !== 'number')
-          return null
+      // How far in a started, unfinished episode or chapter is; while it plays, live
+      const elapsedOf = (entry: PlaylistEntry, index: number) => {
+        const live = liveElapsed(toPlayable(entry, index))
+        if (live !== null) return live
+        const { elapsed, played } = entry.media
+        return played === true || typeof elapsed !== 'number' ? null : elapsed
+      }
+      const progressOf = (entry: PlaylistEntry, index: number) => {
+        const elapsed = elapsedOf(entry, index)
+        const { duration } = entry.media
+        if (elapsed === null || typeof duration !== 'number') return null
         return elapsed > 0 && duration > 0 ? Math.min(1, elapsed / duration) : null
       }
-      const timeLeftOf = (entry: PlaylistEntry) => {
-        const { elapsed, duration } = entry.media
-        return progressOf(entry) !== null
-          ? formatDuration(Math.max(0, (duration as number) - (elapsed as number)))
+      const timeLeftOf = (entry: PlaylistEntry, index: number) =>
+        progressOf(entry, index) !== null
+          ? formatDuration(Math.max(0, (entry.media.duration as number) - elapsedOf(entry, index)!))
           : null
-      }
 
       registerSelection(
         selection,
@@ -659,7 +653,7 @@
         loader,
         playFrom,
         shuffleAll,
-        isCurrent,
+        playStateOfEntry,
         entryTitle,
         entrySubtitle,
         iconFor,
@@ -761,27 +755,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  // Played and started entries look as they do on their podcast or book
-  .cover-wrap {
-    position: relative;
-    display: flex;
-  }
-
-  .progress {
-    position: absolute;
-    inset: auto 3px 3px;
-    height: 3px;
-    border-radius: 2px;
-    background-color: rgb(0 0 0 / 45%);
-    overflow: hidden;
-  }
-
-  .progress-fill {
-    display: block;
-    height: 100%;
-    background-color: var(--color-primary-element);
-  }
-
+  // Played entries look as they do on their podcast or book
   .entry--played {
     opacity: 0.6;
   }

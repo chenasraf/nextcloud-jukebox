@@ -163,6 +163,8 @@
                 <template #icon>
                   <MediaCover
                     :src="media.thumbnail ? String(media.thumbnail) : null"
+                    :state="index === currentIndex ? (isPlaying ? 'playing' : 'paused') : null"
+                    hover-play
                     :icon="icons.Youtube"
                     :badge="icons.Youtube"
                     :badge-label="t('jukebox', 'YouTube')" />
@@ -194,11 +196,14 @@
               <NcListItem
                 v-else-if="media.type == 'audiobook'"
                 :name="String(media.title)"
+                :active="index === currentIndex"
                 :bold="false"
                 @click.prevent="onPlay(index)">
                 <template #icon>
                   <MediaCover
                     :src="audiobookCover(media)"
+                    :state="index === currentIndex ? (isPlaying ? 'playing' : 'paused') : null"
+                    hover-play
                     :icon="icons.BookOpenVariant"
                     :badge="icons.BookOpenVariant"
                     :badge-label="t('jukebox', 'Audiobook')" />
@@ -421,6 +426,7 @@
         clearQueue: () => playback.clearQueue(),
         queue: playback.queue,
         currentIndex: playback.currentIndex,
+        isPlaying: playback.isPlaying,
         onPlay,
         onRemove,
         move,

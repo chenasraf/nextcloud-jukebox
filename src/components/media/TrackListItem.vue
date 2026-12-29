@@ -7,6 +7,8 @@
     <template #icon>
       <MediaCover
         :src="media.albumArt || null"
+        :state="playState"
+        hover-play
         :icon="Music"
         :badge="showType ? Music : null"
         :badge-label="t('jukebox', 'Song')" />
@@ -73,6 +75,7 @@
   import { defineComponent, computed, markRaw, type PropType } from 'vue'
   import { type Track } from '@/models/media'
   import playback, { trackToPlayable } from '@/composables/usePlayback'
+  import { playStateOf } from '@/composables/useNowPlaying'
 
   import NcListItem from '@nextcloud/vue/components/NcListItem'
   import NcActionButton from '@nextcloud/vue/components/NcActionButton'
@@ -125,7 +128,8 @@
     setup(props, { emit }) {
       const { currentMedia, addToQueue, addAsNext } = playback
 
-      const isActive = computed(() => props.media.id === currentMedia.value?.id)
+      const playState = computed(() => playStateOf(trackToPlayable(props.media)))
+      const isActive = computed(() => playState.value !== null)
 
       const onPlay = () => emit('play', props.media)
       const onPlayNext = () => addAsNext(trackToPlayable(props.media))
@@ -138,6 +142,7 @@
 
         t,
         isActive,
+        playState,
         onPlay,
         onPlayNext,
         onAddToQueue,
@@ -145,4 +150,3 @@
     },
   })
 </script>
-

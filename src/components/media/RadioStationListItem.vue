@@ -7,6 +7,8 @@
     <template #icon>
       <MediaCover
         :src="station.favicon || null"
+        :state="playState"
+        hover-play
         :icon="RadioTower"
         :badge="showType ? RadioTower : null"
         :badge-label="t('jukebox', 'Radio station')" />
@@ -70,6 +72,7 @@
   import { defineComponent, computed, markRaw, type PropType } from 'vue'
   import { type RadioStation } from '@/models/media'
   import playback, { radioStationToPlayable } from '@/composables/usePlayback'
+  import { playStateOf } from '@/composables/useNowPlaying'
 
   import NcListItem from '@nextcloud/vue/components/NcListItem'
   import NcActionButton from '@nextcloud/vue/components/NcActionButton'
@@ -118,7 +121,8 @@
     setup(props, { emit }) {
       const { currentMedia, addToQueue, addAsNext } = playback
 
-      const isActive = computed(() => props.station.id === currentMedia.value?.id)
+      const playState = computed(() => playStateOf(radioStationToPlayable(props.station)))
+      const isActive = computed(() => playState.value !== null)
       const nowPlaying = useRadioNowPlaying().title
 
       const codecInfo = computed(() => {
@@ -139,6 +143,7 @@
         t,
         nowPlaying,
         isActive,
+        playState,
         codecInfo,
         onPlay,
         onPlayNext,

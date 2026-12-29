@@ -9,23 +9,19 @@
       <span class="cover-wrap">
         <MediaCover
           :src="episode.image || null"
+          :state="pending ? null : playState"
+          :hover-play="!pending"
           :icon="Podcast"
           :badge="showType ? Podcast : null"
           :badge-label="t('jukebox', 'Podcast episode')" />
-        <span
-          v-if="progress !== null && !pending"
-          class="progress"
-          role="progressbar"
-          :aria-valuenow="Math.round(progress * 100)"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          :aria-label="t('jukebox', 'Listened')">
-          <span class="progress-fill" :style="{ width: `${progress * 100}%` }" />
-        </span>
         <span v-if="pending" class="pending-overlay" :title="t('jukebox', 'Updating…')">
           <NcLoadingIcon :size="20" appearance="light" />
         </span>
       </span>
+      <RowProgress
+        v-if="progress !== null && !pending"
+        :value="progress"
+        :label="t('jukebox', 'Listened')" />
     </template>
 
     <template #subname>
@@ -132,6 +128,8 @@
   import { t } from '@nextcloud/l10n'
   import { type PodcastEpisode } from '@/models/media'
   import playback, { podcastEpisodeToPlayable } from '@/composables/usePlayback'
+  import { liveElapsed, playStateOf } from '@/composables/useNowPlaying'
+  import RowProgress from '@/components/media/RowProgress.vue'
   import { formatDuration, formatDate } from '@/utils/time'
 
   import NcListItem from '@nextcloud/vue/components/NcListItem'
@@ -195,6 +193,7 @@
       Undo,
       NcLoadingIcon,
       EpisodeDetailsDialog,
+      RowProgress,
       TextBoxOutline,
       Download,
       DownloadOutline,
@@ -208,7 +207,12 @@
     setup(props, { emit }) {
       const { currentMedia, addToQueue, addAsNext } = playback
 
-      const isActive = computed(() => props.episode.id === currentMedia.value?.id)
+      const playState = computed(() => playStateOf({ type: 'podcast', id: props.episode.id }))
+      const isActive = computed(() => playState.value !== null)
+      // While it plays, how far in it is moves with the player
+      const elapsed = computed(
+        () => liveElapsed({ type: 'podcast', id: props.episode.id }) ?? props.episode.position,
+      )
 
       const durationFormatted = computed(() => {
         if (!props.episode.duration) return 'No duration'
@@ -229,13 +233,16 @@
         emit('mark', props.episode, played, upToHere)
       // How far the latest play got, for an episode started and not finished
       const progress = computed(() => {
-        const { position, duration, played } = props.episode
-        if (played || !position || !duration) return null
+        const { duration, played } = props.episode
+        const position = elapsed.value
+        // Played and playing again: the bar follows the replay
+        if ((played && !isActive.value) || !position || !duration) return null
         return Math.min(1, position / duration)
       })
 
       const timeLeft = computed(() => {
-        const { position, duration } = props.episode
+        const { duration } = props.episode
+        const position = elapsed.value
         return progress.value !== null && duration && position
           ? formatDuration(Math.max(0, duration - position))
           : null
@@ -248,6 +255,7 @@
         addToPlaylist: useAddToPlaylist().addToPlaylist,
         detailsOpen,
         isActive,
+        playState,
         durationFormatted,
         pubDateFormatted,
         onPlay,
@@ -276,21 +284,6 @@
     justify-content: center;
     border-radius: 4px;
     background: rgba(0, 0, 0, 0.55);
-  }
-
-  .progress {
-    position: absolute;
-    inset: auto 3px 3px;
-    height: 3px;
-    border-radius: 2px;
-    background-color: rgb(0 0 0 / 45%);
-    overflow: hidden;
-  }
-
-  .progress-fill {
-    display: block;
-    height: 100%;
-    background-color: var(--color-primary-element);
   }
 
   .episode--played {

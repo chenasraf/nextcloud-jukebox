@@ -141,8 +141,13 @@
               "
               @click="playChapter(i)">
               <span class="chapter-title">
+                <PlayingBars
+                  v-if="chapterPlayState(chapter)"
+                  class="chapter-playing"
+                  :paused="chapterPlayState(chapter) === 'paused'"
+                  :size="14" />
                 <Check
-                  v-if="isListened(chapter.position)"
+                  v-else-if="isListened(chapter.position)"
                   :size="16"
                   class="listened-mark"
                   :aria-label="t('jukebox', 'Listened')"
@@ -214,6 +219,8 @@
   import { n, t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
   import type { AudiobookBookmark, AudiobookChapter, AudiobookDetails } from '@/models/media'
+  import PlayingBars from '@/components/media/PlayingBars.vue'
+  import { playStateOf } from '@/composables/useNowPlaying'
   import { showError } from '@nextcloud/dialogs'
   import NcTextField from '@nextcloud/vue/components/NcTextField'
   import Bookmark from '@icons/Bookmark.vue'
@@ -249,6 +256,7 @@
   export default defineComponent({
     name: 'AudiobookView',
     components: {
+      PlayingBars,
       SelectableItem,
       Page,
       NcButton,
@@ -402,6 +410,16 @@
 
       const listened = computed(() => new Set(details.value?.listened ?? []))
       const isListened = (position: number) => listened.value.has(position)
+      // Played from this page, the queue or a playlist: by the stretch of the book playing
+      const chapterPlayState = (chapter: AudiobookChapter) =>
+        playStateOf({
+          type: 'audiobook',
+          id: null,
+          bookId,
+          fileIndex: chapter.fileIndex,
+          startAt: chapter.startMs / 1000,
+          endAt: (chapter.startMs + chapter.durationMs) / 1000,
+        })
       const marking = ref(false)
       const markListened = async (position: number, value: boolean, upToHere: boolean) => {
         if (!details.value) return
@@ -528,6 +546,7 @@
         queueChapter,
         addToPlaylist,
         isListened,
+        chapterPlayState,
         marking,
         markListened,
         resume,
@@ -711,9 +730,14 @@
     white-space: nowrap;
   }
 
-  .listened-mark {
+  .listened-mark,
+  .chapter-playing {
     display: inline-flex;
     vertical-align: middle;
     margin-inline-end: 0.25rem;
+  }
+
+  .chapter-playing {
+    color: var(--color-primary-element);
   }
 </style>

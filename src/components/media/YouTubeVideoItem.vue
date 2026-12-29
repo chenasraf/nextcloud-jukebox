@@ -9,6 +9,7 @@
         class="thumbnail"
         @error="thumbnailFailed = true" />
       <Youtube v-else :size="96" class="placeholder-icon" />
+      <PlayStateOverlay :state="playState" :icon-size="64" />
       <div
         v-if="watched !== null"
         class="watched-bar"
@@ -80,10 +81,13 @@
   import playback from '@/composables/usePlayback'
   import { formatDuration } from '@/utils/time'
   import type { YouTubeVideo } from '@/models/media'
+  import { liveElapsed, playStateOf } from '@/composables/useNowPlaying'
+  import PlayStateOverlay from '@/components/media/PlayStateOverlay.vue'
 
   export default defineComponent({
     name: 'YouTubeVideoItem',
     components: {
+      PlayStateOverlay,
       NcActions,
       NcActionButton,
       NcActionLink,
@@ -111,16 +115,21 @@
       const addToQueue = () => playback.addToQueue({ type: 'youtube', ...props.video })
 
       // How much of it the viewer has watched, for a video they're partway through
-      const watched = computed(() =>
-        props.video.position && props.video.duration
-          ? Math.min(1, props.video.position / props.video.duration)
-          : null,
-      )
+      const item = computed(() => ({ type: 'youtube', id: props.video.id }))
+      const playState = computed(() => playStateOf(item.value))
+      // While it plays, how far in it is moves with the player
+      const watched = computed(() => {
+        const position = liveElapsed(item.value) ?? props.video.position
+        return position && props.video.duration
+          ? Math.min(1, position / props.video.duration)
+          : null
+      })
 
       // Came in from a followed channel and not watched yet
       const isNew = computed(() => props.video.channel !== null && props.video.watchedAt === null)
 
       return {
+        playState,
         t,
         isNew,
         thumbnailFailed,

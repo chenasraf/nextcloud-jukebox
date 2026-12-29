@@ -124,11 +124,19 @@
     }
   }
 
-  // Over the start of a row's picture; a page moves it where the picture sits further in
+  // On the top corner of a row's picture, small, leaving its middle to the play icon; a
+  // page moves it where the picture sits further in
   .selectable--row .selectable__box {
-    inset-inline-start: var(--select-box-start, 2px);
+    inset-inline-start: calc(var(--select-box-start, 2px) - 4px);
     top: 50%;
-    margin-top: -14px;
+    width: 20px;
+    height: 20px;
+    margin-top: -26px;
+
+    :deep(svg) {
+      width: 16px;
+      height: 16px;
+    }
   }
 
   // In a card's top corner, clear of a star or menu at the other end; a page

@@ -7,6 +7,8 @@
     <template #icon>
       <MediaCover
         :src="video.thumbnail || null"
+        :state="playState"
+        hover-play
         :icon="Filmstrip"
         :badge="showType ? Filmstrip : null"
         :badge-label="t('jukebox', 'Video')" />
@@ -78,6 +80,7 @@
   import { defineComponent, computed, markRaw, type PropType } from 'vue'
   import { type Video } from '@/models/media'
   import playback from '@/composables/usePlayback'
+  import { playStateOf } from '@/composables/useNowPlaying'
 
   import NcListItem from '@nextcloud/vue/components/NcListItem'
   import NcActionButton from '@nextcloud/vue/components/NcActionButton'
@@ -125,9 +128,8 @@
     setup(props, { emit }) {
       const { currentMedia, addToQueue, addAsNext } = playback
 
-      const isActive = computed(
-        () => props.video.id === currentMedia.value?.id && currentMedia.value?.type === 'video',
-      )
+      const playState = computed(() => playStateOf({ type: 'video', id: props.video.id }))
+      const isActive = computed(() => playState.value !== null)
 
       const onPlay = () => emit('play', props.video)
       const onPlayNext = () => addAsNext({ type: 'video', ...props.video })
@@ -151,6 +153,7 @@
 
         t,
         isActive,
+        playState,
         onPlay,
         onPlayNext,
         onAddToQueue,

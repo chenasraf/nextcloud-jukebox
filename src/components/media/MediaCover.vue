@@ -10,6 +10,11 @@
       :height="size"
       @error="failed = true" />
     <component :is="icon" v-else :size="size" class="media-cover__fallback" />
+    <PlayStateOverlay
+      v-if="state || hoverPlay"
+      :state="state"
+      :hover-play="hoverPlay"
+      :icon-size="Math.round(size * 0.65)" />
     <!-- With a picture, a small badge says what kind of thing it is; without, the icon does -->
     <span v-if="badge && src && !failed" class="media-cover__badge" :title="badgeLabel">
       <component :is="badge" :size="12" />
@@ -19,11 +24,18 @@
 
 <script lang="ts">
   import { defineComponent, ref, watch, type Component, type PropType } from 'vue'
+  import PlayStateOverlay from '@/components/media/PlayStateOverlay.vue'
+  import type { PlayState } from '@/composables/useNowPlaying'
 
   /** An item's picture, falling back to its icon, with an optional badge for its kind */
   export default defineComponent({
     name: 'MediaCover',
+    components: { PlayStateOverlay },
     props: {
+      /** Set on the item playing now */
+      state: { type: String as PropType<PlayState>, default: null },
+      /** A play icon over the picture while its row is hovered, where a click plays it */
+      hoverPlay: { type: Boolean, default: false },
       src: { type: String as PropType<string | null>, default: null },
       /** Drawn in place of a missing or broken picture */
       icon: { type: Object as PropType<Component>, required: true },
@@ -50,6 +62,7 @@
     flex-shrink: 0;
     width: var(--media-cover-size);
     height: var(--media-cover-size);
+    border-radius: var(--border-radius);
   }
 
   .media-cover__image {
@@ -61,6 +74,8 @@
 
   .media-cover__badge {
     position: absolute;
+    // Above the playing and hover overlay
+    z-index: 2;
     // The top corner: some lists draw a progress bar along the bottom
     inset-inline-end: -4px;
     top: -4px;

@@ -1,13 +1,16 @@
 <template>
   <div class="radio-card" data-context-menu :style="{ width }" @click="onPlay">
-    <img
-      v-if="station.favicon"
-      :src="station.favicon"
-      alt="Favicon"
-      width="128"
-      height="128"
-      class="cover" />
-    <div v-else class="cover cover--empty"><RadioTower :size="64" /></div>
+    <div class="cover-wrap">
+      <img
+        v-if="station.favicon"
+        :src="station.favicon"
+        alt="Favicon"
+        width="128"
+        height="128"
+        class="cover" />
+      <div v-else class="cover cover--empty"><RadioTower :size="64" /></div>
+      <PlayStateOverlay :state="playState" :icon-size="56" />
+    </div>
     <div class="metadata-container">
       <div class="metadata">
         <div class="title">{{ station.name || 'Untitled Station' }}</div>
@@ -130,6 +133,8 @@
   import Plus from '@icons/Plus.vue'
   import Delete from '@icons/Delete.vue'
   import type { RadioStation } from '@/models/media'
+  import { playStateOf } from '@/composables/useNowPlaying'
+  import PlayStateOverlay from '@/components/media/PlayStateOverlay.vue'
 
   export default defineComponent({
     name: 'RadioStationCardItem',
@@ -170,6 +175,7 @@
       'edit-groups',
     ],
     components: {
+      PlayStateOverlay,
       PlaylistStar,
       MusicNote,
       TagMultipleOutline,
@@ -188,6 +194,7 @@
     },
     setup(props, { emit }) {
       const onPlay = () => emit('click')
+      const playState = computed(() => playStateOf({ type: 'radio', id: props.station.id }))
       const radio = useRadioNowPlaying()
       // The song, on the card of the station that's playing
       const nowPlaying = computed(() =>
@@ -266,6 +273,7 @@
       }
 
       return {
+        playState,
         addToPlaylist: useAddToPlaylist().addToPlaylist,
         nowPlaying,
         busy,
@@ -298,6 +306,13 @@
 
     &:hover {
       background-color: var(--color-background-hover);
+    }
+
+    .cover-wrap {
+      position: relative;
+      display: flex;
+      flex-shrink: 0;
+      border-radius: 8px;
     }
 
     .cover {

@@ -8,6 +8,11 @@
       <span v-if="pending" class="pending-overlay" :title="t('jukebox', 'Updating…')">
         <NcLoadingIcon :size="28" appearance="light" />
       </span>
+      <PlayStateOverlay
+        v-else-if="playState"
+        class="cover-state"
+        :state="playState"
+        :icon-size="56" />
       <NcButton
         v-else
         class="play-button"
@@ -86,6 +91,8 @@
   import SkipNext from '@icons/SkipNext.vue'
   import PlaylistPlus from '@icons/PlaylistPlus.vue'
   import playback, { podcastEpisodeToPlayable } from '@/composables/usePlayback'
+  import { liveElapsed, playStateOf } from '@/composables/useNowPlaying'
+  import PlayStateOverlay from '@/components/media/PlayStateOverlay.vue'
   import CheckAll from '@icons/CheckAll.vue'
   import Play from '@icons/Play.vue'
   import Podcast from '@icons/Podcast.vue'
@@ -110,6 +117,7 @@
       mark: (_episode: PodcastEpisode, _upToHere: boolean) => true,
     },
     components: {
+      PlayStateOverlay,
       NcLoadingIcon,
       Check,
       CheckAll,
@@ -127,14 +135,20 @@
       const { isPending } = usePendingEpisodes()
       const pending = computed(() => isPending(props.episode.id))
       const mark = (upToHere: boolean) => emit('mark', props.episode, upToHere)
+      const item = computed(() => ({ type: 'podcast', id: props.episode.id }))
+      const playState = computed(() => playStateOf(item.value))
+      // While it plays, how far in it is moves with the player
+      const elapsed = computed(() => liveElapsed(item.value) ?? props.episode.position)
       const progress = computed(() => {
-        const { position, duration } = props.episode
-        if (props.episode.played || !position || !duration) return null
+        const { duration } = props.episode
+        const position = elapsed.value
+        if ((props.episode.played && !playState.value) || !position || !duration) return null
         return Math.min(1, position / duration)
       })
 
       const timeLeft = computed(() => {
-        const { position, duration } = props.episode
+        const { duration } = props.episode
+        const position = elapsed.value
         return progress.value !== null && duration && position
           ? formatDuration(Math.max(0, duration - position))
           : null
@@ -144,6 +158,7 @@
       const addToQueue = () => playback.addToQueue(podcastEpisodeToPlayable(props.episode))
 
       return {
+        playState,
         playNext,
         addToQueue,
         pending,
@@ -188,6 +203,8 @@
 
     .progress {
       position: absolute;
+      // Over the playing overlay
+      z-index: 2;
       inset: auto 6px 6px;
       height: 4px;
       border-radius: 2px;
@@ -198,6 +215,11 @@
     .progress-fill {
       height: 100%;
       background-color: var(--color-primary-element);
+    }
+
+    // The overlay takes its rounding from here
+    .cover-state {
+      border-radius: 8px;
     }
 
     .cover-image {

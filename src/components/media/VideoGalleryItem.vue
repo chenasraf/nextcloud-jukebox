@@ -9,6 +9,7 @@
         class="thumbnail"
         @error="posterFailed = true" />
       <VideoIcon v-else :size="96" class="placeholder-icon" />
+      <PlayStateOverlay :state="playState" :icon-size="64" />
       <div
         v-if="watched !== null"
         class="watched-bar"
@@ -92,6 +93,8 @@
   import { useRouter } from 'vue-router'
   import { t } from '@nextcloud/l10n'
   import type { Video } from '@/models/media'
+  import { liveElapsed, playStateOf } from '@/composables/useNowPlaying'
+  import PlayStateOverlay from '@/components/media/PlayStateOverlay.vue'
   import playback from '@/composables/usePlayback'
 
   import NcActions from '@nextcloud/vue/components/NcActions'
@@ -119,6 +122,7 @@
       },
     },
     components: {
+      PlayStateOverlay,
       NcActionLink,
       FolderOpenOutline,
       PlaylistStar,
@@ -159,13 +163,18 @@
       }
 
       // How much of it the viewer has watched, for a video they're partway through
-      const watched = computed(() =>
-        props.video.position && props.video.duration
-          ? Math.min(1, props.video.position / props.video.duration)
-          : null,
-      )
+      const item = computed(() => ({ type: 'video', id: props.video.id }))
+      const playState = computed(() => playStateOf(item.value))
+      // While it plays, how far in it is moves with the player
+      const watched = computed(() => {
+        const position = liveElapsed(item.value) ?? props.video.position
+        return position && props.video.duration
+          ? Math.min(1, position / props.video.duration)
+          : null
+      })
 
       return {
+        playState,
         addToPlaylist: useAddToPlaylist().addToPlaylist,
         filesUrl,
         t,
