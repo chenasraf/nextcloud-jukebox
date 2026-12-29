@@ -227,6 +227,8 @@ class MusicController extends OCSController {
 		$tracks = $this->musicMapper->findByUserId($user->getUID());
 
 		$albums = [];
+		/** @var array<string, list<Track>> $albumTracks */
+		$albumTracks = [];
 
 		foreach ($tracks as $track) {
 			$album = $track->getAlbum() ?? '';
@@ -245,7 +247,12 @@ class MusicController extends OCSController {
 				];
 			}
 
-			$albums[$key]['tracks'][] = $track->jsonSerialize();
+			$albumTracks[$key][] = $track;
+		}
+
+		foreach ($albumTracks as $key => $list) {
+			usort($list, [Track::class, 'compareInAlbum']);
+			$albums[$key]['tracks'] = array_map(fn (Track $t) => $t->jsonSerialize(), $list);
 		}
 
 		return new JSONResponse(['albums' => array_values($albums)]);

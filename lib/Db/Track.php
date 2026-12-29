@@ -132,6 +132,16 @@ class Track extends Entity implements JsonSerializable {
 	}
 
 	/**
+	 * Album order: by disc, then track number, then title. Untagged discs count
+	 * as the first and untagged tracks go last, as the album page's query does.
+	 */
+	public static function compareInAlbum(Track $a, Track $b): int {
+		return ($a->getDiscNumber() ?? 1) <=> ($b->getDiscNumber() ?? 1)
+			?: ($a->getTrackNumber() ?? PHP_INT_MAX) <=> ($b->getTrackNumber() ?? PHP_INT_MAX)
+			?: strnatcasecmp((string)$a->getTitle(), (string)$b->getTitle());
+	}
+
+	/**
 	 * @return array<string, mixed>
 	 */
 	#[\Override]
