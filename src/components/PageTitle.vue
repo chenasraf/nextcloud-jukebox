@@ -84,11 +84,14 @@
     gap: 0.25rem;
   }
 
-  // Beside the sidebar toggle Nextcloud puts in the content's top corner, not under it
+  // Beside the sidebar toggle Nextcloud puts in the content's top corner, not under it.
+  // Centred by margins: NcButton sets its own transform while pressed, which
+  // would replace a centring translate and drop the button down.
   .back-button {
     position: absolute;
     inset-inline-start: calc(var(--default-clickable-area, 34px) + 0.75rem);
-    top: 50%;
-    transform: translateY(-50%);
+    inset-block: 0;
+    height: var(--default-clickable-area, 34px);
+    margin-block: auto;
   }
 </style>

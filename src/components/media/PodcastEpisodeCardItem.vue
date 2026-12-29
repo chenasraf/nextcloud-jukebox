@@ -227,11 +227,11 @@
       background: rgb(0 0 0 / 55%);
     }
 
+    // Centred by margins: NcButton sets its own transform while pressed
     .play-button {
       position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
+      inset: 0;
+      margin: auto;
       width: 48px !important;
       min-width: 48px !important;
       height: 48px !important;
