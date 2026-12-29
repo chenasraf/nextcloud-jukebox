@@ -1,6 +1,9 @@
 <template>
   <NcContent app-name="jukebox">
-    <NcAppNavigation>
+    <NcAppNavigation class="jukebox-navigation">
+      <Teleport defer to=".jukebox-navigation">
+        <PaneResizeHandle pane="navigation" />
+      </Teleport>
       <template #search>
         <NcAppNavigationSearch v-model="searchValue" :label="t('jukebox', 'Search…')" />
       </template>
@@ -54,7 +57,7 @@
       @update:active="sidebar.tab.value = $event"
       @close="sidebar.open.value = false">
       <Teleport defer to=".jukebox-sidebar">
-        <SidebarResizeHandle />
+        <PaneResizeHandle pane="sidebar" />
       </Teleport>
       <NcAppSidebarTab id="info" :name="t('jukebox', 'Info')" :order="0">
         <template #icon><InformationOutline :size="20" /></template>
@@ -107,7 +110,7 @@
   import { useSettingsDialog } from '@/composables/useSettingsDialog'
   import CogOutline from '@icons/CogOutline.vue'
   import KeyboardShortcutsDialog from '@/components/KeyboardShortcutsDialog.vue'
-  import SidebarResizeHandle from '@/components/SidebarResizeHandle.vue'
+  import PaneResizeHandle from '@/components/PaneResizeHandle.vue'
   import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
   import InformationOutline from '@icons/InformationOutline.vue'
   import LyricsPanel from '@/components/media/LyricsPanel.vue'
@@ -156,7 +159,7 @@
       SettingsDialog,
       CogOutline,
       KeyboardShortcutsDialog,
-      SidebarResizeHandle,
+      PaneResizeHandle,
       InformationOutline,
       LyricsPanel,
       TextBoxOutline,
@@ -329,6 +332,20 @@
     // the window's height would push the player bar off the bottom
     height: 100%;
     overflow: hidden;
+  }
+
+  // A width the listener dragged the navigation to, where it sits beside the
+  // page; hidden, it slides out by that same width
+  @media (width >= 1024px) {
+    .app-navigation.jukebox-navigation {
+      width: var(--jukebox-navigation-width, 300px);
+
+      &.app-navigation--closed {
+        margin-inline-start: calc(
+          -1 * min(var(--jukebox-navigation-width, 300px), var(--app-navigation-max-width))
+        );
+      }
+    }
   }
 
   // A width the listener dragged the sidebar to, above phone width
