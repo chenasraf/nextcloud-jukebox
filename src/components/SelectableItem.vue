@@ -124,9 +124,9 @@
     }
   }
 
-  // Over the start of a row's picture
+  // Over the start of a row's picture; a page moves it where the picture sits further in
   .selectable--row .selectable__box {
-    inset-inline-start: 2px;
+    inset-inline-start: var(--select-box-start, 2px);
     top: 50%;
     margin-top: -14px;
   }

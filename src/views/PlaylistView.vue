@@ -618,6 +618,8 @@
   .entry-item {
     flex: 1;
     min-width: 0;
+    // The checkbox goes on the cover, past the entry's number
+    --select-box-start: 2.75rem;
   }
 
   .drag-handle {
