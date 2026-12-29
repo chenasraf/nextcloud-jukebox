@@ -100,7 +100,8 @@ class RadioController extends OCSController {
 	public function search(string $name): JSONResponse {
 		try {
 			$client = $this->httpClientService->newClient();
-			$response = $client->get('http://de2.api.radio-browser.info/json/stations/byname/' . urlencode($name), [
+			// A path segment: urlencode's "+" for a space would be searched for literally
+			$response = $client->get('http://de2.api.radio-browser.info/json/stations/byname/' . rawurlencode(trim($name)), [
 				'headers' => [
 					'User-Agent' => self::USER_AGENT
 				],
