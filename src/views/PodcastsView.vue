@@ -1,5 +1,5 @@
 <template>
-  <Page placeholder="card" :loader="subscriptionsLoader" :error-message="errorMessage">
+  <Page placeholder="podcasts" :loader="subscriptionsLoader" :error-message="errorMessage">
     <template #title> Podcasts </template>
 
     <AddPodcastModal

@@ -15,6 +15,32 @@
       </div>
     </template>
 
+    <!-- The Podcasts page: a grid of covers beside a column of episodes -->
+    <div v-else-if="variant === 'podcasts'" class="podcasts">
+      <div class="podcasts-section">
+        <div class="block line line--heading" />
+        <div class="podcast-grid">
+          <div v-for="i in count" :key="i" class="podcast">
+            <div class="block podcast-cover" />
+            <div class="block line line--title" />
+            <div class="block line" />
+          </div>
+        </div>
+      </div>
+      <div class="podcasts-section">
+        <div class="block line line--heading" />
+        <div v-for="i in 4" :key="i" class="episode">
+          <div class="block episode-cover" />
+          <div class="lines">
+            <div class="block line line--title" />
+            <div class="block line line--short" />
+            <div class="block line line--short" />
+            <div class="block line" />
+          </div>
+        </div>
+      </div>
+    </div>
+
     <template v-else-if="variant === 'album'">
       <div v-for="i in count" :key="i" class="album">
         <div class="block album-cover" />
@@ -40,7 +66,8 @@
   import { defineComponent, type PropType } from 'vue'
   import { t } from '@nextcloud/l10n'
 
-  export type PlaceholderVariant = 'row' | 'card' | 'tile' | 'video' | 'album' | 'header'
+  export type PlaceholderVariant =
+    'row' | 'card' | 'tile' | 'video' | 'album' | 'header' | 'podcasts'
 
   /**
    * Grey shapes in the layout of a listing that is still loading, so the page
@@ -96,6 +123,73 @@
 
     &--short {
       width: 30%;
+    }
+  }
+
+  // The Podcasts page, with its columns switching at the same width
+  .placeholders--podcasts {
+    container-type: inline-size;
+
+    .podcasts {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.5rem;
+    }
+
+    .podcasts-section {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .line--heading {
+      height: 1.5rem;
+      width: 10rem;
+      margin: 0.5rem 0;
+    }
+
+    .podcast-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+    }
+
+    .podcast {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      padding: 0.75rem;
+
+      .line {
+        width: 80%;
+      }
+
+      .line--title {
+        width: 60%;
+      }
+    }
+
+    .podcast-cover {
+      width: 100%;
+      aspect-ratio: 1;
+    }
+
+    .episode {
+      display: flex;
+      gap: 1rem;
+      padding: 0.75rem;
+    }
+
+    .episode-cover {
+      width: 128px;
+      height: 128px;
+      flex-shrink: 0;
+    }
+
+    @container (min-width: 900px) {
+      .podcasts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+      }
     }
   }
 
