@@ -140,7 +140,7 @@ export interface SmartRules {
 
 export interface PlaylistEntry {
   itemId: number
-  type: 'track' | 'podcast' | 'video' | 'youtube' | 'radio'
+  type: 'track' | 'podcast' | 'video' | 'youtube' | 'radio' | 'chapter'
   media: Record<string, unknown> & { id: number | string }
 }
 
@@ -187,6 +187,8 @@ export interface AudiobookDetails {
   files: { index: number; name: string }[]
   chapters: AudiobookChapter[]
   progress: AudiobookProgress | null
+  /** The positions of the chapters listened to */
+  listened: number[]
 }
 
 export interface Genre {

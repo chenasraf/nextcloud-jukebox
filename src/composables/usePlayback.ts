@@ -184,7 +184,7 @@ let lastAudiobookSave = 0
  * `keepalive` lets the request outlive the page; axios can't set that.
  */
 function saveAudiobookProgress(media: Playable | null, keepalive = false) {
-  if (!media || media.type !== 'audiobook') return
+  if (!media || media.type !== 'audiobook' || media.shared) return
   if (awaitingSeekResume.value || audio.readyState === 0 || audio.src !== getStreamUrl(media))
     return
 
@@ -727,6 +727,25 @@ onActive('ended', () => {
   if (reconnect()) return
   if (handOff()) return
   // console.log('[audio event] ended', { currentMedia: currentMedia.value });
+  finishCurrent()
+})
+
+/**
+ * An item that stops partway into its file, such as one audiobook chapter,
+ * ends there: the file plays on past it otherwise
+ */
+function reachedEndAt(): boolean {
+  const media = currentMedia.value
+  const endAt = media?.endAt
+  if (typeof endAt !== 'number' || endAt <= 0 || awaitingSeekResume.value) return false
+  if (audio.src !== getStreamUrl(media!) || audio.currentTime < endAt) return false
+  audio.pause()
+  finishCurrent()
+  return true
+}
+
+/** The current item is done: count it, then go on to the next one */
+function finishCurrent() {
   isPlaying.value = false
   trackAction(currentMedia.value!, 'complete')
   saveAudiobookProgress(currentMedia.value)
@@ -745,7 +764,7 @@ onActive('ended', () => {
     savePlaylistPosition(finished.playlistId, 0)
   }
   next()
-})
+}
 window.addEventListener('pagehide', () => {
   if (isPlaying.value) saveAudiobookProgress(currentMedia.value, true)
 })
@@ -788,6 +807,7 @@ onActive('timeupdate', () => {
   if (isPlaying.value && Date.now() - lastAudiobookSave >= AUDIOBOOK_SAVE_INTERVAL_MS) {
     saveAudiobookProgress(currentMedia.value)
   }
+  if (isPlaying.value && reachedEndAt()) return
   approachEnd()
 })
 onActive('loadedmetadata', () => {

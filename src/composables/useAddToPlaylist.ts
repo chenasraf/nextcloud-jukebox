@@ -1,8 +1,8 @@
 import { ref } from 'vue'
 
 export interface PlaylistTarget {
-  type: 'track' | 'podcast' | 'video' | 'youtube' | 'radio'
-  /** A station's Radio Browser UUID; the database id for everything else */
+  type: 'track' | 'podcast' | 'video' | 'youtube' | 'radio' | 'chapter'
+  /** A station's Radio Browser UUID, a chapter's "bookId:position"; the database id for everything else */
   id: number | string
 }
 

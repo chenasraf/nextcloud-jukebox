@@ -701,7 +701,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The book",
+                        "description": "The book; `listened` holds the positions of the chapters listened to",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -710,7 +710,8 @@
                                         "book",
                                         "files",
                                         "chapters",
-                                        "progress"
+                                        "progress",
+                                        "listened"
                                     ],
                                     "properties": {
                                         "book": {
@@ -796,6 +797,13 @@
                                                     "type": "integer",
                                                     "format": "int64"
                                                 }
+                                            }
+                                        },
+                                        "listened": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "integer",
+                                                "format": "int64"
                                             }
                                         }
                                     }
@@ -995,6 +1003,194 @@
                     },
                     "404": {
                         "description": "No such book or file",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/jukebox/api/audiobooks/{id}/chapters/{position}/listened": {
+            "post": {
+                "operationId": "audiobook-mark-listened",
+                "summary": "Mark a chapter as listened to or not",
+                "description": "Marking one listened also moves your place in the book to its end, when you were before it, so you carry on from the next chapter.",
+                "tags": [
+                    "audiobook"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "listened"
+                                ],
+                                "properties": {
+                                    "listened": {
+                                        "type": "boolean",
+                                        "description": "Listened to, or not"
+                                    },
+                                    "upToHere": {
+                                        "type": "boolean",
+                                        "default": false,
+                                        "description": "Also mark every chapter before it (only with listened)"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "Book ID",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "position",
+                        "in": "path",
+                        "description": "The chapter's position, as listed by the book endpoint",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Marked; the book's listened chapters and your place in it",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "listened",
+                                        "progress"
+                                    ],
+                                    "properties": {
+                                        "listened": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "integer",
+                                                "format": "int64"
+                                            }
+                                        },
+                                        "progress": {
+                                            "type": "object",
+                                            "nullable": true,
+                                            "required": [
+                                                "fileIndex",
+                                                "positionMs",
+                                                "bookPositionMs",
+                                                "updated"
+                                            ],
+                                            "properties": {
+                                                "fileIndex": {
+                                                    "type": "integer",
+                                                    "format": "int64"
+                                                },
+                                                "positionMs": {
+                                                    "type": "integer",
+                                                    "format": "int64"
+                                                },
+                                                "bookPositionMs": {
+                                                    "type": "integer",
+                                                    "format": "int64"
+                                                },
+                                                "updated": {
+                                                    "type": "integer",
+                                                    "format": "int64"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not signed in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "message"
+                                            ],
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {}
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such book or chapter",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4225,7 +4421,7 @@
                                 "properties": {
                                     "items": {
                                         "type": "array",
-                                        "description": "Each by type (track, podcast, video, youtube, radio) and id (a station's Radio Browser UUID)",
+                                        "description": "Each by type (track, podcast, video, youtube, radio, chapter) and id (a station's Radio Browser UUID, a chapter's \"bookId:position\")",
                                         "items": {
                                             "type": "object",
                                             "required": [
@@ -5134,7 +5330,7 @@
             "get": {
                 "operationId": "playlist_share-stream",
                 "summary": "Play something in a playlist you own or that's shared with you",
-                "description": "Songs, videos and downloaded episodes stream from the owner's files; other episodes and stations from where they're published.",
+                "description": "Songs, videos, audiobook chapters and downloaded episodes stream from the owner's files; other episodes and stations from where they're published.",
                 "tags": [
                     "playlist_share"
                 ],
@@ -5160,7 +5356,7 @@
                     {
                         "name": "type",
                         "in": "path",
-                        "description": "track, video, podcast or radio",
+                        "description": "track, video, podcast, radio or chapter",
                         "required": true,
                         "schema": {
                             "type": "string"
@@ -5169,7 +5365,7 @@
                     {
                         "name": "mediaId",
                         "in": "path",
-                        "description": "The media's id (a station's Radio Browser UUID)",
+                        "description": "The media's id (a station's Radio Browser UUID, a chapter's \"bookId:position\")",
                         "required": true,
                         "schema": {
                             "type": "string"

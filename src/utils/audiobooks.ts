@@ -1,3 +1,4 @@
+import { t } from '@nextcloud/l10n'
 import { axios } from '@/axios'
 import type { AudiobookDetails, AudiobookSummary } from '@/models/media'
 import type { Playable } from '@/composables/usePlayback'
@@ -72,4 +73,24 @@ export function audiobookToPlayables(
       startAt: file.index === startFileIndex ? startSeconds : 0,
     }
   })
+}
+
+/** One chapter as a queue item: it plays from the chapter's start and ends at its end */
+export function chapterToPlayable(details: AudiobookDetails, index: number): Playable | null {
+  const { book, chapters } = details
+  const chapter = chapters[index]
+  if (!chapter) return null
+  return {
+    type: 'audiobook',
+    id: `${book.id}:${chapter.fileIndex}:c${chapter.position}`,
+    bookId: book.id,
+    fileIndex: chapter.fileIndex,
+    position: chapter.position,
+    title: chapter.title || t('jukebox', 'Chapter {n}', { n: index + 1 }, { escape: false }),
+    artist: book.author,
+    album: book.title,
+    duration: Math.round(chapter.durationMs / 1000),
+    startAt: chapter.startMs / 1000,
+    endAt: (chapter.startMs + chapter.durationMs) / 1000,
+  }
 }

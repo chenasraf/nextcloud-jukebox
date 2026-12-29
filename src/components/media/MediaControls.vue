@@ -267,13 +267,28 @@
       onBeforeUnmount(() => barObserver.disconnect())
       let lastPointerX = 0
 
+      // An item that's part of a longer file, such as one audiobook chapter,
+      // shows its own timeline: from its start to its end, not the whole file's
+      const clip = computed(() => {
+        const media = rawPlayback.currentMedia.value
+        const start = typeof media?.startAt === 'number' ? media.startAt : 0
+        return typeof media?.endAt === 'number' && media.endAt > start
+          ? { start, length: media.endAt - start }
+          : null
+      })
+
       const playback = {
         ...rawPlayback,
         queue: computed(() => rawPlayback.queue.value as unknown[] as Playable[]),
         isPlaying: computed(() => rawPlayback.isPlaying.value),
         isLoading: computed(() => rawPlayback.loading.value),
-        currentTime: computed(() => rawPlayback.currentTime.value),
-        duration: computed(() => rawPlayback.duration.value),
+        currentTime: computed(() =>
+          clip.value
+            ? Math.min(clip.value.length, Math.max(0, rawPlayback.currentTime.value - clip.value.start))
+            : rawPlayback.currentTime.value,
+        ),
+        duration: computed(() => clip.value?.length ?? rawPlayback.duration.value),
+        setSeek: (time: number) => rawPlayback.setSeek((clip.value?.start ?? 0) + time),
       }
 
       const formattedCurrentTime = computed(() => formatDuration(playback.currentTime.value))

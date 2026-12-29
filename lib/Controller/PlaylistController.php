@@ -309,7 +309,7 @@ class PlaylistController extends OCSController {
 	 * Add songs, episodes, videos, YouTube videos or stations to the end of a playlist
 	 *
 	 * @param int $id Playlist ID
-	 * @param list<array{type: string, id: string|int}> $items Each by type (track, podcast, video, youtube, radio) and id (a station's Radio Browser UUID)
+	 * @param list<array{type: string, id: string|int}> $items Each by type (track, podcast, video, youtube, radio, chapter) and id (a station's Radio Browser UUID, a chapter's "bookId:position")
 	 * @return JSONResponse<Http::STATUS_OK, array{added: int, playlist: JukeboxPlaylistSummary}, array{}>|JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
 	 *
 	 * 200: Added; things that aren't in your library are skipped
@@ -469,7 +469,7 @@ class PlaylistController extends OCSController {
 		$mediaId = $type === 'radio' ? (string)($item['media']['remoteUuid'] ?? '') : (string)($item['media']['id'] ?? '');
 		$base = '/playlists/' . $playlistId . '/media/' . $type . '/' . rawurlencode($mediaId);
 		$item['media']['shared'] = true;
-		if (in_array($type, ['track', 'video', 'podcast', 'radio'], true)) {
+		if (in_array($type, ['track', 'video', 'podcast', 'radio', 'chapter'], true)) {
 			$item['media']['streamPath'] = $base . '/stream';
 		}
 		if ($type === 'track' && ($item['media']['albumArt'] ?? null) !== null) {

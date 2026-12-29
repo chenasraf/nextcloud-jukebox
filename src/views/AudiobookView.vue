@@ -123,18 +123,78 @@
 
       <h3>{{ n('jukebox', '%n chapter', '%n chapters', details.chapters.length) }}</h3>
       <ol class="chapters">
-        <li v-for="(chapter, i) in details.chapters" :key="i">
+        <li
+          v-for="(chapter, i) in details.chapters"
+          :key="i"
+          class="chapter-row"
+          :class="{
+            'chapter-row--current': state.kind === 'started' && state.chapterIndex === i,
+            'chapter-row--listened': isListened(chapter.position),
+          }">
           <button
             type="button"
             class="chapter"
-            :class="{ 'chapter--current': state.kind === 'started' && state.chapterIndex === i }"
             :aria-current="
               state.kind === 'started' && state.chapterIndex === i ? 'step' : undefined
             "
             @click="playChapter(i)">
-            <span class="chapter-title">{{ chapterTitle(i) }}</span>
+            <span class="chapter-title">
+              <Check
+                v-if="isListened(chapter.position)"
+                :size="16"
+                class="listened-mark"
+                :aria-label="t('jukebox', 'Listened')"
+                :title="t('jukebox', 'Listened')" />
+              {{ chapterTitle(i) }}
+            </span>
             <span class="muted">{{ formatDuration(Math.round(chapter.durationMs / 1000)) }}</span>
           </button>
+          <NcActions :aria-label="t('jukebox', 'Chapter actions')">
+            <NcActionButton close-after-click @click="playChapter(i)">
+              <template #icon><Play :size="20" /></template>
+              {{ t('jukebox', 'Play from here') }}
+            </NcActionButton>
+            <NcActionButton close-after-click @click="queueChapter(i, true)">
+              <template #icon><SkipNext :size="20" /></template>
+              {{ t('jukebox', 'Play next') }}
+            </NcActionButton>
+            <NcActionButton close-after-click @click="queueChapter(i, false)">
+              <template #icon><PlaylistPlus :size="20" /></template>
+              {{ t('jukebox', 'Add to queue') }}
+            </NcActionButton>
+            <NcActionButton
+              close-after-click
+              @click="
+                addToPlaylist([{ type: 'chapter', id: `${details.book.id}:${chapter.position}` }])
+              ">
+              <template #icon><PlaylistStar :size="20" /></template>
+              {{ t('jukebox', 'Add to playlist…') }}
+            </NcActionButton>
+            <NcActionSeparator />
+            <NcActionButton
+              v-if="!isListened(chapter.position)"
+              :disabled="marking"
+              close-after-click
+              @click="markListened(chapter.position, true, false)">
+              <template #icon><Check :size="20" /></template>
+              {{ t('jukebox', 'Mark as listened') }}
+            </NcActionButton>
+            <NcActionButton
+              :disabled="marking"
+              close-after-click
+              @click="markListened(chapter.position, true, true)">
+              <template #icon><CheckAll :size="20" /></template>
+              {{ t('jukebox', 'Mark as listened up to here') }}
+            </NcActionButton>
+            <NcActionButton
+              v-if="isListened(chapter.position)"
+              :disabled="marking"
+              close-after-click
+              @click="markListened(chapter.position, false, false)">
+              <template #icon><Undo :size="20" /></template>
+              {{ t('jukebox', 'Mark as not listened') }}
+            </NcActionButton>
+          </NcActions>
         </li>
       </ol>
     </div>
@@ -143,7 +203,7 @@
 
 <script lang="ts">
   import { useLoader } from '@/composables/useLoader'
-  import { computed, defineComponent, ref } from 'vue'
+  import { computed, defineComponent, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import { n, t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
@@ -155,9 +215,20 @@
   import FolderOpenOutline from '@icons/FolderOpenOutline.vue'
   import { filesUrl } from '@/utils/files'
   import Delete from '@icons/Delete.vue'
+  import NcActions from '@nextcloud/vue/components/NcActions'
+  import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+  import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
+  import Check from '@icons/Check.vue'
+  import CheckAll from '@icons/CheckAll.vue'
+  import Undo from '@icons/Undo.vue'
+  import SkipNext from '@icons/SkipNext.vue'
+  import PlaylistPlus from '@icons/PlaylistPlus.vue'
+  import PlaylistStar from '@icons/PlaylistStar.vue'
+  import { useAddToPlaylist } from '@/composables/useAddToPlaylist'
   import {
     audiobookCoverUrl,
     audiobookToPlayables,
+    chapterToPlayable,
     listeningState,
     type ListeningState,
   } from '@/utils/audiobooks'
@@ -181,6 +252,15 @@
       BookmarkPlus,
       Delete,
       FolderOpenOutline,
+      NcActions,
+      NcActionButton,
+      NcActionSeparator,
+      Check,
+      CheckAll,
+      Undo,
+      SkipNext,
+      PlaylistPlus,
+      PlaylistStar,
     },
     setup() {
       const route = useRoute()
@@ -305,6 +385,60 @@
       const jumpTo = (bookmark: AudiobookBookmark) =>
         playFrom(bookmark.fileIndex, bookmark.positionMs / 1000)
 
+      const { addToPlaylist } = useAddToPlaylist()
+      const queueChapter = (index: number, next: boolean) => {
+        const item = details.value ? chapterToPlayable(details.value, index) : null
+        if (!item) return
+        if (next) playback.addAsNext(item)
+        else playback.addToQueue(item)
+      }
+
+      const listened = computed(() => new Set(details.value?.listened ?? []))
+      const isListened = (position: number) => listened.value.has(position)
+      const marking = ref(false)
+      const markListened = async (position: number, value: boolean, upToHere: boolean) => {
+        if (!details.value) return
+        marking.value = true
+        try {
+          const res = await axios.post(`/audiobooks/${bookId}/chapters/${position}/listened`, {
+            listened: value,
+            upToHere,
+          })
+          details.value.listened = res.data.listened
+          details.value.progress = res.data.progress
+          details.value.book.progressMs = res.data.progress?.bookPositionMs ?? null
+        } catch (err) {
+          console.error('Failed to mark chapter:', err)
+          showError(t('jukebox', 'Couldn’t mark the chapter'))
+        } finally {
+          marking.value = false
+        }
+      }
+
+      // Playing on into the next chapter finishes the one before, as the server
+      // records it; the list shows it without loading the book again
+      const hereChapter = computed(() => {
+        const at = here.value
+        const chapters = details.value?.chapters ?? []
+        let index = -1
+        chapters.forEach((c, i) => {
+          if (at && c.fileIndex === at.fileIndex && c.startMs <= at.positionMs) index = i
+        })
+        return index
+      })
+      watch(hereChapter, (now, before) => {
+        const finished = details.value?.chapters[before]
+        if (
+          details.value &&
+          finished &&
+          now === before + 1 &&
+          playback.isPlaying.value &&
+          !details.value.listened.includes(finished.position)
+        ) {
+          details.value.listened = [...details.value.listened, finished.position]
+        }
+      })
+
       const resume = () => {
         const progress = details.value?.progress
         if (progress) {
@@ -321,6 +455,11 @@
         state,
         chapterTitle,
         playChapter,
+        queueChapter,
+        addToPlaylist,
+        isListened,
+        marking,
+        markListened,
         resume,
         jumpTo,
         filesUrl,
@@ -452,6 +591,28 @@
     margin: 0.5rem 0 0;
   }
 
+  .chapter-row {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: var(--border-radius-element);
+
+    &:hover,
+    &:focus-within {
+      background-color: var(--color-background-hover);
+    }
+
+    &--current,
+    &--current:hover {
+      background-color: var(--color-primary-element-light);
+      font-weight: bold;
+    }
+
+    &--listened .chapter-title {
+      color: var(--color-text-maxcontrast);
+    }
+  }
+
   .chapter {
     all: unset;
     box-sizing: border-box;
@@ -459,22 +620,13 @@
     display: flex;
     justify-content: space-between;
     gap: 1rem;
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     padding: 0.6rem 0.75rem;
     border-radius: var(--border-radius-element);
 
-    &:hover,
-    &:focus-visible {
-      background-color: var(--color-background-hover);
-    }
-
     &:focus-visible {
       outline: 2px solid var(--color-primary-element);
-    }
-
-    &--current {
-      background-color: var(--color-primary-element-light);
-      font-weight: bold;
     }
   }
 
@@ -482,5 +634,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .listened-mark {
+    display: inline-flex;
+    vertical-align: middle;
+    margin-inline-end: 0.25rem;
   }
 </style>

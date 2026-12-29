@@ -7,6 +7,8 @@ declare(strict_types=1);
 
 namespace OCA\Jukebox\Controller;
 
+use OCA\Jukebox\Db\BookChapterMapper;
+use OCA\Jukebox\Db\BookMapper;
 use OCA\Jukebox\Db\PlaylistMapper;
 use OCA\Jukebox\Db\PlaylistShare;
 use OCA\Jukebox\Db\PlaylistShareMapper;
@@ -63,6 +65,8 @@ class PlaylistShareController extends OCSController {
 		private IUserManager $userManager,
 		private IGroupManager $groupManager,
 		private TrackMapper $tracks,
+		private BookMapper $books,
+		private BookChapterMapper $chapters,
 		private VideoMapper $videos,
 		private PodcastEpisodeMapper $episodes,
 		private RadioStationMapper $stations,
@@ -185,12 +189,12 @@ class PlaylistShareController extends OCSController {
 	/**
 	 * Play something in a playlist you own or that's shared with you
 	 *
-	 * Songs, videos and downloaded episodes stream from the owner's files;
-	 * other episodes and stations from where they're published.
+	 * Songs, videos, audiobook chapters and downloaded episodes stream from
+	 * the owner's files; other episodes and stations from where they're published.
 	 *
 	 * @param int $id Playlist ID
-	 * @param string $type track, video, podcast or radio
-	 * @param string $mediaId The media's id (a station's Radio Browser UUID)
+	 * @param string $type track, video, podcast, radio or chapter
+	 * @param string $mediaId The media's id (a station's Radio Browser UUID, a chapter's "bookId:position")
 	 * @return StreamResponse<Http::STATUS_OK|Http::STATUS_PARTIAL_CONTENT|Http::STATUS_REQUEST_RANGE_NOT_SATISFIABLE, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
 	 *
 	 * 200: Whole file returned
@@ -221,6 +225,16 @@ class PlaylistShareController extends OCSController {
 						return new RangedFileResponse($local, $range, $this->mimeTypeDetector->detect($local->getName()));
 					}
 					return $this->remote((string)$episode->getMediaUrl(), $range);
+				case 'chapter':
+					// The whole file the chapter is in: the player starts and stops at the chapter
+					[$bookId, $position] = array_map('intval', explode(':', $mediaId . ':'));
+					$book = $this->books->find($owner, $bookId);
+					foreach ($this->chapters->findByBookId($book->getId()) as $chapter) {
+						if ($chapter->getPosition() === $position) {
+							return $this->fileResponse($chapter->getPath(), $range);
+						}
+					}
+					break;
 				case 'radio':
 					$station = $this->stations->findByRemoteUuid($owner, $mediaId);
 					if ($station === null) {
@@ -316,7 +330,9 @@ class PlaylistShareController extends OCSController {
 		if (!($file instanceof File)) {
 			throw new NotFoundException();
 		}
-		return new RangedFileResponse($file, $range, $this->mimeTypeDetector->detect($file->getName()));
+		// Browsers decide playability from the type, and .m4b is not one they know
+		$mimeType = str_ends_with(strtolower($file->getName()), '.m4b') ? 'audio/mp4' : $this->mimeTypeDetector->detect($file->getName());
+		return new RangedFileResponse($file, $range, $mimeType);
 	}
 
 	/**

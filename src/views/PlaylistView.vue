@@ -148,6 +148,7 @@
   import playback, { type Playable } from '@/composables/usePlayback'
   import type { PlaylistEntry, PlaylistSummary, SmartRules } from '@/models/media'
   import AutoFix from '@icons/AutoFix.vue'
+  import BookOpenVariant from '@icons/BookOpenVariant.vue'
   import SmartRulesDialog from '@/components/media/SmartRulesDialog.vue'
   import PlaylistShareDialog from '@/components/media/PlaylistShareDialog.vue'
   import ShareVariant from '@icons/ShareVariant.vue'
@@ -161,7 +162,11 @@
     video: markRaw(Filmstrip),
     youtube: markRaw(Youtube),
     radio: markRaw(RadioTower),
+    chapter: markRaw(BookOpenVariant),
   }
+
+  /** A chapter plays as part of its audiobook */
+  const playableType = (type: string) => (type === 'chapter' ? 'audiobook' : type)
 
   const text = (value: unknown): string =>
     typeof value === 'string' ? value : typeof value === 'number' ? String(value) : ''
@@ -213,7 +218,12 @@
 
       // Each queue item knows its playlist and place in it, so the player can save where you got to
       const toPlayable = (entry: PlaylistEntry, index: number): Playable =>
-        ({ ...entry.media, type: entry.type, playlistId: id, playlistIndex: index }) as Playable
+        ({
+          ...entry.media,
+          type: playableType(entry.type),
+          playlistId: id,
+          playlistIndex: index,
+        }) as Playable
 
       const playFrom = (index: number) => {
         if (!entries.value.length) return
@@ -222,7 +232,11 @@
 
       const isCurrent = (entry: PlaylistEntry) => {
         const media = playback.currentMedia.value
-        return media?.playlistId === id && media.type === entry.type && media.id === entry.media.id
+        return (
+          media?.playlistId === id &&
+          media.type === playableType(entry.type) &&
+          media.id === entry.media.id
+        )
       }
 
       const entryTitle = (entry: PlaylistEntry) =>
@@ -238,7 +252,9 @@
                 ? [t('jukebox', 'Radio station'), text(m.country)]
                 : entry.type === 'youtube'
                   ? [t('jukebox', 'YouTube'), text(m.channelName)]
-                  : [t('jukebox', 'Video')]
+                  : entry.type === 'chapter'
+                    ? [text(m.album), text(m.artist)]
+                    : [t('jukebox', 'Video')]
         if (typeof m.duration === 'number' && m.duration > 0) parts.push(formatDuration(m.duration))
         return parts.filter(Boolean).join(' · ')
       }

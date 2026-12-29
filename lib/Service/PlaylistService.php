@@ -8,6 +8,9 @@ declare(strict_types=1);
 namespace OCA\Jukebox\Service;
 
 use OCA\Jukebox\AppInfo\Application;
+use OCA\Jukebox\Db\Book;
+use OCA\Jukebox\Db\BookChapterMapper;
+use OCA\Jukebox\Db\JukeboxEntityMapper;
 use OCA\Jukebox\Db\Playlist;
 use OCA\Jukebox\Db\PlaylistItem;
 use OCA\Jukebox\Db\PlaylistItemMapper;
@@ -33,6 +36,8 @@ class PlaylistService {
 		private PodcastEpisodePlayMapper $plays,
 		private NextEpisodePicker $picker,
 		private PlaylistItemMapper $items,
+		private BookChapterMapper $chapters,
+		private JukeboxEntityMapper $entities,
 	) {
 	}
 
@@ -324,6 +329,7 @@ class PlaylistService {
 				'track', 'video' => (string)($media['path'] ?? ''),
 				'youtube' => (string)($media['url'] ?? ''),
 				'podcast' => (string)($media['media_url'] ?? ''),
+				'chapter' => (string)($media['path'] ?? ''),
 				'radio' => (string)($media['streamUrl'] ?? ''),
 				default => '',
 			};
@@ -357,6 +363,9 @@ class PlaylistService {
 	 * @return array<array-key, array<string, mixed>> Media JSON by id (numeric ids come back as int keys)
 	 */
 	private function lookUp(string $userId, string $type, array $ids): array {
+		if ($type === 'chapter') {
+			return $this->lookUpChapters($userId, $ids);
+		}
 		/** @var array{0: string, 1: string, 2: class-string<Track|PodcastEpisode|Video|YouTubeVideo|RadioStation>}|null $spec */
 		$spec = match ($type) {
 			'track' => ['music', 'id', Track::class],
@@ -387,6 +396,72 @@ class PlaylistService {
 				$found[$key] = $this->json($type, $media);
 			}
 			$result->closeCursor();
+		}
+		return $found;
+	}
+
+	/**
+	 * Audiobook chapters, named "bookId:position", as queue items that play
+	 * from the chapter's start to its end within the book's file
+	 *
+	 * @param list<string> $ids
+	 * @return array<string, array<string, mixed>>
+	 */
+	private function lookUpChapters(string $userId, array $ids): array {
+		$wanted = [];
+		foreach ($ids as $id) {
+			if (preg_match('/^(\d+):(\d+)$/', $id, $m)) {
+				$wanted[(int)$m[1]][] = (int)$m[2];
+			}
+		}
+		if ($wanted === []) {
+			return [];
+		}
+
+		$books = [];
+		foreach (array_chunk(array_keys($wanted), 500) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('*')
+				->from(Application::tableName('books'))
+				->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+				->andWhere($qb->expr()->in('id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			$result = $qb->executeQuery();
+			while (($row = $result->fetch()) !== false) {
+				$book = Book::fromRow($row);
+				$books[$book->getId()] = $book;
+			}
+			$result->closeCursor();
+		}
+		$authorIds = array_values(array_filter(array_map(fn (Book $b) => $b->getAuthorId(), $books), fn (?int $id) => $id !== null));
+		$authors = $this->entities->findByIds($authorIds);
+
+		$found = [];
+		foreach ($books as $bookId => $book) {
+			$files = [];
+			$authorId = $book->getAuthorId();
+			$author = $authorId !== null ? ($authors[$authorId] ?? null)?->getName() : null;
+			foreach ($this->chapters->findByBookId($bookId) as $chapter) {
+				$path = $chapter->getPath();
+				$files[$path] ??= count($files);
+				if (!in_array($chapter->getPosition(), $wanted[$bookId], true)) {
+					continue;
+				}
+				$id = $bookId . ':' . $chapter->getPosition();
+				$title = $chapter->getTitle();
+				$found[$id] = [
+					'id' => $id,
+					'bookId' => $bookId,
+					'position' => $chapter->getPosition(),
+					'fileIndex' => $files[$path],
+					'title' => $title !== null && $title !== '' ? $title : 'Chapter ' . ($chapter->getPosition() + 1),
+					'artist' => $author,
+					'album' => $book->getTitle(),
+					'path' => $path,
+					'duration' => (int)round($chapter->getDurationMs() / 1000),
+					'startAt' => $chapter->getStartMs() / 1000,
+					'endAt' => ($chapter->getStartMs() + $chapter->getDurationMs()) / 1000,
+				];
+			}
 		}
 		return $found;
 	}

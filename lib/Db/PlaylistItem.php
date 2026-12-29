@@ -10,8 +10,9 @@ namespace OCA\Jukebox\Db;
 use OCP\AppFramework\Db\Entity;
 
 /**
- * One entry of a playlist: a song, podcast episode, video, YouTube video or radio station,
- * named by its type and id (a station by its Radio Browser UUID).
+ * One entry of a playlist: a song, podcast episode, video, YouTube video, radio station or
+ * audiobook chapter, named by its type and id (a station by its Radio Browser UUID, a
+ * chapter by "bookId:position").
  *
  * @method int getPlaylistId()
  * @method void setPlaylistId(int $playlistId)
@@ -25,7 +26,7 @@ use OCP\AppFramework\Db\Entity;
  * @method void setAdded(int $added)
  */
 class PlaylistItem extends Entity {
-	public const TYPES = ['track', 'podcast', 'video', 'youtube', 'radio'];
+	public const TYPES = ['track', 'podcast', 'video', 'youtube', 'radio', 'chapter'];
 
 	protected int $playlistId = 0;
 	protected int $position = 0;

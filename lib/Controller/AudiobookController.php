@@ -11,6 +11,7 @@ use OCA\Jukebox\Db\Book;
 use OCA\Jukebox\Db\BookBookmark;
 use OCA\Jukebox\Db\BookBookmarkMapper;
 use OCA\Jukebox\Db\BookChapterMapper;
+use OCA\Jukebox\Db\BookListenedMapper;
 use OCA\Jukebox\Db\BookMapper;
 use OCA\Jukebox\Db\BookProgressMapper;
 use OCA\Jukebox\Db\JukeboxEntity;
@@ -38,6 +39,9 @@ use OCP\IUserSession;
  * @psalm-import-type JukeboxBookmark from ResponseDefinitions
  */
 class AudiobookController extends OCSController {
+	/** The furthest a save can move forward and still count as listening, at up to 3× speed */
+	private const LISTENED_STEP_MS = 90_000;
+
 	public function __construct(
 		string $appName,
 		IRequest $request,
@@ -48,6 +52,7 @@ class AudiobookController extends OCSController {
 		private IRootFolder $rootFolder,
 		private BookProgressMapper $progress,
 		private BookBookmarkMapper $bookmarks,
+		private BookListenedMapper $listened,
 		private ITimeFactory $time,
 	) {
 		parent::__construct($appName, $request);
@@ -88,9 +93,10 @@ class AudiobookController extends OCSController {
 	 *   files: list<array{index: int, name: string}>,
 	 *   chapters: list<array{position: int, title: string|null, fileIndex: int, startMs: int, durationMs: int}>,
 	 *   progress: array{fileIndex: int, positionMs: int, bookPositionMs: int, updated: int}|null,
+	 *   listened: list<int>,
 	 * }, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
 	 *
-	 * 200: The book
+	 * 200: The book; `listened` holds the positions of the chapters listened to
 	 * 401: Not signed in
 	 * 404: No such book for this user
 	 */
@@ -119,6 +125,7 @@ class AudiobookController extends OCSController {
 				'bookPositionMs' => $progress->getBookPositionMs(),
 				'updated' => $progress->getUpdated(),
 			],
+			'listened' => $this->listened->positions($user->getUID(), $book->getId()),
 		]);
 	}
 
@@ -163,8 +170,113 @@ class AudiobookController extends OCSController {
 		}
 		$positionMs = max(0, $fileLength > 0 ? min($positionMs, $fileLength) : $positionMs);
 
+		$previous = $this->progress->findForBook($user->getUID(), $book->getId())?->getBookPositionMs();
 		$saved = $this->progress->save($user->getUID(), $book->getId(), $fileIndex, $positionMs, $before + $positionMs, $this->time->getTime());
-		return new JSONResponse(['bookPositionMs' => $saved->getBookPositionMs()]);
+
+		// Chapters played to their end count as listened. Saves come every few
+		// seconds while playing, so a longer jump forward is a seek, which
+		// skips chapters rather than listening to them.
+		$now = $saved->getBookPositionMs();
+		if ($previous !== null && $now > $previous && $now - $previous <= self::LISTENED_STEP_MS) {
+			$passed = [];
+			foreach (self::spans($chapters) as $span) {
+				if ($span['endMs'] > $previous && $span['endMs'] <= $now) {
+					$passed[] = $span['position'];
+				}
+			}
+			if ($passed !== []) {
+				$this->listened->mark($user->getUID(), $book->getId(), $passed, $this->time->getTime());
+			}
+		}
+		return new JSONResponse(['bookPositionMs' => $now]);
+	}
+
+	/**
+	 * Mark a chapter as listened to or not
+	 *
+	 * Marking one listened also moves your place in the book to its end, when
+	 * you were before it, so you carry on from the next chapter.
+	 *
+	 * @param int $id Book ID
+	 * @param int $position The chapter's position, as listed by the book endpoint
+	 * @param bool $listened Listened to, or not
+	 * @param bool $upToHere Also mark every chapter before it (only with listened)
+	 * @return JSONResponse<Http::STATUS_OK, array{
+	 *   listened: list<int>,
+	 *   progress: array{fileIndex: int, positionMs: int, bookPositionMs: int, updated: int}|null,
+	 * }, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: Marked; the book's listened chapters and your place in it
+	 * 401: Not signed in
+	 * 404: No such book or chapter
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/audiobooks/{id}/chapters/{position}/listened', requirements: ['id' => '\d+', 'position' => '\d+'])]
+	public function markListened(int $id, int $position, bool $listened, bool $upToHere = false): JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		$uid = $user->getUID();
+		$book = $this->findBook($uid, $id);
+		if ($book === null) {
+			return new JSONResponse(['message' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+		[, $chapters] = $this->layout($book);
+		$chapter = null;
+		$span = null;
+		foreach ($chapters as $i => $candidate) {
+			if ($candidate['position'] === $position) {
+				$chapter = $candidate;
+				$span = self::spans($chapters)[$i];
+			}
+		}
+		if ($chapter === null || $span === null) {
+			return new JSONResponse(['message' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+
+		$now = $this->time->getTime();
+		$progress = $this->progress->findForBook($uid, $book->getId());
+		if ($listened) {
+			$positions = $upToHere
+				? array_values(array_filter(array_column($chapters, 'position'), fn (int $p) => $p <= $position))
+				: [$position];
+			$this->listened->mark($uid, $book->getId(), $positions, $now);
+			if ($progress === null || $progress->getBookPositionMs() < $span['endMs']) {
+				$progress = $this->progress->save($uid, $book->getId(), $chapter['fileIndex'], $chapter['startMs'] + $chapter['durationMs'], $span['endMs'], $now);
+			}
+		} else {
+			$this->listened->unmark($uid, $book->getId(), $position);
+		}
+
+		return new JSONResponse([
+			'listened' => $this->listened->positions($uid, $book->getId()),
+			'progress' => $progress === null ? null : [
+				'fileIndex' => $progress->getFileIndex(),
+				'positionMs' => $progress->getPositionMs(),
+				'bookPositionMs' => $progress->getBookPositionMs(),
+				'updated' => $progress->getUpdated(),
+			],
+		]);
+	}
+
+	/**
+	 * Where each chapter starts and ends, measured from the start of the book
+	 *
+	 * @param list<array{position: int, title: string|null, fileIndex: int, startMs: int, durationMs: int}> $chapters In book order
+	 * @return list<array{position: int, startMs: int, endMs: int}> In the same order
+	 */
+	public static function spans(array $chapters): array {
+		$fileStart = [];
+		$total = 0;
+		foreach ($chapters as $chapter) {
+			$fileStart[$chapter['fileIndex']] ??= $total;
+			$total += $chapter['durationMs'];
+		}
+		return array_map(function (array $chapter) use ($fileStart): array {
+			$start = $fileStart[$chapter['fileIndex']] + $chapter['startMs'];
+			return ['position' => $chapter['position'], 'startMs' => $start, 'endMs' => $start + $chapter['durationMs']];
+		}, $chapters);
 	}
 
 	/**
