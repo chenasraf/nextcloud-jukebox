@@ -1,4 +1,4 @@
-import { ref, computed, reactive, watch } from 'vue'
+import { ref, computed, reactive, shallowRef, watch } from 'vue'
 import { axios } from '@/axios'
 import { showError, showInfo } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
@@ -418,7 +418,8 @@ function gainFor(media: Playable | null | undefined): number {
 /** Songs hand over to the next one; podcasts, audiobooks and radio play one at a time */
 function upcomingSong(): Playable | null {
   const current = currentMedia.value
-  const following = queue.value[currentIndex.value + 1]
+  const index = upcomingIndex.value
+  const following = index === null ? undefined : queue.value[index]
   return current?.type === 'track' && following?.type === 'track' ? following : null
 }
 
@@ -474,13 +475,16 @@ function handOff(fadeSeconds = 0): boolean {
   const song = upcomingSong()
   if (!song || prepared?.media !== song || prepared.el.readyState < 2) return false
 
+  const target = upcomingIndex.value
+  if (target === null) return false
   const from = audio
   const fromGain = gainFor(currentMedia.value)
   audio = prepared.el
   prepared = null
   awaitingSeekResume.value = false
   resumePosition.value = 0
-  currentIndex.value += 1
+  startNewRoundIfDone()
+  currentIndex.value = target
   currentTime.value = 0
   duration.value = typeof song.duration === 'number' ? song.duration : audio.duration || 0
   const toGain = gainFor(song)
@@ -530,10 +534,117 @@ function playIndex(index: number) {
   }
 }
 
-/** Something comes after the current item in the queue */
-const canNext = computed(
-  () => currentIndex.value >= 0 && currentIndex.value + 1 < queue.value.length,
+/*
+ * Shuffle plays the queue in a random order without changing it: each item
+ * once a round, the next one picked ahead so it can preload. Repeat starts
+ * over once everything has played: from the top, or with a new round.
+ */
+const SHUFFLE_KEY = 'jukebox.shuffle'
+const REPEAT_KEY = 'jukebox.repeat'
+const shuffle = ref(localStorage.getItem(SHUFFLE_KEY) === '1')
+const repeat = ref(localStorage.getItem(REPEAT_KEY) === '1')
+watch(shuffle, (on) => localStorage.setItem(SHUFFLE_KEY, on ? '1' : '0'))
+watch(repeat, (on) => localStorage.setItem(REPEAT_KEY, on ? '1' : '0'))
+
+/** Played this round, as queued items: the same thing queued twice plays twice */
+const shufflePlayed = shallowRef(new Set<Playable>())
+/** The order they played in, for Previous */
+let shuffleHistory: Playable[] = []
+/** The item shuffle plays next, picked ahead */
+const plannedNext = shallowRef<Playable | null>(null)
+let goingBack = false
+
+function unplayed(): Playable[] {
+  const current = currentMedia.value
+  return queue.value.filter((item) => item !== current && !shufflePlayed.value.has(item))
+}
+
+function planNext() {
+  if (!shuffle.value) {
+    plannedNext.value = null
+    return
+  }
+  let candidates = unplayed()
+  // A new round can begin with anything but what's playing, unless that's all there is
+  if (!candidates.length && repeat.value) {
+    candidates = queue.value.filter((item) => item !== currentMedia.value)
+    if (!candidates.length) candidates = [...queue.value]
+  }
+  plannedNext.value = candidates.length
+    ? candidates[Math.floor(Math.random() * candidates.length)]!
+    : null
+}
+
+/** Everything played this round: the next item begins a new one */
+function startNewRoundIfDone() {
+  if (shuffle.value && repeat.value && !unplayed().length) {
+    shufflePlayed.value = new Set()
+    shuffleHistory = []
+  }
+}
+
+/** The place in the queue played after the current item, or null at the end */
+const upcomingIndex = computed<number | null>(() => {
+  const length = queue.value.length
+  if (!length) return null
+  if (shuffle.value) {
+    const planned = plannedNext.value
+    const index = planned ? queue.value.indexOf(planned) : -1
+    return index === -1 ? null : index
+  }
+  if (currentIndex.value + 1 < length) return currentIndex.value + 1
+  return repeat.value ? 0 : null
+})
+
+// Each item that starts counts as played this round; Previous retraces the order
+watch(currentMedia, (media) => {
+  if (!shuffle.value || !media) return
+  if (!shufflePlayed.value.has(media)) shufflePlayed.value = new Set([...shufflePlayed.value, media])
+  if (!goingBack) shuffleHistory.push(media)
+  goingBack = false
+  planNext()
+})
+// What was planned or played may have been removed or added to
+watch(
+  () => queue.value.length,
+  () => {
+    if (!shuffle.value) return
+    const present = new Set(queue.value)
+    shufflePlayed.value = new Set([...shufflePlayed.value].filter((item) => present.has(item)))
+    shuffleHistory = shuffleHistory.filter((item) => present.has(item))
+    if (!plannedNext.value || !present.has(plannedNext.value)) planNext()
+  },
 )
+watch(repeat, () => planNext())
+
+/**
+ * Turns shuffle on or off. Turned on partway, what has played so far counts
+ * as played this round, so it doesn't come round again.
+ */
+function setShuffle(on: boolean) {
+  shuffle.value = on
+  if (on) {
+    const playedSoFar = queue.value.slice(0, Math.max(0, currentIndex.value + 1))
+    shufflePlayed.value = new Set(playedSoFar)
+    shuffleHistory = currentMedia.value ? [currentMedia.value] : []
+  } else {
+    shufflePlayed.value = new Set()
+    shuffleHistory = []
+  }
+  planNext()
+}
+
+/** Queues these and plays them shuffled, from a random one */
+function playShuffled(items: Playable[]) {
+  if (!items.length) return
+  shuffle.value = true
+  shufflePlayed.value = new Set()
+  shuffleHistory = []
+  overwriteQueue(items, Math.floor(Math.random() * items.length))
+}
+
+/** Something comes after the current item: the next in order or shuffled, or a repeat */
+const canNext = computed(() => currentIndex.value >= 0 && upcomingIndex.value !== null)
 /**
  * Previous goes back an item, or restarts the current one when it's a few
  * seconds in; a live station has nothing to restart
@@ -541,18 +652,30 @@ const canNext = computed(
 const canPrev = computed(() => {
   const media = currentMedia.value
   if (!media) return false
-  return currentIndex.value > 0 || (media.type !== 'radio' && currentTime.value >= 2)
+  const earlier = shuffle.value ? shuffleHistory.length > 1 : currentIndex.value > 0
+  return earlier || (media.type !== 'radio' && currentTime.value >= 2)
 })
 
 function next() {
-  if (currentIndex.value + 1 < queue.value.length) {
-    playIndex(currentIndex.value + 1)
-  }
+  const index = upcomingIndex.value
+  if (index === null) return
+  startNewRoundIfDone()
+  playIndex(index)
 }
 
 function prev() {
   const elapsed = isExternal(currentMedia.value) ? currentTime.value : audio.currentTime
-  if (elapsed < 2 && currentIndex.value > 0) {
+  if (elapsed >= 2) {
+    setSeek(0)
+  } else if (shuffle.value && shuffleHistory.length > 1) {
+    // Back to what played before this, in the order it played
+    shuffleHistory.pop()
+    const earlier = shuffleHistory[shuffleHistory.length - 1]!
+    const index = queue.value.indexOf(earlier)
+    if (index === -1) return
+    goingBack = true
+    playIndex(index)
+  } else if (!shuffle.value && currentIndex.value > 0) {
     playIndex(currentIndex.value - 1)
   } else {
     setSeek(0)
@@ -679,6 +802,9 @@ function clearQueue() {
   if (isExternal(currentMedia.value)) externalPlayerController?.pause()
   queue.value = []
   currentIndex.value = -1
+  shufflePlayed.value = new Set()
+  shuffleHistory = []
+  plannedNext.value = null
   audio.pause()
   audio.src = ''
   isPlaying.value = false
@@ -687,6 +813,9 @@ function clearQueue() {
 }
 
 function overwriteQueue(newQueue: Playable[], startIndex = 0) {
+  // A new queue is a new shuffled round
+  shufflePlayed.value = new Set()
+  shuffleHistory = []
   queue.value.splice(0, queue.value.length, ...newQueue)
   currentIndex.value = startIndex
   if (queue.value[startIndex]) {
@@ -1150,6 +1279,11 @@ function usePlayback() {
       const type = currentMedia.value?.type
       return type === 'podcast' || type === 'audiobook' ? skips[type] : null
     }),
+    shuffle,
+    repeat,
+    setShuffle,
+    playShuffled,
+    toggleRepeat: () => (repeat.value = !repeat.value),
     /** Read the playback settings again, after they've been changed */
     reloadPlaybackSettings: () => loadPlaybackSettings(true),
   }

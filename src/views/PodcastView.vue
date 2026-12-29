@@ -8,6 +8,7 @@
     <template #title>
       {{ podcast?.title || 'Podcast' }}
     </template>
+    <template #title-actions><PlayShuffleButtons :items="playAll" /></template>
 
     <div v-if="podcast" class="podcast-info">
       <img v-if="podcast.image" :src="podcast.image" alt="Podcast cover" class="cover" />
@@ -237,6 +238,7 @@
 </template>
 
 <script lang="ts">
+  import PlayShuffleButtons from '@/components/PlayShuffleButtons.vue'
   import { usePendingEpisodes } from '@/composables/usePendingEpisodes'
   import { computed, defineComponent, markRaw, ref } from 'vue'
   import SelectableItem from '@/components/SelectableItem.vue'
@@ -292,6 +294,7 @@
   export default defineComponent({
     name: 'PodcastView',
     components: {
+      PlayShuffleButtons,
       SelectableItem,
       NcLoadingIcon,
       NcDialog,
@@ -584,7 +587,11 @@
           : t('jukebox', 'Add to favorites'),
       )
 
+      // Everything the page lists, in its order, for Play all and Shuffle all
+      const playAll = computed(() => shownEpisodes.value.map(podcastEpisodeToPlayable))
+
       return {
+        playAll,
         editingGroups,
         allGroups,
         favoriteLabel,

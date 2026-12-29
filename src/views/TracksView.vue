@@ -1,6 +1,7 @@
 <template>
   <Page placeholder="row" :loader="loader" :error-message="errorMessage">
     <template #title> Tracks </template>
+    <template #title-actions><PlayShuffleButtons :items="playAll" /></template>
 
     <SelectableItem
       v-for="track in tracks"
@@ -15,6 +16,7 @@
 </template>
 
 <script lang="ts">
+  import PlayShuffleButtons from '@/components/PlayShuffleButtons.vue'
   import { t } from '@nextcloud/l10n'
   import { useLoader } from '@/composables/useLoader'
   import { computed, defineComponent, ref } from 'vue'
@@ -31,7 +33,7 @@
 
   export default defineComponent({
     name: 'TracksView',
-    components: { EmptyLibrary, TrackListItem, Page, SelectableItem },
+    components: { PlayShuffleButtons, EmptyLibrary, TrackListItem, Page, SelectableItem },
     setup() {
       const tracks = ref<Track[]>([])
       const { overwriteQueue } = playback
@@ -64,7 +66,11 @@
         ]),
       )
 
+      // Everything the page lists, in its order, for Play all and Shuffle all
+      const playAll = computed(() => tracks.value.map(trackToPlayable))
+
       return {
+        playAll,
         selection,
         tracks,
         loader,

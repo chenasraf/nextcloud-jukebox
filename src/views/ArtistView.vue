@@ -8,6 +8,7 @@
     <template #title>
       {{ artist?.name || 'Artist' }}
     </template>
+    <template #title-actions><PlayShuffleButtons :items="playAll" /></template>
 
     <div v-if="artist" class="artist-info">
       <img v-if="artist.cover" :src="artist.cover" alt="Artist Cover" class="cover" />
@@ -44,6 +45,7 @@
 </template>
 
 <script lang="ts">
+  import PlayShuffleButtons from '@/components/PlayShuffleButtons.vue'
   import { t } from '@nextcloud/l10n'
   import { useLoader } from '@/composables/useLoader'
   import { computed, defineComponent, ref } from 'vue'
@@ -62,7 +64,7 @@
 
   export default defineComponent({
     name: 'ArtistView',
-    components: { SelectableItem, Page, TrackListItem, AlbumCardItem, Music },
+    components: { PlayShuffleButtons, SelectableItem, Page, TrackListItem, AlbumCardItem, Music },
     setup() {
       const route = useRoute()
       const artist = ref<Artist | null>(null)
@@ -115,7 +117,11 @@
         ),
       )
 
+      // Everything the page lists, in its order, for Play all and Shuffle all
+      const playAll = computed(() => (artist.value?.tracks ?? []).map(trackToPlayable))
+
       return {
+        playAll,
         selection,
         albumSelection,
         artist,

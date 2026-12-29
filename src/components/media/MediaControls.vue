@@ -5,6 +5,17 @@
 
       <div class="controls zone-transport">
         <NcButton
+          v-if="!narrow"
+          variant="tertiary"
+          size="normal"
+          :pressed="shuffle"
+          :aria-label="t('jukebox', 'Shuffle')"
+          :title="shuffle ? t('jukebox', 'Shuffle is on') : t('jukebox', 'Shuffle')"
+          @click="rawPlayback.setShuffle(!shuffle)">
+          <!-- The same icon on or off: the pressed look says which -->
+          <template #icon><ShuffleVariant :size="20" /></template>
+        </NcButton>
+        <NcButton
           v-if="skips"
           variant="tertiary"
           size="normal"
@@ -56,6 +67,16 @@
           :title="n('jukebox', 'Ahead %n second', 'Ahead %n seconds', skips.forward)"
           @click="rawPlayback.seekBy(skips.forward)">
           <template #icon><component :is="FAST_FORWARD[skips.forward]" :size="20" /></template>
+        </NcButton>
+        <NcButton
+          v-if="!narrow"
+          variant="tertiary"
+          size="normal"
+          :pressed="repeat"
+          :aria-label="t('jukebox', 'Repeat')"
+          :title="repeat ? t('jukebox', 'Repeat is on') : t('jukebox', 'Repeat')"
+          @click="rawPlayback.toggleRepeat()">
+          <template #icon><Repeat :size="20" /></template>
         </NcButton>
       </div>
 
@@ -131,6 +152,19 @@
               {{ rate === 1 ? t('jukebox', 'Normal') : `${rate}×` }}
             </NcActionRadio>
           </template>
+          <!-- On a narrow bar, shuffle and repeat move in here -->
+          <template v-if="narrow">
+            <NcActionCheckbox
+              :model-value="shuffle"
+              @update:model-value="rawPlayback.setShuffle($event)">
+              {{ t('jukebox', 'Shuffle') }}
+            </NcActionCheckbox>
+            <NcActionCheckbox
+              :model-value="repeat"
+              @update:model-value="rawPlayback.toggleRepeat()">
+              {{ t('jukebox', 'Repeat') }}
+            </NcActionCheckbox>
+          </template>
           <NcActionCaption :name="sleepLabel || t('jukebox', 'Sleep timer')" />
           <NcActionRadio
             v-for="option in sleepOptions"
@@ -178,9 +212,7 @@
         <div ref="seekbarRef" class="seekbar" @pointerdown="startSeek">
           <div class="seekbar-fill" :style="{ width: effectiveSeekPercent * 100 + '%' }"></div>
         </div>
-        <span class="time" v-if="Number.isFinite(playback.duration)">{{
-          formattedDuration
-        }}</span>
+        <span class="time" v-if="Number.isFinite(playback.duration)">{{ formattedDuration }}</span>
       </div>
     </div>
   </footer>
@@ -188,6 +220,9 @@
 
 <script lang="ts">
   import { defineComponent, ref, computed, markRaw, onBeforeUnmount, onMounted, watch } from 'vue'
+  import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
+  import ShuffleVariant from '@icons/ShuffleVariant.vue'
+  import Repeat from '@icons/Repeat.vue'
   import NcButton from '@nextcloud/vue/components/NcButton'
   import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
   import rawPlayback, { type Playable } from '@/composables/usePlayback'
@@ -271,6 +306,9 @@
       VolumeMedium,
       VolumeLow,
       VolumeOff,
+      NcActionCheckbox,
+      ShuffleVariant,
+      Repeat,
     },
     setup() {
       const isDragging = ref(false)
@@ -285,11 +323,16 @@
           '--jukebox-player-height',
           `${Math.ceil(height)}px`,
         )
+      // Too narrow for shuffle and repeat beside the transport: they go in the menu
+      const narrow = ref(false)
       const barObserver = new ResizeObserver(([entry]) => {
-        if (entry)
-          publishHeight(
-            entry.borderBoxSize?.[0]?.blockSize ?? entry.target.getBoundingClientRect().height,
-          )
+        if (!entry) return
+        publishHeight(
+          entry.borderBoxSize?.[0]?.blockSize ?? entry.target.getBoundingClientRect().height,
+        )
+        narrow.value =
+          (entry.borderBoxSize?.[0]?.inlineSize ?? entry.target.getBoundingClientRect().width) <=
+          520
       })
       onMounted(() => {
         if (barRef.value) barObserver.observe(barRef.value)
@@ -314,7 +357,10 @@
         isLoading: computed(() => rawPlayback.loading.value),
         currentTime: computed(() =>
           clip.value
-            ? Math.min(clip.value.length, Math.max(0, rawPlayback.currentTime.value - clip.value.start))
+            ? Math.min(
+                clip.value.length,
+                Math.max(0, rawPlayback.currentTime.value - clip.value.start),
+              )
             : rawPlayback.currentTime.value,
         ),
         duration: computed(() => clip.value?.length ?? rawPlayback.duration.value),
@@ -425,6 +471,9 @@
       const skips = computed(() => rawPlayback.skips.value)
 
       return {
+        narrow,
+        shuffle: computed(() => rawPlayback.shuffle.value),
+        repeat: computed(() => rawPlayback.repeat.value),
         skips,
         REWIND,
         FAST_FORWARD,

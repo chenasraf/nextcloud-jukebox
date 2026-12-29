@@ -12,6 +12,10 @@
         <template #icon><Play :size="20" /></template>
         {{ resumeIndex > 0 ? t('jukebox', 'Continue') : t('jukebox', 'Play') }}
       </NcButton>
+      <NcButton variant="secondary" :disabled="!entries.length" @click="shuffleAll">
+        <template #icon><ShuffleVariant :size="20" /></template>
+        {{ t('jukebox', 'Shuffle') }}
+      </NcButton>
       <NcButton v-if="resumeIndex > 0" variant="secondary" @click="playFrom(0)">
         <template #icon><Replay :size="20" /></template>
         {{ t('jukebox', 'From the start') }}
@@ -163,6 +167,7 @@
   } from '@/utils/selectionActions'
   import { applyMoves } from '@/utils/reorder'
   import DragVertical from '@icons/DragVertical.vue'
+  import ShuffleVariant from '@icons/ShuffleVariant.vue'
   import type { PlaylistTarget } from '@/composables/useAddToPlaylist'
   import DeleteIcon from '@icons/Delete.vue'
   import { useRoute, useRouter } from 'vue-router'
@@ -221,6 +226,7 @@
   export default defineComponent({
     name: 'PlaylistView',
     components: {
+      ShuffleVariant,
       DragVertical,
       SelectableItem,
       MediaCover,
@@ -279,6 +285,8 @@
         if (!entries.value.length) return
         playback.overwriteQueue(entries.value.map(toPlayable), index)
       }
+      // Turns shuffle on and starts from a random entry
+      const shuffleAll = () => playback.playShuffled(entries.value.map(toPlayable))
 
       const isCurrent = (entry: PlaylistEntry) => {
         const media = playback.currentMedia.value
@@ -568,6 +576,7 @@
         resumeIndex,
         loader,
         playFrom,
+        shuffleAll,
         isCurrent,
         entryTitle,
         entrySubtitle,

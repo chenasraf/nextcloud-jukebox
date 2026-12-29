@@ -6,6 +6,7 @@
     back-to="/genres"
     :back-label="backLabel">
     <template #title>{{ genre?.name || t('jukebox', 'Genre') }}</template>
+    <template #title-actions><PlayShuffleButtons :items="playAll" /></template>
 
     <div v-if="genre">
       <p class="summary">
@@ -23,6 +24,7 @@
 </template>
 
 <script lang="ts">
+  import PlayShuffleButtons from '@/components/PlayShuffleButtons.vue'
   import { useLoader } from '@/composables/useLoader'
   import { computed, defineComponent, ref } from 'vue'
   import { useRoute } from 'vue-router'
@@ -39,7 +41,7 @@
 
   export default defineComponent({
     name: 'GenreView',
-    components: { SelectableItem, Page, TrackListItem },
+    components: { PlayShuffleButtons, SelectableItem, Page, TrackListItem },
     setup() {
       const route = useRoute()
       const genre = ref<GenreDetails | null>(null)
@@ -77,8 +79,20 @@
         ]),
       )
 
+      // Everything the page lists, in its order, for Play all and Shuffle all
+      const playAll = computed(() => (genre.value?.tracks ?? []).map(trackToPlayable))
+
       return {
-        selection, genre, loader, errorMessage, backLabel, handlePlay, n, t }
+        playAll,
+        selection,
+        genre,
+        loader,
+        errorMessage,
+        backLabel,
+        handlePlay,
+        n,
+        t,
+      }
     },
   })
 </script>

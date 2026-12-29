@@ -1,6 +1,7 @@
 <template>
   <Page placeholder="video" :loader="loader" :error-message="errorMessage">
     <template #title>{{ t('jukebox', 'YouTube') }}</template>
+    <template #title-actions><PlayShuffleButtons :items="playAll" /></template>
 
     <form class="add-form" @submit.prevent="add">
       <NcTextField
@@ -126,6 +127,7 @@
 </template>
 
 <script lang="ts">
+  import PlayShuffleButtons from '@/components/PlayShuffleButtons.vue'
   import { computed, defineComponent, markRaw, ref } from 'vue'
   import SelectableItem from '@/components/SelectableItem.vue'
   import { registerSelection, useSelection, type SelectionAction } from '@/composables/useSelection'
@@ -149,7 +151,7 @@
   import AlertCircleOutline from '@icons/AlertCircleOutline.vue'
   import { axios } from '@/axios'
   import { useLoader } from '@/composables/useLoader'
-  import playback from '@/composables/usePlayback'
+  import playback, { type Playable } from '@/composables/usePlayback'
   import Page from '@/components/Page.vue'
   import YouTubeVideoItem from '@/components/media/YouTubeVideoItem.vue'
   import type { YouTubeChannel, YouTubeVideo } from '@/models/media'
@@ -167,6 +169,7 @@
   export default defineComponent({
     name: 'YouTubeView',
     components: {
+      PlayShuffleButtons,
       SelectableItem,
       Page,
       NcButton,
@@ -363,7 +366,11 @@
         ]),
       )
 
+      // Everything the page lists, in its order, for Play all and Shuffle all
+      const playAll = computed(() => shown.value.map((v): Playable => ({ type: 'youtube', ...v })))
+
       return {
+        playAll,
         selection,
         t,
         videos,

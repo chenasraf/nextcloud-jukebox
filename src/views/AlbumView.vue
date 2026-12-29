@@ -6,6 +6,7 @@
     back-to="/albums"
     :back-label="backLabel">
     <template #title> Album </template>
+    <template #title-actions><PlayShuffleButtons :items="playAll" /></template>
 
     <div v-if="album" class="album-info">
       <img v-if="album.cover" :src="album.cover" alt="Album Cover" class="cover" />
@@ -44,6 +45,7 @@
 </template>
 
 <script lang="ts">
+  import PlayShuffleButtons from '@/components/PlayShuffleButtons.vue'
   import { t } from '@nextcloud/l10n'
   import { useLoader } from '@/composables/useLoader'
   import { computed, defineComponent, ref } from 'vue'
@@ -65,7 +67,15 @@
 
   export default defineComponent({
     name: 'AlbumView',
-    components: { SelectableItem, Page, TrackListItem, Music, NcButton, FolderOpenOutline },
+    components: {
+      PlayShuffleButtons,
+      SelectableItem,
+      Page,
+      TrackListItem,
+      Music,
+      NcButton,
+      FolderOpenOutline,
+    },
     setup() {
       const route = useRoute()
       const album = ref<Album | null>(null)
@@ -120,7 +130,11 @@
         ]),
       )
 
+      // Everything the page lists, in its order, for Play all and Shuffle all
+      const playAll = computed(() => (album.value?.tracks ?? []).map(trackToPlayable))
+
       return {
+        playAll,
         selection,
         goToArtist,
         album,

@@ -6,6 +6,7 @@
     back-to="/videos"
     :back-label="t('jukebox', 'Back to videos')">
     <template #title>{{ name || t('jukebox', 'Show') }}</template>
+    <template #title-actions><PlayShuffleButtons :items="playAll" /></template>
 
     <section v-for="season in seasons" :key="season.number" class="season">
       <h3>
@@ -37,6 +38,7 @@
 </template>
 
 <script lang="ts">
+  import PlayShuffleButtons from '@/components/PlayShuffleButtons.vue'
   import { computed, defineComponent, markRaw, ref } from 'vue'
   import SelectableItem from '@/components/SelectableItem.vue'
   import { registerSelection, useSelection, type SelectionAction } from '@/composables/useSelection'
@@ -47,14 +49,14 @@
   import Play from '@icons/Play.vue'
   import { axios } from '@/axios'
   import { useLoader } from '@/composables/useLoader'
-  import playback from '@/composables/usePlayback'
+  import playback, { type Playable } from '@/composables/usePlayback'
   import type { Video } from '@/models/media'
   import Page from '@/components/Page.vue'
   import VideoGalleryItem from '@/components/media/VideoGalleryItem.vue'
 
   export default defineComponent({
     name: 'SeriesView',
-    components: { SelectableItem, Page, VideoGalleryItem, NcButton, Play },
+    components: { PlayShuffleButtons, SelectableItem, Page, VideoGalleryItem, NcButton, Play },
     setup() {
       const route = useRoute()
       const name = ref('')
@@ -100,7 +102,13 @@
         ]),
       )
 
+      // Everything the page lists, in its order, for Play all and Shuffle all
+      const playAll = computed(() =>
+        seasons.value.flatMap((s) => s.episodes).map((v): Playable => ({ type: 'video', ...v })),
+      )
+
       return {
+        playAll,
         selection,
         name,
         seasons,

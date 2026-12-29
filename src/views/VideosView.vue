@@ -1,6 +1,7 @@
 <template>
   <Page placeholder="video" :loader="loader" :error-message="errorMessage">
     <template #title> Videos </template>
+    <template #title-actions><PlayShuffleButtons :items="playAll" /></template>
 
     <template v-if="inProgress.length">
       <h4>{{ t('jukebox', 'Continue watching') }}</h4>
@@ -45,6 +46,8 @@
 </template>
 
 <script lang="ts">
+  import PlayShuffleButtons from '@/components/PlayShuffleButtons.vue'
+  import { type Playable } from '@/composables/usePlayback'
   import { t } from '@nextcloud/l10n'
   import { useLoader } from '@/composables/useLoader'
   import { computed, defineComponent, markRaw, ref } from 'vue'
@@ -63,7 +66,14 @@
 
   export default defineComponent({
     name: 'VideosView',
-    components: { SelectableItem, EmptyLibrary, VideoGalleryItem, Page, Television },
+    components: {
+      PlayShuffleButtons,
+      SelectableItem,
+      EmptyLibrary,
+      VideoGalleryItem,
+      Page,
+      Television,
+    },
     setup() {
       const videos = ref<Video[]>([])
 
@@ -123,7 +133,13 @@
         ]),
       )
 
+      // Everything the page lists, in its order, for Play all and Shuffle all
+      const playAll = computed(() =>
+        videos.value.map((v): Playable => ({ type: 'video', ...v })),
+      )
+
       return {
+        playAll,
         selection,
         inProgress,
         shows,
