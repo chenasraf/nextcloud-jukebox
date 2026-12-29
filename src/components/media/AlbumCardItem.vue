@@ -1,7 +1,7 @@
 <template>
   <div class="album-card" :style="{ width }" @click="goToAlbum(album.albumArtist, album.album)">
     <img v-if="album.cover" :src="album.cover" alt="Cover" width="128" height="128" class="cover" />
-    <Music v-else :size="128" />
+    <div v-else class="cover cover--empty"><Music :size="64" /></div>
     <div class="metadata">
       <div class="title">{{ album.album || 'Untitled Album' }}</div>
       <a href="#" class="artist" @click.stop.prevent="goToArtist(album.albumArtist)">
@@ -66,6 +66,17 @@
     .cover {
       border-radius: 8px;
       object-fit: cover;
+
+      // Same size as a real cover, so cards with and without one line up
+      &--empty {
+        width: 128px;
+        height: 128px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: var(--color-background-dark);
+        color: var(--color-text-maxcontrast);
+      }
     }
 
     .metadata {
