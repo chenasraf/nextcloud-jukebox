@@ -63,6 +63,9 @@ class PodcastController extends OCSController {
 	/** Seconds subscribing waits for the feed before leaving it to a queued check */
 	private const SUBSCRIBE_FETCH_TIMEOUT = 8;
 
+	/** A progress report this soon after the latest play or resume belongs to the same listening */
+	private const PROGRESS_MERGE_SECONDS = 60;
+
 	public function __construct(
 		string $appName,
 		IRequest $request,
@@ -474,7 +477,7 @@ class PodcastController extends OCSController {
 	 *
 	 * @param int $id Episode ID
 	 * @param string $guid Episode GUID
-	 * @param string $action e.g. "play", "pause", "complete"
+	 * @param string $action "play", "resume", "pause", "complete", or "progress" for where a playing episode is
 	 * @param int $timestamp UNIX timestamp
 	 * @param int|null $position Position in seconds
 	 * @param int|null $total Duration in seconds
@@ -502,8 +505,27 @@ class PodcastController extends OCSController {
 			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
 		}
 
-		if (!in_array($action, ['play', 'pause', 'complete', 'resume'], true)) {
+		if (!in_array($action, ['play', 'pause', 'complete', 'resume', 'progress'], true)) {
 			return new JSONResponse(['error' => 'Invalid action'], Http::STATUS_BAD_REQUEST);
+		}
+
+		// The player reports progress every few seconds while it plays: that moves the
+		// latest event of the same listening on, rather than adding a row each time
+		if ($action === 'progress') {
+			$latest = $this->playMapper->findLatestPlays($user->getUID(), [$guid])[$guid] ?? null;
+			if ($latest !== null
+				&& $latest->getDevice() === $device
+				&& in_array($latest->getAction(), ['play', 'resume'], true)
+				&& $timestamp - $latest->getTimestamp() <= self::PROGRESS_MERGE_SECONDS) {
+				$latest->setPosition($position);
+				$latest->setTotal($total);
+				$latest->setTimestamp($timestamp);
+				$latest->setGpodderSyncedAt(null);
+				$this->playMapper->update($latest);
+				$this->sendPlayToGpodder($latest, $user->getUID(), $guid);
+				return new JSONResponse([], Http::STATUS_OK);
+			}
+			$action = 'play';
 		}
 
 		$entry = new PodcastEpisodePlay();
@@ -517,17 +539,22 @@ class PodcastController extends OCSController {
 		$entry->setDevice($device);
 
 		$this->playMapper->insert($entry);
-
-		// The play is saved either way; an event that can't be sent now goes out with the next sync
-		try {
-			$this->gpodderSync->pushPlay($entry);
-		} catch (\Throwable $e) {
-			$this->logger->error('Could not send a listening event to gpoddersync', [
-				'userId' => $user->getUID(), 'episode' => $guid, 'exception' => $e,
-			]);
-		}
+		$this->sendPlayToGpodder($entry, $user->getUID(), $guid);
 
 		return new JSONResponse([], Http::STATUS_OK);
+	}
+
+	/**
+	 * The play is saved either way; an event that can't be sent now goes out with the next sync
+	 */
+	private function sendPlayToGpodder(PodcastEpisodePlay $play, string $userId, string $guid): void {
+		try {
+			$this->gpodderSync->pushPlay($play);
+		} catch (\Throwable $e) {
+			$this->logger->error('Could not send a listening event to gpoddersync', [
+				'userId' => $userId, 'episode' => $guid, 'exception' => $e,
+			]);
+		}
 	}
 
 	/**
@@ -547,6 +574,8 @@ class PodcastController extends OCSController {
 			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
 		}
 		$userId = $user->getUID();
+		// What's next depends on what a phone app played since the last sync
+		$this->gpodderSync->importRecentProgress($userId);
 
 		$subs = $this->subMapper->findAllBySubscribed($userId, true);
 		$results = [];
@@ -617,6 +646,8 @@ class PodcastController extends OCSController {
 		if ($user === null) {
 			return new JSONResponse(['error' => 'Not signed in'], Http::STATUS_UNAUTHORIZED);
 		}
+		// Played and how far in, as a phone app left them since the last sync
+		$this->gpodderSync->importRecentProgress($user->getUID());
 
 		try {
 			$sub = $this->subMapper->find($user->getUID(), $id);
@@ -1099,6 +1130,8 @@ class PodcastController extends OCSController {
 			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
 		}
 
+		// Picks up where a phone app left it, if that's more recent than here
+		$this->gpodderSync->importRecentProgress($user->getUID());
 		$position = $this->playMapper->getPositionForEpisode($user->getUID(), $id);
 		if ($position === null || $position <= 0) {
 			$position = $this->introSkip($user->getUID(), $id);

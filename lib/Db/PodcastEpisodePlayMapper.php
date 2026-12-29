@@ -37,6 +37,7 @@ class PodcastEpisodePlayMapper extends QBMapper {
 			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
 			->andWhere($qb->expr()->eq('episode_id', $qb->createNamedParameter($episodeId)))
 			->orderBy('timestamp', 'DESC')
+			->addOrderBy('id', 'DESC')
 			->setMaxResults(1);
 		return $this->findEntity($qb);
 	}
@@ -129,6 +130,32 @@ class PodcastEpisodePlayMapper extends QBMapper {
 			->orderBy('timestamp', 'DESC')
 			->addOrderBy('id', 'DESC');
 		return array_values($this->findEntities($qb));
+	}
+
+	/**
+	 * Whether gPodder Sync already has a later event for this episode than the
+	 * one given: one sent from here, or one that came from a phone
+	 */
+	public function hasNewerSynced(string $userId, string $guid, int $timestamp, ?int $id): bool {
+		$id ??= 0;
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->eq('episode_guid', $qb->createNamedParameter($guid)))
+			->andWhere($qb->expr()->isNotNull('gpodder_synced_at'))
+			->andWhere($qb->expr()->orX(
+				$qb->expr()->gt('timestamp', $qb->createNamedParameter($timestamp, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)),
+				$qb->expr()->andX(
+					$qb->expr()->eq('timestamp', $qb->createNamedParameter($timestamp, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)),
+					$qb->expr()->gt('id', $qb->createNamedParameter($id, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)),
+				),
+			))
+			->setMaxResults(1);
+		$result = $qb->executeQuery();
+		$found = $result->fetchOne() !== false;
+		$result->closeCursor();
+		return $found;
 	}
 
 	/**

@@ -13,6 +13,7 @@ use OCA\Jukebox\Db\PlaylistItemMapper;
 use OCA\Jukebox\Db\PlaylistMapper;
 use OCA\Jukebox\Db\PlaylistShareMapper;
 use OCA\Jukebox\ResponseDefinitions;
+use OCA\Jukebox\Service\GpodderSyncService;
 use OCA\Jukebox\Service\M3u;
 use OCA\Jukebox\Service\PlaylistAccess;
 use OCA\Jukebox\Service\PlaylistService;
@@ -52,6 +53,7 @@ class PlaylistController extends OCSController {
 		private PlaylistAccess $access,
 		private PlaylistShareMapper $shares,
 		private IURLGenerator $urlGenerator,
+		private GpodderSyncService $gpodderSync,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -220,6 +222,10 @@ class PlaylistController extends OCSController {
 		$playlist = $this->access->readable($userId, $id);
 		if ($playlist === null) {
 			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+		if ($playlist->getUserId() === $userId) {
+			// Episodes played and how far in, as a phone app left them since the last sync
+			$this->gpodderSync->importRecentProgress($userId);
 		}
 		$items = $this->service->itemsOf($playlist->getUserId(), $playlist);
 		if ($playlist->getUserId() !== $userId) {

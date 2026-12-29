@@ -6972,7 +6972,7 @@
                                     },
                                     "action": {
                                         "type": "string",
-                                        "description": "e.g. \"play\", \"pause\", \"complete\""
+                                        "description": "\"play\", \"resume\", \"pause\", \"complete\", or \"progress\" for where a playing episode is"
                                     },
                                     "timestamp": {
                                         "type": "integer",

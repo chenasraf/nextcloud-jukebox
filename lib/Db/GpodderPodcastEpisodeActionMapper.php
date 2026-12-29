@@ -95,13 +95,19 @@ class GpodderPodcastEpisodeActionMapper extends QBMapper {
 		if ($guid !== null && $guid !== '') {
 			$match = $find->expr()->orX($match, $find->expr()->eq('guid', $find->createNamedParameter($guid)));
 		}
-		$find->select('id')->from($this->getTableName())
+		$find->select('id', 'timestamp_epoch')->from($this->getTableName())
 			->where($find->expr()->eq('user_id', $find->createNamedParameter($userId)))
 			->andWhere($match)
 			->setMaxResults(1);
 		$result = $find->executeQuery();
-		$id = $result->fetchOne();
+		$existing = $result->fetch();
 		$result->closeCursor();
+		$id = is_array($existing) ? $existing['id'] : false;
+
+		// A phone app's newer progress stays: an older event from here would take it back
+		if (is_array($existing) && (int)$existing['timestamp_epoch'] > $timestampEpoch) {
+			return;
+		}
 
 		$qb = $this->db->getQueryBuilder();
 		$values = [

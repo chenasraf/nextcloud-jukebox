@@ -136,7 +136,10 @@ function getStreamUrl(media: Playable): string {
   return baseUrl
 }
 
-function trackAction(media: Playable, action: 'play' | 'pause' | 'complete' | 'resume') {
+function trackAction(
+  media: Playable,
+  action: 'play' | 'pause' | 'complete' | 'resume' | 'progress',
+) {
   // Someone else's episode, from a shared playlist: not yours to mark played
   if (media.shared) return
   const endpoints: Record<
@@ -872,13 +875,53 @@ onActive('pause', () => {
   trackAction(currentMedia.value!, 'pause')
   saveAudiobookProgress(currentMedia.value)
 })
+/**
+ * While an episode plays, where it is goes to the server every few seconds,
+ * and on to gpodder for phone apps, not only when it's paused or ends
+ */
+const PROGRESS_INTERVAL_MS = 5_000
+window.setInterval(() => {
+  const media = currentMedia.value
+  if (!isPlaying.value || media?.type !== 'podcast' || awaitingSeekResume.value) return
+  if (audio.seeking || currentTime.value <= 0) return
+  trackAction(media, 'progress')
+}, PROGRESS_INTERVAL_MS)
+
 onActive('ended', () => {
   // A radio stream never ends by itself: it dropped
   if (reconnect()) return
   if (handOff()) return
+  if (endedEarly()) return
   // console.log('[audio event] ended', { currentMedia: currentMedia.value });
   finishCurrent()
 })
+
+/**
+ * A stream that drops can jump straight to its end and end there, though
+ * nothing near the end was heard. That isn't finishing the episode: counted as
+ * complete, it reached phone apps as played. The player stops where the
+ * listening reached instead.
+ */
+function endedEarly(): boolean {
+  if (currentMedia.value?.type !== 'podcast') return false
+  const end = audio.duration
+  const ranges = audio.played
+  if (!Number.isFinite(end) || ranges.length === 0) return false
+  // Heard up to the end: at least a couple of seconds of playing ran into it
+  for (let i = 0; i < ranges.length; i++) {
+    if (ranges.end(i) >= end - 3 && ranges.end(i) - ranges.start(i) >= 2) return false
+  }
+  let reached = 0
+  for (let i = 0; i < ranges.length; i++) {
+    if (ranges.end(i) < end - 3) reached = Math.max(reached, ranges.end(i))
+  }
+  console.warn('Jukebox: the episode jumped to its end; stopping where it was instead')
+  isPlaying.value = false
+  audio.currentTime = reached
+  currentTime.value = reached
+  trackAction(currentMedia.value, 'pause')
+  return true
+}
 
 /**
  * An item that stops partway into its file, such as one audiobook chapter,

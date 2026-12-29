@@ -381,6 +381,21 @@ class GpodderSyncServiceTest extends TestCase {
 		$this->assertSame(1_800_000_000, $older->getGpodderSyncedAt());
 	}
 
+	public function testAHeldBackEventIsNotSentOverNewerProgress(): void {
+		$this->useEpisodeLookup();
+		// A resume held back by the throttle, while the pause after it already went out
+		$heldBack = $this->jukeboxPlay('resume', 1255, 3600, 1_799_999_000);
+		$this->playMapper->method('findGpodderUnsent')->willReturn([$heldBack]);
+		$this->playMapper->method('hasNewerSynced')->willReturn(true);
+		$this->gpSubs->method('findChangedSince')->willReturn([]);
+		$this->gpActions->expects($this->never())->method('upsertAction');
+
+		$result = $this->service()->syncUser(self::USER);
+
+		$this->assertSame(0, $result->playsSent);
+		$this->assertSame(1_800_000_000, $heldBack->getGpodderSyncedAt());
+	}
+
 	public function testAnEventThatCantBeSentWaitsForTheNextSync(): void {
 		$this->useEpisodeLookup();
 		$play = $this->jukeboxPlay('pause', 900, 3600, 1_799_999_900);

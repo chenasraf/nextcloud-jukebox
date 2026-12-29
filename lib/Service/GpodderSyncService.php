@@ -41,8 +41,8 @@ class GpodderSyncService {
 
 	public const SUBSCRIPTIONS_MARKER = 'gpodder_subscriptions_marker';
 	public const ACTIONS_MARKER = 'gpodder_actions_marker';
-	/** Seconds between play/resume updates sent for one episode */
-	public const SEND_INTERVAL = 30;
+	/** Seconds between play/resume updates sent for one episode: the player reports every 5 */
+	public const SEND_INTERVAL = 4;
 
 	public function __construct(
 		private LoggerInterface $logger,
@@ -129,6 +129,7 @@ class GpodderSyncService {
 		$total = $play->getTotal() ?? $episode->getDuration() ?? -1;
 		$position = $action === 'complete' && $total > 0 ? $total : ($play->getPosition() ?? -1);
 
+		// Not written over newer progress from a phone; there's nothing left to send either way
 		$this->gpEpActionMapper->upsertAction(
 			$userId,
 			(string)$sub->getUrl(),
@@ -167,7 +168,11 @@ class GpodderSyncService {
 		foreach ($pending as $play) {
 			$guid = $play->getEpisodeGuid();
 			try {
-				if (isset($latestSeen[$guid])) {
+				// Held back while newer progress for the episode went out, or came in from a
+				// phone: sending it now would take gpodder back to an older place
+				if (isset($latestSeen[$guid])
+					|| $this->epPlayMapper->hasNewerSynced($userId, $guid, $play->getTimestamp(), $play->getId())) {
+					$latestSeen[$guid] = true;
 					$play->setGpodderSyncedAt($this->time->getTime());
 					$this->epPlayMapper->update($play);
 					continue;
@@ -183,6 +188,23 @@ class GpodderSyncService {
 			}
 		}
 		return $sent;
+	}
+
+	/**
+	 * Bring in listening progress phone apps sent since the last import, so an
+	 * episode opened or played in Jukebox starts where the phone left it rather
+	 * than waiting for the background sync. Reads only rows past the user's
+	 * marker; failures are logged and left to the background sync.
+	 */
+	public function importRecentProgress(string $userId): void {
+		if (!$this->isAvailable($this->userManager->get($userId))) {
+			return;
+		}
+		try {
+			$this->syncEpisodeActions($userId, false);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Could not import recent gpoddersync progress', ['userId' => $userId, 'exception' => $e]);
+		}
 	}
 
 	/**
