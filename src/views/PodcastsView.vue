@@ -100,7 +100,6 @@
                 v-for="ep in continueListening"
                 :key="ep.id"
                 :episode="ep"
-                show-progress
                 @click="playEpisode(ep)"
                 @mark="markPlayed" />
             </template>

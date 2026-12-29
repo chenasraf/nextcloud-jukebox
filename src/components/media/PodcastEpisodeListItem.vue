@@ -15,6 +15,16 @@
           width="44"
           height="44" />
         <Podcast v-else :size="44" />
+        <span
+          v-if="progress !== null && !pending"
+          class="progress"
+          role="progressbar"
+          :aria-valuenow="Math.round(progress * 100)"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          :aria-label="t('jukebox', 'Listened')">
+          <span class="progress-fill" :style="{ width: `${progress * 100}%` }" />
+        </span>
         <span v-if="pending" class="pending-overlay" :title="t('jukebox', 'Updating…')">
           <NcLoadingIcon :size="20" appearance="light" />
         </span>
@@ -34,6 +44,7 @@
         <Download :size="14" />
         {{ t('jukebox', 'Downloaded') }} ·
       </span>
+      <template v-if="timeLeft">{{ t('jukebox', '{time} left', { time: timeLeft }) }} · </template>
       {{ durationFormatted }} — {{ pubDateFormatted }}
     </template>
 
@@ -216,8 +227,23 @@
       const pending = computed(() => isPending(props.episode.id))
       const mark = (played: boolean, upToHere: boolean) =>
         emit('mark', props.episode, played, upToHere)
+      // How far the latest play got, for an episode started and not finished
+      const progress = computed(() => {
+        const { position, duration, played } = props.episode
+        if (played || !position || !duration) return null
+        return Math.min(1, position / duration)
+      })
+
+      const timeLeft = computed(() => {
+        const { position, duration } = props.episode
+        return progress.value !== null && duration && position
+          ? formatDuration(Math.max(0, duration - position))
+          : null
+      })
 
       return {
+        progress,
+        timeLeft,
         pending,
         addToPlaylist: useAddToPlaylist().addToPlaylist,
         detailsOpen,
@@ -254,6 +280,21 @@
     justify-content: center;
     border-radius: 4px;
     background: rgba(0, 0, 0, 0.55);
+  }
+
+  .progress {
+    position: absolute;
+    inset: auto 3px 3px;
+    height: 3px;
+    border-radius: 2px;
+    background-color: rgb(0 0 0 / 45%);
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    display: block;
+    height: 100%;
+    background-color: var(--color-primary-element);
   }
 
   .episode--played {

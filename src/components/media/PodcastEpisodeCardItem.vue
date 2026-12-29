@@ -38,6 +38,9 @@
         </div>
         <div class="duration" v-if="episode.duration !== null">
           {{ formatDuration(episode.duration) }}
+          <template v-if="timeLeft">
+            · {{ t('jukebox', '{time} left', { time: timeLeft }) }}</template
+          >
         </div>
         <div class="description" v-if="episode.description">
           {{ htmlToText(episode.description) }}
@@ -85,11 +88,6 @@
         type: String,
         default: '100%',
       },
-      /** Show how far into the episode the latest play got */
-      showProgress: {
-        type: Boolean,
-        default: false,
-      },
     },
     emits: {
       click: () => true,
@@ -112,13 +110,21 @@
       const mark = (upToHere: boolean) => emit('mark', props.episode, upToHere)
       const progress = computed(() => {
         const { position, duration } = props.episode
-        if (!props.showProgress || !position || !duration) return null
+        if (props.episode.played || !position || !duration) return null
         return Math.min(1, position / duration)
+      })
+
+      const timeLeft = computed(() => {
+        const { position, duration } = props.episode
+        return progress.value !== null && duration && position
+          ? formatDuration(Math.max(0, duration - position))
+          : null
       })
 
       return {
         pending,
         progress,
+        timeLeft,
         onClick,
         mark,
         formatDate,
