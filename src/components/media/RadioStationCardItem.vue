@@ -13,9 +13,9 @@
         <div class="title">{{ station.name || 'Untitled Station' }}</div>
         <div v-if="nowPlaying" class="meta now-playing" :title="nowPlaying">
           <MusicNote :size="14" />
-          {{ nowPlaying }}
+          <span class="now-playing__text">{{ nowPlaying }}</span>
         </div>
-        <div class="meta" v-else-if="station.country || station.language">
+        <div class="meta meta--clip" v-else-if="station.country || station.language">
           {{ [station.country, station.language].filter(Boolean).join(' · ') }}
         </div>
       </div>
@@ -305,13 +305,27 @@
       object-fit: cover;
     }
 
+    // min-width lets a long name shrink to the card instead of running into the next one
     .metadata {
       margin-top: 0.5rem;
       flex: 1;
+      min-width: 0;
 
       .title {
         font-weight: bold;
         font-size: 1.1rem;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+      }
+
+      .meta--clip {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
 
       .meta {
@@ -343,6 +357,12 @@
     display: flex;
     align-items: center;
     gap: 0.25rem;
+    min-width: 0;
+  }
+
+  // An ellipsis needs the text in its own box; the flex row around it can't show one
+  .now-playing__text {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

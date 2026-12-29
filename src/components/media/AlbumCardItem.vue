@@ -47,39 +47,54 @@
 
 <style scoped lang="scss">
   .album-card {
-  padding: 0.75rem;
-  border-radius: var(--border-radius-element);
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  transition: background 0.15s;
+    padding: 0.75rem;
+    border-radius: var(--border-radius-element);
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    transition: background 0.15s;
 
-  &,
-  & * {
-    cursor: pointer;
-  }
-
-  &:hover {
-    background-color: var(--color-background-hover);
-  }
-
-  .cover {
-    border-radius: 8px;
-    object-fit: cover;
-  }
-
-  .metadata {
-    margin-top: 0.5rem;
-
-    .title {
-      font-weight: bold;
-      font-size: 1.1rem;
+    &,
+    & * {
+      cursor: pointer;
     }
 
-    .year {
-      font-size: 0.85rem;
-      color: var(--color-text-maxcontrast);
+    &:hover {
+      background-color: var(--color-background-hover);
+    }
+
+    .cover {
+      border-radius: 8px;
+      object-fit: cover;
+    }
+
+    .metadata {
+      margin-top: 0.5rem;
+      width: 100%;
+      min-width: 0;
+
+      .title {
+        font-weight: bold;
+        font-size: 1.1rem;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+      }
+
+      .artist {
+        display: block;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .year {
+        font-size: 0.85rem;
+        color: var(--color-text-maxcontrast);
+      }
     }
   }
-}
 </style>

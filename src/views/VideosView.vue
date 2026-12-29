@@ -116,6 +116,7 @@
   }
 
   .show-card {
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
@@ -145,6 +146,9 @@
 
   .show-name {
     font-weight: bold;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .show-count {
