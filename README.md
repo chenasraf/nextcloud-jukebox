@@ -14,6 +14,7 @@ player, one queue and one search for all of it, and it remembers where you stopp
 | ![A playlist of songs, episodes, a chapter and a station, with the queue](screenshots/playlist-v1.0.0.png) | ![An audiobook with a bookmark and its chapters](screenshots/audiobook-v1.0.0.png) |
 | :--------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------: |
 |           ![An album, with details about the song that's playing](screenshots/album-v1.0.0.png)            |         ![A podcast episode's show notes](screenshots/podcast-v1.0.0.png)          |
+|                ![The videos of a followed YouTube channel](screenshots/youtube-v1.0.0.png)                 |   ![Radio stations, with the song one is playing](screenshots/radio-v1.0.0.png)    |
 
 ## Features
 
