@@ -76,10 +76,21 @@
       </div>
     </div>
 
-    <StationGroupsDialog
+    <GroupsDialog
       v-if="editingGroups"
-      :station="editingGroups"
+      :title="
+        t('jukebox', 'Groups for {station}', { station: editingGroups.name }, { escape: false })
+      "
+      :hint="
+        t(
+          'jukebox',
+          'Put the station in groups of your own to find it quickly. Type a name to make a new one.',
+        )
+      "
+      :placeholder="t('jukebox', 'Morning, Jazz, Driving…')"
+      :groups="editingGroups.groups ?? []"
       :all-groups="allGroups"
+      :save="storeGroups"
       @saved="saveGroups"
       @close="editingGroups = null" />
 
@@ -106,7 +117,7 @@
   import { axios } from '@/axios'
   import { useLoader } from '@/composables/useLoader'
   import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-  import StationGroupsDialog from '@/components/media/StationGroupsDialog.vue'
+  import GroupsDialog from '@/components/GroupsDialog.vue'
   import Page from '@/components/Page.vue'
   import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
   import Radio from '@icons/Radio.vue'
@@ -124,7 +135,7 @@
     name: 'RadioStationsView',
     components: {
       NcCheckboxRadioSwitch,
-      StationGroupsDialog,
+      GroupsDialog,
       NcEmptyContent,
       Radio,
       Magnify,
@@ -213,6 +224,12 @@
           : stations.value.filter((s) => (s.groups ?? []).includes(groupFilter.value)),
       )
       const editingGroups = ref<RadioStation | null>(null)
+      const storeGroups = async (groups: string[]): Promise<string[]> => {
+        const res = await axios.put(`/radio/stations/${editingGroups.value?.remoteUuid}`, {
+          station: { groups },
+        })
+        return res.data.station?.groups ?? groups
+      }
       const saveGroups = (groups: string[]) => {
         const edited = editingGroups.value
         if (!edited) return
@@ -245,6 +262,7 @@
         groupOptions,
         shownStations,
         editingGroups,
+        storeGroups,
         saveGroups,
         stationsLoader,
         favoritesLoader,

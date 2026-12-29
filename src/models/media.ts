@@ -49,6 +49,9 @@ export interface PodcastSubscription {
   skip_intro: number
   /** A notification comes when new episodes are out */
   notify_new_episodes: boolean
+  favorited: boolean
+  /** The listener's own groups for the podcast */
+  groups: string[]
 }
 
 /** The order a podcast's episodes are listed in, which also decides its next episode */

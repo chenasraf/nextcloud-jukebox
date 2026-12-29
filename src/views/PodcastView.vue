@@ -14,9 +14,26 @@
       <div v-else class="cover cover--empty"><Podcast :size="56" /></div>
 
       <div class="meta">
-        <h2>{{ podcast.title }}</h2>
+        <div class="title-row">
+          <h2>{{ podcast.title }}</h2>
+          <NcButton
+            variant="tertiary"
+            :aria-label="favoriteLabel"
+            :title="favoriteLabel"
+            :aria-pressed="podcast.favorited"
+            @click="setPodcastFavorite(podcast, !podcast.favorited)">
+            <template #icon>
+              <Star v-if="podcast.favorited" :size="20" class="star--on" />
+              <StarOutline v-else :size="20" />
+            </template>
+          </NcButton>
+        </div>
         <p v-if="podcast.author">By {{ podcast.author }}</p>
         <p v-if="podcast.description" class="description">{{ htmlToText(podcast.description) }}</p>
+        <p v-if="podcast.groups?.length" class="groups muted">
+          <TagMultipleOutline :size="16" />
+          {{ podcast.groups.join(', ') }}
+        </p>
         <div class="freshness">
           <span class="muted">
             {{
@@ -41,6 +58,10 @@
             <template #icon><CogOutline :size="20" /></template>
             {{ t('jukebox', 'Settings') }}
           </NcButton>
+          <NcButton variant="tertiary" @click="editingGroups = true">
+            <template #icon><TagMultipleOutline :size="20" /></template>
+            {{ t('jukebox', 'Groups…') }}
+          </NcButton>
           <NcButton variant="tertiary" @click="unsubscribeHere">
             <template #icon><Delete :size="20" /></template>
             {{ t('jukebox', 'Unsubscribe') }}
@@ -48,6 +69,21 @@
         </div>
       </div>
     </div>
+
+    <GroupsDialog
+      v-if="podcast && editingGroups"
+      :title="t('jukebox', 'Groups for {title}', { title: podcast.title || '' }, { escape: false })"
+      :hint="
+        t(
+          'jukebox',
+          'Put the podcast in groups of your own to find it quickly. Type a name to make a new one.',
+        )
+      "
+      :placeholder="t('jukebox', 'Morning, News, Tech…')"
+      :groups="podcast.groups ?? []"
+      :all-groups="allGroups"
+      :save="podcastGroupsSaver(podcast)"
+      @close="editingGroups = false" />
 
     <NcNoteCard v-if="podcast?.last_fetch_error" type="warning">
       {{
@@ -175,6 +211,15 @@
   import { useRoute, useRouter } from 'vue-router'
   import { unsubscribe } from '@/composables/useUnsubscribe'
   import Delete from '@icons/Delete.vue'
+  import Star from '@icons/Star.vue'
+  import StarOutline from '@icons/StarOutline.vue'
+  import TagMultipleOutline from '@icons/TagMultipleOutline.vue'
+  import GroupsDialog from '@/components/GroupsDialog.vue'
+  import {
+    podcastGroupsSaver,
+    setPodcastFavorite,
+    usePodcastGroups,
+  } from '@/composables/usePodcastFavorites'
   import { n, t } from '@nextcloud/l10n'
   import { showError } from '@nextcloud/dialogs'
   import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
@@ -209,6 +254,10 @@
       NcSelect,
       CogOutline,
       Delete,
+      Star,
+      StarOutline,
+      TagMultipleOutline,
+      GroupsDialog,
       LoadingPlaceholder,
       NcButton,
       NcNoteCard,
@@ -393,7 +442,20 @@
         if (podcast.value && (await unsubscribe(podcast.value))) router.push('/podcasts')
       }
 
+      const editingGroups = ref(false)
+      const allGroups = usePodcastGroups()
+      const favoriteLabel = computed(() =>
+        podcast.value?.favorited
+          ? t('jukebox', 'Remove from favorites')
+          : t('jukebox', 'Add to favorites'),
+      )
+
       return {
+        editingGroups,
+        allGroups,
+        favoriteLabel,
+        podcastGroupsSaver,
+        setPodcastFavorite,
         unsubscribeHere,
         podcast,
         episodes,
@@ -424,6 +486,7 @@
 <style scoped lang="scss">
   .freshness {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
     margin-top: 0.25em;
@@ -477,6 +540,12 @@
     }
 
     .meta {
+      .title-row {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+      }
+
       h2 {
         margin: 0;
         font-size: 1.5em;
@@ -490,6 +559,16 @@
         opacity: 0.7;
         font-style: italic;
       }
+
+      .groups {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+      }
+    }
+
+    .star--on {
+      color: var(--color-warning-text, var(--color-warning));
     }
   }
 </style>

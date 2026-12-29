@@ -37,6 +37,28 @@
       </NcActions>
     </template>
 
+    <GroupsDialog
+      v-if="editingGroups"
+      :title="
+        t(
+          'jukebox',
+          'Groups for {title}',
+          { title: editingGroups.title || '' },
+          { escape: false },
+        )
+      "
+      :hint="
+        t(
+          'jukebox',
+          'Put the podcast in groups of your own to find it quickly. Type a name to make a new one.',
+        )
+      "
+      :placeholder="t('jukebox', 'Morning, News, Tech…')"
+      :groups="editingGroups.groups ?? []"
+      :all-groups="allGroups"
+      :save="podcastGroupsSaver(editingGroups)"
+      @close="editingGroups = null" />
+
     <AddPodcastModal
       v-if="isAddModalOpen"
       @add-subscription="addSubscription"
@@ -46,6 +68,19 @@
     <div v-if="subscriptions.length" class="podcasts-container">
       <div :class="['podcasts-layout', `podcasts-layout--${layout}`, `podcasts-layout--${order}`]">
         <section class="podcasts-section podcasts-section--podcasts">
+          <template v-if="favorites.length">
+            <h4>{{ t('jukebox', 'Favorites') }}</h4>
+            <div class="podcast-sub-list podcast-sub-list--favorites">
+              <PodcastSubscriptionCardItem
+                v-for="sub in favorites"
+                width="auto"
+                :key="sub.id"
+                :subscription="sub"
+                @click="openSubscription(sub.id)"
+                @remove="removeSubscription(sub)"
+                @edit-groups="editingGroups = sub" />
+            </div>
+          </template>
           <h4>
             {{ t('jukebox', 'My podcasts') }}
             <span class="heading-actions">
@@ -71,14 +106,33 @@
               </NcActions>
             </span>
           </h4>
+          <div
+            v-if="allGroups.length"
+            class="group-filter"
+            role="group"
+            :aria-label="t('jukebox', 'Show podcasts in')">
+            <NcCheckboxRadioSwitch
+              v-for="option in groupOptions"
+              :key="option.value"
+              :model-value="groupFilter"
+              :value="option.value"
+              name="podcast-group"
+              type="radio"
+              button-variant
+              button-variant-grouped="horizontal"
+              @update:model-value="groupFilter = option.value">
+              {{ option.label }}
+            </NcCheckboxRadioSwitch>
+          </div>
           <div class="podcast-sub-list">
             <PodcastSubscriptionCardItem
-              v-for="sub in subscriptions"
+              v-for="sub in shownSubscriptions"
               width="auto"
               :key="sub.id"
               :subscription="sub"
               @click="openSubscription(sub.id)"
-              @remove="removeSubscription(sub)" />
+              @remove="removeSubscription(sub)"
+              @edit-groups="editingGroups = sub" />
           </div>
         </section>
 
@@ -147,6 +201,9 @@
   import NcActionCaption from '@nextcloud/vue/components/NcActionCaption'
   import NcActionRadio from '@nextcloud/vue/components/NcActionRadio'
   import ViewSplitVertical from '@icons/ViewSplitVertical.vue'
+  import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
+  import GroupsDialog from '@/components/GroupsDialog.vue'
+  import { podcastGroupsSaver, usePodcastGroups } from '@/composables/usePodcastFavorites'
   import { axios } from '@/axios'
   import { useLoader } from '@/composables/useLoader'
   import Page from '@/components/Page.vue'
@@ -192,6 +249,8 @@
       FileUploadOutline,
       FileDownloadOutline,
       ViewSplitVertical,
+      NcCheckboxRadioSwitch,
+      GroupsDialog,
     },
     setup() {
       // Shown straight from the session cache on a return visit, then refreshed quietly
@@ -226,6 +285,26 @@
         get: () => cache.subscriptions.value ?? [],
         set: (value) => (cache.subscriptions.value = value),
       })
+      const favorites = computed(() => subscriptions.value.filter((s) => s.favorited))
+
+      // The listener's own groups, and which one the list is narrowed to ('' for all)
+      const groupFilter = ref('')
+      const allGroups = usePodcastGroups()
+      const groupOptions = computed(() => [
+        { value: '', label: t('jukebox', 'All') },
+        ...allGroups.value.map((group) => ({ value: group, label: group })),
+      ])
+      const shownSubscriptions = computed(() =>
+        groupFilter.value === ''
+          ? subscriptions.value
+          : subscriptions.value.filter((s) => (s.groups ?? []).includes(groupFilter.value)),
+      )
+      // A group that's now empty can't stay selected
+      watch(allGroups, (groups) => {
+        if (groupFilter.value && !groups.includes(groupFilter.value)) groupFilter.value = ''
+      })
+      const editingGroups = ref<PodcastSubscription | null>(null)
+
       const nextEpisodes = computed<PodcastEpisode[]>({
         get: () => cache.nextEpisodes.value ?? [],
         set: (value) => (cache.nextEpisodes.value = value),
@@ -366,6 +445,13 @@
         episodesLoader,
         errorMessage,
         subscriptions,
+        favorites,
+        groupFilter,
+        allGroups,
+        groupOptions,
+        shownSubscriptions,
+        editingGroups,
+        podcastGroupsSaver,
         nextEpisodes,
         isAddModalOpen,
         addSubscription,
@@ -388,6 +474,16 @@
   .podcast-sub-list {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  }
+
+  .podcast-sub-list--favorites {
+    margin-bottom: 1rem;
+  }
+
+  .group-filter {
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: 0.5rem;
   }
 
   .section-error p {

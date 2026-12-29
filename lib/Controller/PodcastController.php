@@ -335,6 +335,8 @@ class PodcastController extends OCSController {
 	 * @param int|null $keepLatest Remove played downloads past the newest this many: 1, 3, 5 or 10; 0 keeps all
 	 * @param int|null $skipIntro Seconds an episode starts at the first time it plays, up to 600
 	 * @param bool|null $notifyNewEpisodes Send a notification when new episodes come out
+	 * @param bool|null $favorited Keep the podcast among your favorites
+	 * @param list<string>|null $groups Your own groups for the podcast; an empty list takes it out of all of them
 	 * @return JSONResponse<Http::STATUS_OK, JukeboxPodcastSubscription, array{}>
 	 *                                                                            |JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
 	 *
@@ -352,6 +354,8 @@ class PodcastController extends OCSController {
 		?int $keepLatest = null,
 		?int $skipIntro = null,
 		?bool $notifyNewEpisodes = null,
+		?bool $favorited = null,
+		?array $groups = null,
 	): JSONResponse {
 		$user = $this->userSession->getUser();
 		if ($user === null) {
@@ -387,6 +391,12 @@ class PodcastController extends OCSController {
 		}
 		if ($notifyNewEpisodes !== null) {
 			$subscription->setNotifyNewEpisodes($notifyNewEpisodes);
+		}
+		if ($favorited !== null) {
+			$subscription->setFavorited($favorited);
+		}
+		if ($groups !== null) {
+			$subscription->setGroups($groups);
 		}
 		$this->subMapper->update($subscription);
 
@@ -848,6 +858,8 @@ class PodcastController extends OCSController {
 			'keep_latest' => $sub->getKeepLatest(),
 			'skip_intro' => $sub->getSkipIntro(),
 			'notify_new_episodes' => $sub->getNotifyNewEpisodes(),
+			'favorited' => $sub->getFavorited(),
+			'groups' => $sub->getGroups(),
 		];
 	}
 

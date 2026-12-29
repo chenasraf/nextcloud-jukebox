@@ -28,8 +28,6 @@ use OCP\AppFramework\Db\Entity;
  * @method void setLanguage(?string $language)
  * @method int|null getBitrate()
  * @method void setBitrate(?int $bitrate)
- * @method string|null getUserGroups()
- * @method void setUserGroups(?string $json)
  * @method string|null getCodec()
  * @method void setCodec(?string $codec)
  * @method string|null getTags()
@@ -44,6 +42,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setFavorited(bool $favorited)
  */
 class RadioStation extends Entity implements JsonSerializable {
+	use UserGroups;
+
 	protected string $remoteUuid = '';
 	protected string $name = '';
 	protected string $streamUrl = '';
@@ -81,18 +81,6 @@ class RadioStation extends Entity implements JsonSerializable {
 		$this->addType('userGroups', 'string');
 	}
 
-	/** @return list<string> */
-	public function getGroups(): array {
-		/** @var mixed $groups */
-		$groups = json_decode($this->userGroups ?? '[]', true);
-		return is_array($groups) ? array_values(array_filter($groups, 'is_string')) : [];
-	}
-
-	/**
-	 * Trimmed, each once whatever its case, at most 20 of up to 40 characters
-	 *
-	 * @param array<array-key, mixed> $groups
-	 */
 	/**
 	 * Copy the fields a request or Radio Browser gives, skipping missing ones and
 	 * anything of the wrong type
@@ -123,21 +111,6 @@ class RadioStation extends Entity implements JsonSerializable {
 			$set = true;
 		}
 		return $set;
-	}
-
-	public function setGroups(array $groups): void {
-		$clean = [];
-		foreach ($groups as $group) {
-			if (!is_string($group)) {
-				continue;
-			}
-			$group = mb_substr(trim((string)preg_replace('/\s+/u', ' ', $group)), 0, 40);
-			if ($group !== '' && !isset($clean[mb_strtolower($group)])) {
-				$clean[mb_strtolower($group)] = $group;
-			}
-		}
-		$clean = array_slice(array_values($clean), 0, 20);
-		$this->setUserGroups($clean === [] ? null : (string)json_encode($clean));
 	}
 
 	/**

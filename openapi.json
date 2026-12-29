@@ -333,7 +333,9 @@
                     "auto_download",
                     "keep_latest",
                     "skip_intro",
-                    "notify_new_episodes"
+                    "notify_new_episodes",
+                    "favorited",
+                    "groups"
                 ],
                 "properties": {
                     "id": {
@@ -401,6 +403,15 @@
                     },
                     "notify_new_episodes": {
                         "type": "boolean"
+                    },
+                    "favorited": {
+                        "type": "boolean"
+                    },
+                    "groups": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
                     }
                 }
             },
@@ -6051,6 +6062,21 @@
                                         "nullable": true,
                                         "default": null,
                                         "description": "Send a notification when new episodes come out"
+                                    },
+                                    "favorited": {
+                                        "type": "boolean",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Keep the podcast among your favorites"
+                                    },
+                                    "groups": {
+                                        "type": "array",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Your own groups for the podcast; an empty list takes it out of all of them",
+                                        "items": {
+                                            "type": "string"
+                                        }
                                     }
                                 }
                             }

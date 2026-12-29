@@ -46,8 +46,12 @@ use OCP\AppFramework\Db\Entity;
  * @method void setLastModified(?string $lastModified)
  * @method string|null getLastFetchError()
  * @method void setLastFetchError(?string $error)
+ * @method bool getFavorited()
+ * @method void setFavorited(bool $favorited)
  */
 class PodcastSubscription extends Entity implements JsonSerializable {
+	use UserGroups;
+
 	public const ORDER_NEWEST = 'newest';
 	public const ORDER_OLDEST = 'oldest';
 	public const ORDERS = [self::ORDER_NEWEST, self::ORDER_OLDEST];
@@ -79,6 +83,9 @@ class PodcastSubscription extends Entity implements JsonSerializable {
 	protected int $skipIntro = 0;
 	/** Tell the listener when new episodes come out */
 	protected bool $notifyNewEpisodes = true;
+	protected bool $favorited = false;
+	/** The listener's own groups for the podcast, as a JSON list */
+	protected ?string $userGroups = null;
 
 	public function __construct() {
 		$this->addType('subscriptionId', 'integer');
@@ -100,6 +107,8 @@ class PodcastSubscription extends Entity implements JsonSerializable {
 		$this->addType('keepLatest', 'integer');
 		$this->addType('skipIntro', 'integer');
 		$this->addType('notifyNewEpisodes', 'boolean');
+		$this->addType('favorited', 'boolean');
+		$this->addType('userGroups', 'string');
 	}
 
 	#[\Override]
