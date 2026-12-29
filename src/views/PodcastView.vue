@@ -151,16 +151,20 @@
     </NcNoteCard>
 
     <div v-else-if="episodes.length">
-      <PodcastEpisodeListItem
+      <SelectableItem
         v-for="ep in shownEpisodes"
         :key="ep.id"
-        :episode="ep"
-        :cover="podcast?.image ?? undefined"
-        markable
-        :downloading="downloading.has(ep.id)"
-        @play="handlePlay(ep)"
-        @mark="markPlayed"
-        @download="setDownloaded" />
+        :selection="selection"
+        :item-key="String(ep.id)">
+        <PodcastEpisodeListItem
+          :episode="ep"
+          :cover="podcast?.image ?? undefined"
+          markable
+          :downloading="downloading.has(ep.id)"
+          @play="handlePlay(ep)"
+          @mark="markPlayed"
+          @download="setDownloaded" />
+      </SelectableItem>
     </div>
 
     <NcDialog
@@ -234,7 +238,14 @@
 
 <script lang="ts">
   import { usePendingEpisodes } from '@/composables/usePendingEpisodes'
-  import { computed, defineComponent, ref } from 'vue'
+  import { computed, defineComponent, markRaw, ref } from 'vue'
+  import SelectableItem from '@/components/SelectableItem.vue'
+  import { registerSelection, useSelection, type SelectionAction } from '@/composables/useSelection'
+  import { forEachItem, playlistAction, queueActions } from '@/utils/selectionActions'
+  import CheckIcon from '@icons/Check.vue'
+  import UndoIcon from '@icons/Undo.vue'
+  import DownloadOutlineIcon from '@icons/DownloadOutline.vue'
+  import DownloadOffOutlineIcon from '@icons/DownloadOffOutline.vue'
   import { useLoader } from '@/composables/useLoader'
   import { usePodcastCache } from '@/composables/usePodcastCache'
   import { useRoute, useRouter } from 'vue-router'
@@ -281,6 +292,7 @@
   export default defineComponent({
     name: 'PodcastView',
     components: {
+      SelectableItem,
       NcLoadingIcon,
       NcDialog,
       NcSelect,
@@ -485,6 +497,72 @@
         }
       }
 
+      // Several episodes at once: each request on its own, one error for all
+      const selection = useSelection(
+        () => shownEpisodes.value,
+        (ep) => String(ep.id),
+      )
+      const markAll = (played: boolean) => (items: PodcastEpisode[]) =>
+        forEachItem(items, async (episode) => {
+          await axios.post(`/podcasts/episodes/${episode.id}/played`, { played, upToHere: false })
+          episode.played = played
+        })
+      const downloadAll = (keep: boolean) => (items: PodcastEpisode[]) =>
+        forEachItem(items, async (episode) => {
+          if (keep) downloading.value.add(episode.id)
+          try {
+            const res = keep
+              ? await axios.post(`/podcasts/episodes/${episode.id}/download`)
+              : await axios.delete(`/podcasts/episodes/${episode.id}/download`)
+            episode.downloaded = res.data.downloaded
+          } finally {
+            downloading.value.delete(episode.id)
+          }
+        })
+      registerSelection(
+        selection,
+        computed(() => {
+          const items = selection.items.value
+          const actions: SelectionAction<PodcastEpisode>[] = [
+            ...queueActions(podcastEpisodeToPlayable),
+            playlistAction((ep: PodcastEpisode) => ({ type: 'podcast' as const, id: ep.id })),
+          ]
+          if (items.some((ep) => !ep.played)) {
+            actions.push({
+              id: 'played',
+              label: t('jukebox', 'Mark as played'),
+              icon: markRaw(CheckIcon),
+              run: (eps) => markAll(true)(eps.filter((ep) => !ep.played)),
+            })
+          }
+          if (items.some((ep) => ep.played)) {
+            actions.push({
+              id: 'unplayed',
+              label: t('jukebox', 'Mark as unplayed'),
+              icon: markRaw(UndoIcon),
+              run: (eps) => markAll(false)(eps.filter((ep) => ep.played)),
+            })
+          }
+          if (items.some((ep) => !ep.downloaded)) {
+            actions.push({
+              id: 'download',
+              label: t('jukebox', 'Download'),
+              icon: markRaw(DownloadOutlineIcon),
+              run: (eps) => downloadAll(true)(eps.filter((ep) => !ep.downloaded)),
+            })
+          }
+          if (items.some((ep) => ep.downloaded)) {
+            actions.push({
+              id: 'remove-download',
+              label: t('jukebox', 'Remove download'),
+              icon: markRaw(DownloadOffOutlineIcon),
+              run: (eps) => downloadAll(false)(eps.filter((ep) => ep.downloaded)),
+            })
+          }
+          return actions
+        }),
+      )
+
       const handlePlay = (episode: PodcastEpisode) => {
         overwriteQueue([podcastEpisodeToPlayable(episode)], 0)
       }
@@ -531,6 +609,7 @@
         saveSetting,
         shownEpisodes,
         setHidePlayed,
+        selection,
         n,
         downloading,
         setDownloaded,

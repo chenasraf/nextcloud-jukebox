@@ -40,12 +40,7 @@
     <GroupsDialog
       v-if="editingGroups"
       :title="
-        t(
-          'jukebox',
-          'Groups for {title}',
-          { title: editingGroups.title || '' },
-          { escape: false },
-        )
+        t('jukebox', 'Groups for {title}', { title: editingGroups.title || '' }, { escape: false })
       "
       :hint="
         t(
@@ -71,14 +66,19 @@
           <template v-if="favorites.length">
             <h4>{{ t('jukebox', 'Favorites') }}</h4>
             <div class="podcast-sub-list podcast-sub-list--favorites">
-              <PodcastSubscriptionCardItem
+              <SelectableItem
                 v-for="sub in favorites"
-                width="auto"
                 :key="sub.id"
-                :subscription="sub"
-                @click="openSubscription(sub.id)"
-                @remove="removeSubscription(sub)"
-                @edit-groups="editingGroups = sub" />
+                :selection="podcastSelection"
+                :item-key="String(sub.id)"
+                layout="card">
+                <PodcastSubscriptionCardItem
+                  width="auto"
+                  :subscription="sub"
+                  @click="openSubscription(sub.id)"
+                  @remove="removeSubscription(sub)"
+                  @edit-groups="editingGroups = sub" />
+              </SelectableItem>
             </div>
           </template>
           <h4>
@@ -125,14 +125,19 @@
             </NcCheckboxRadioSwitch>
           </div>
           <div class="podcast-sub-list">
-            <PodcastSubscriptionCardItem
+            <SelectableItem
               v-for="sub in shownSubscriptions"
-              width="auto"
               :key="sub.id"
-              :subscription="sub"
-              @click="openSubscription(sub.id)"
-              @remove="removeSubscription(sub)"
-              @edit-groups="editingGroups = sub" />
+              :selection="podcastSelection"
+              :item-key="String(sub.id)"
+              layout="card">
+              <PodcastSubscriptionCardItem
+                width="auto"
+                :subscription="sub"
+                @click="openSubscription(sub.id)"
+                @remove="removeSubscription(sub)"
+                @edit-groups="editingGroups = sub" />
+            </SelectableItem>
           </div>
         </section>
 
@@ -154,21 +159,25 @@
           <template v-else>
             <template v-if="continueListening.length">
               <h4>{{ t('jukebox', 'Continue listening') }}</h4>
-              <PodcastEpisodeCardItem
+              <SelectableItem
                 v-for="ep in continueListening"
                 :key="ep.id"
-                :episode="ep"
-                @click="playEpisode(ep)"
-                @mark="markPlayed" />
+                :selection="episodeSelection"
+                :item-key="String(ep.id)"
+                layout="card">
+                <PodcastEpisodeCardItem :episode="ep" @click="playEpisode(ep)" @mark="markPlayed" />
+              </SelectableItem>
             </template>
             <template v-if="upNext.length">
               <h4>{{ t('jukebox', 'Up next') }}</h4>
-              <PodcastEpisodeCardItem
+              <SelectableItem
                 v-for="ep in upNext"
                 :key="ep.id"
-                :episode="ep"
-                @click="playEpisode(ep)"
-                @mark="markPlayed" />
+                :selection="episodeSelection"
+                :item-key="String(ep.id)"
+                layout="card">
+                <PodcastEpisodeCardItem :episode="ep" @click="playEpisode(ep)" @mark="markPlayed" />
+              </SelectableItem>
             </template>
           </template>
         </section>
@@ -194,7 +203,18 @@
 
 <script lang="ts">
   import { usePendingEpisodes } from '@/composables/usePendingEpisodes'
-  import { computed, defineComponent, onMounted, onUnmounted, ref, watch } from 'vue'
+  import { computed, defineComponent, markRaw, onMounted, onUnmounted, ref, watch } from 'vue'
+  import SelectableItem from '@/components/SelectableItem.vue'
+  import { registerSelection, useSelection, type SelectionAction } from '@/composables/useSelection'
+  import { forEachItem, playlistAction, queueActions } from '@/utils/selectionActions'
+  import { unsubscribeMany } from '@/composables/useUnsubscribe'
+  import { setPodcastFavorite, setPodcastNotify } from '@/composables/usePodcastFavorites'
+  import CheckIcon from '@icons/Check.vue'
+  import StarIcon from '@icons/Star.vue'
+  import StarOutlineIcon from '@icons/StarOutline.vue'
+  import BellIcon from '@icons/Bell.vue'
+  import BellOffOutlineIcon from '@icons/BellOffOutline.vue'
+  import DeleteIcon from '@icons/Delete.vue'
   import { usePodcastCache, type PodcastsView } from '@/composables/usePodcastCache'
   import { unsubscribe } from '@/composables/useUnsubscribe'
   import NcActions from '@nextcloud/vue/components/NcActions'
@@ -230,6 +250,7 @@
   export default defineComponent({
     name: 'PodcastsView',
     components: {
+      SelectableItem,
       LoadingPlaceholder,
       NcEmptyContent,
       Podcast,
@@ -394,6 +415,107 @@
         if (await unsubscribe(sub)) fetchEpisodes()
       }
 
+      // Podcasts, picked from either grid, and episodes are selected apart
+      const podcastSelection = useSelection(
+        () => subscriptions.value,
+        (sub) => String(sub.id),
+      )
+      registerSelection(
+        podcastSelection,
+        computed(() => {
+          const items = podcastSelection.items.value
+          const actions: SelectionAction<PodcastSubscription>[] = []
+          if (items.some((s) => !s.favorited)) {
+            actions.push({
+              id: 'favorite',
+              label: t('jukebox', 'Add to favorites'),
+              icon: markRaw(StarIcon),
+              run: (subs) =>
+                forEachItem(
+                  subs.filter((s) => !s.favorited),
+                  (s) => setPodcastFavorite(s, true),
+                ),
+            })
+          }
+          if (items.some((s) => s.favorited)) {
+            actions.push({
+              id: 'unfavorite',
+              label: t('jukebox', 'Remove from favorites'),
+              icon: markRaw(StarOutlineIcon),
+              run: (subs) =>
+                forEachItem(
+                  subs.filter((s) => s.favorited),
+                  (s) => setPodcastFavorite(s, false),
+                ),
+            })
+          }
+          if (items.some((s) => !s.notify_new_episodes)) {
+            actions.push({
+              id: 'notify',
+              label: t('jukebox', 'Notify about new episodes'),
+              icon: markRaw(BellIcon),
+              run: (subs) =>
+                forEachItem(
+                  subs.filter((s) => !s.notify_new_episodes),
+                  (s) => setPodcastNotify(s, true),
+                ),
+            })
+          }
+          if (items.some((s) => s.notify_new_episodes)) {
+            actions.push({
+              id: 'mute',
+              label: t('jukebox', 'Stop notifying'),
+              icon: markRaw(BellOffOutlineIcon),
+              run: (subs) =>
+                forEachItem(
+                  subs.filter((s) => s.notify_new_episodes),
+                  (s) => setPodcastNotify(s, false),
+                ),
+            })
+          }
+          actions.push({
+            id: 'unsubscribe',
+            label: t('jukebox', 'Unsubscribe'),
+            icon: markRaw(DeleteIcon),
+            danger: true,
+            run: async (subs) => {
+              if ((await unsubscribeMany(subs)).length) fetchEpisodes()
+            },
+          })
+          return actions
+        }),
+      )
+
+      const episodeSelection = useSelection(
+        () => nextEpisodes.value,
+        (ep) => String(ep.id),
+      )
+      registerSelection(
+        episodeSelection,
+        computed(() => [
+          ...queueActions(podcastEpisodeToPlayable),
+          playlistAction((ep: PodcastEpisode) => ({ type: 'podcast' as const, id: ep.id })),
+          {
+            id: 'played',
+            label: t('jukebox', 'Mark as played'),
+            icon: markRaw(CheckIcon),
+            run: async (eps: PodcastEpisode[]) => {
+              try {
+                await forEachItem(eps, (ep) =>
+                  axios.post(`/podcasts/episodes/${ep.id}/played`, {
+                    played: true,
+                    upToHere: false,
+                  }),
+                )
+              } finally {
+                // Each podcast's next episode takes the place of the one played
+                await fetchEpisodes()
+              }
+            },
+          },
+        ]),
+      )
+
       // The next episode of that podcast takes its place
       // Each podcast shows one episode here, so only that one visibly changes
       const { whilePending } = usePendingEpisodes()
@@ -446,6 +568,8 @@
         errorMessage,
         subscriptions,
         favorites,
+        podcastSelection,
+        episodeSelection,
         groupFilter,
         allGroups,
         groupOptions,
@@ -478,6 +602,11 @@
 
   .podcast-sub-list--favorites {
     margin-bottom: 1rem;
+  }
+
+  // A card's star moves over for the selection checkbox in the same corner
+  .podcast-sub-list :deep(.favorite-button) {
+    inset-inline-start: 2.75rem;
   }
 
   .group-filter {

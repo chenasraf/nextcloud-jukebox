@@ -31,12 +31,13 @@
         <h3 v-if="discs.length > 1">
           {{ t('jukebox', 'Disc {number}', { number: disc.number }) }}
         </h3>
-        <TrackListItem
+        <SelectableItem
           v-for="track in disc.tracks"
           :key="track.id"
-          :media="track"
-          media-type="track"
-          @play="handlePlay(track)" />
+          :selection="selection"
+          :item-key="String(track.id)">
+          <TrackListItem :media="track" media-type="track" @play="handlePlay(track)" />
+        </SelectableItem>
       </section>
     </div>
   </Page>
@@ -57,11 +58,14 @@
   import TrackListItem from '@/components/media/TrackListItem.vue'
   import Music from '@icons/Music.vue'
   import playback, { trackToPlayable } from '@/composables/usePlayback'
+  import SelectableItem from '@/components/SelectableItem.vue'
+  import { registerSelection, useSelection } from '@/composables/useSelection'
+  import { playlistAction, queueActions } from '@/utils/selectionActions'
   import NcButton from '@nextcloud/vue/components/NcButton'
 
   export default defineComponent({
     name: 'AlbumView',
-    components: { Page, TrackListItem, Music, NcButton, FolderOpenOutline },
+    components: { SelectableItem, Page, TrackListItem, Music, NcButton, FolderOpenOutline },
     setup() {
       const route = useRoute()
       const album = ref<Album | null>(null)
@@ -104,7 +108,20 @@
       // The folder of the album's first track; albums usually sit in one folder
       const albumFolder = computed(() => filesUrl(album.value?.tracks[0]?.path))
 
+      const selection = useSelection(
+        () => album.value?.tracks ?? [],
+        (track: Track) => String(track.id),
+      )
+      registerSelection(
+        selection,
+        computed(() => [
+          ...queueActions(trackToPlayable),
+          playlistAction((track: Track) => ({ type: 'track' as const, id: track.id })),
+        ]),
+      )
+
       return {
+        selection,
         goToArtist,
         album,
         albumFolder,

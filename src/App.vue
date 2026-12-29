@@ -42,6 +42,7 @@
       <!-- Mini Video Player -->
       <MiniPlayer />
       <YouTubeHost />
+      <SelectionBar />
       <!-- Media Player -->
       <MediaControls />
       <AddToPlaylistDialog />
@@ -119,6 +120,7 @@
   import { useRadioNowPlaying } from '@/composables/useRadioNowPlaying'
 
   import MediaControls from '@/components/media/MediaControls.vue'
+  import SelectionBar from '@/components/SelectionBar.vue'
   import MiniPlayer from '@/components/media/MiniPlayer.vue'
   import YouTubeHost from '@/components/media/YouTubeHost.vue'
   import { type Track } from '@/models/media'
@@ -165,6 +167,7 @@
       TextBoxOutline,
       NcButton,
       MediaControls,
+      SelectionBar,
       MiniPlayer,
       YouTubeHost,
       SkipPrevious,

@@ -31,202 +31,207 @@
             @dragend="endDrag">
             <DragVertical :size="20" />
           </span>
-          <ul class="queue-item">
-            <TrackListItem
-              v-if="media.type == 'track'"
-              :media="media as unknown as Track"
-              mediaType="track"
-              @play="onPlay(index)"
-              disable-play-next
-              disable-add-to-queue
-              show-type>
-              <template #actions-end>
-                <NcActionButton :disabled="index === 0" @click.stop="move(index, index - 1)">
-                  <template #icon>
-                    <ArrowUp :size="20" />
-                  </template>
-                  {{ t('jukebox', 'Move up') }}
-                </NcActionButton>
-                <NcActionButton
-                  :disabled="index === queue.length - 1"
-                  @click.stop="move(index, index + 1)">
-                  <template #icon>
-                    <ArrowDown :size="20" />
-                  </template>
-                  {{ t('jukebox', 'Move down') }}
-                </NcActionButton>
-                <NcActionButton @click.stop="onRemove(index)">
-                  <template #icon>
-                    <Delete :size="20" />
-                  </template>
-                  {{ t('jukebox', 'Remove from queue') }}
-                </NcActionButton>
-              </template>
-            </TrackListItem>
-            <PodcastEpisodeListItem
-              v-else-if="media.type == 'podcast'"
-              :episode="media as unknown as PodcastEpisode"
-              @play="onPlay(index)"
-              disable-play-next
-              disable-add-to-queue
-              show-type>
-              <template #actions-end>
-                <NcActionButton :disabled="index === 0" @click.stop="move(index, index - 1)">
-                  <template #icon>
-                    <ArrowUp :size="20" />
-                  </template>
-                  {{ t('jukebox', 'Move up') }}
-                </NcActionButton>
-                <NcActionButton
-                  :disabled="index === queue.length - 1"
-                  @click.stop="move(index, index + 1)">
-                  <template #icon>
-                    <ArrowDown :size="20" />
-                  </template>
-                  {{ t('jukebox', 'Move down') }}
-                </NcActionButton>
-                <NcActionButton @click.stop="onRemove(index)">
-                  <template #icon>
-                    <Delete :size="20" />
-                  </template>
-                  {{ t('jukebox', 'Remove from queue') }}
-                </NcActionButton>
-              </template>
-            </PodcastEpisodeListItem>
-            <RadioStationListItem
-              v-else-if="media.type == 'radio'"
-              :station="media as unknown as RadioStation"
-              @play="onPlay(index)"
-              disable-play-next
-              disable-add-to-queue
-              show-type>
-              <template #actions-end>
-                <NcActionButton :disabled="index === 0" @click.stop="move(index, index - 1)">
-                  <template #icon>
-                    <ArrowUp :size="20" />
-                  </template>
-                  {{ t('jukebox', 'Move up') }}
-                </NcActionButton>
-                <NcActionButton
-                  :disabled="index === queue.length - 1"
-                  @click.stop="move(index, index + 1)">
-                  <template #icon>
-                    <ArrowDown :size="20" />
-                  </template>
-                  {{ t('jukebox', 'Move down') }}
-                </NcActionButton>
-                <NcActionButton @click.stop="onRemove(index)">
-                  <template #icon>
-                    <Delete :size="20" />
-                  </template>
-                  {{ t('jukebox', 'Remove from queue') }}
-                </NcActionButton>
-              </template>
-            </RadioStationListItem>
-            <VideoListItem
-              v-else-if="media.type == 'video'"
-              :video="media as unknown as Video"
-              @play="onPlay(index)"
-              disable-play-next
-              disable-add-to-queue
-              show-type>
-              <template #actions-end>
-                <NcActionButton :disabled="index === 0" @click.stop="move(index, index - 1)">
-                  <template #icon>
-                    <ArrowUp :size="20" />
-                  </template>
-                  {{ t('jukebox', 'Move up') }}
-                </NcActionButton>
-                <NcActionButton
-                  :disabled="index === queue.length - 1"
-                  @click.stop="move(index, index + 1)">
-                  <template #icon>
-                    <ArrowDown :size="20" />
-                  </template>
-                  {{ t('jukebox', 'Move down') }}
-                </NcActionButton>
-                <NcActionButton @click.stop="onRemove(index)">
-                  <template #icon>
-                    <Delete :size="20" />
-                  </template>
-                  {{ t('jukebox', 'Remove from queue') }}
-                </NcActionButton>
-              </template>
-            </VideoListItem>
-            <NcListItem
-              v-else-if="media.type == 'youtube'"
-              :name="String(media.title || t('jukebox', 'Untitled'))"
-              :active="index === currentIndex"
-              :bold="false"
-              @click.prevent="onPlay(index)">
-              <template #icon>
-                <MediaCover
-                  :src="media.thumbnail ? String(media.thumbnail) : null"
-                  :icon="icons.Youtube"
-                  :badge="icons.Youtube"
-                  :badge-label="t('jukebox', 'YouTube')" />
-              </template>
-              <template #subname>{{ media.channelName || '' }}</template>
-              <template #actions>
-                <NcActionButton :disabled="index === 0" @click.stop="move(index, index - 1)">
-                  <template #icon>
-                    <ArrowUp :size="20" />
-                  </template>
-                  {{ t('jukebox', 'Move up') }}
-                </NcActionButton>
-                <NcActionButton
-                  :disabled="index === queue.length - 1"
-                  @click.stop="move(index, index + 1)">
-                  <template #icon>
-                    <ArrowDown :size="20" />
-                  </template>
-                  {{ t('jukebox', 'Move down') }}
-                </NcActionButton>
-                <NcActionButton @click.stop="onRemove(index)">
-                  <template #icon>
-                    <Delete :size="20" />
-                  </template>
-                  {{ t('jukebox', 'Remove from queue') }}
-                </NcActionButton>
-              </template>
-            </NcListItem>
-            <NcListItem
-              v-else-if="media.type == 'audiobook'"
-              :name="String(media.title)"
-              :bold="false"
-              @click.prevent="onPlay(index)">
-              <template #icon>
-                <MediaCover
-                  :src="audiobookCover(media)"
-                  :icon="icons.BookOpenVariant"
-                  :badge="icons.BookOpenVariant"
-                  :badge-label="t('jukebox', 'Audiobook')" />
-              </template>
-              <template #subname>{{ media.artist || '' }}</template>
-              <template #actions>
-                <NcActionButton :disabled="index === 0" @click.stop="move(index, index - 1)">
-                  <template #icon>
-                    <ArrowUp :size="20" />
-                  </template>
-                  {{ t('jukebox', 'Move up') }}
-                </NcActionButton>
-                <NcActionButton
-                  :disabled="index === queue.length - 1"
-                  @click.stop="move(index, index + 1)">
-                  <template #icon>
-                    <ArrowDown :size="20" />
-                  </template>
-                  {{ t('jukebox', 'Move down') }}
-                </NcActionButton>
-                <NcActionButton @click.stop="onRemove(index)">
-                  <template #icon>
-                    <Delete :size="20" />
-                  </template>
-                  {{ t('jukebox', 'Remove from queue') }}
-                </NcActionButton>
-              </template>
-            </NcListItem>
-          </ul>
+          <SelectableItem
+            class="queue-item"
+            :selection="selection"
+            :item-key="`${index}-${media.type}-${media.id}`">
+            <ul class="queue-item-list">
+              <TrackListItem
+                v-if="media.type == 'track'"
+                :media="media as unknown as Track"
+                mediaType="track"
+                @play="onPlay(index)"
+                disable-play-next
+                disable-add-to-queue
+                show-type>
+                <template #actions-end>
+                  <NcActionButton :disabled="index === 0" @click.stop="move(index, index - 1)">
+                    <template #icon>
+                      <ArrowUp :size="20" />
+                    </template>
+                    {{ t('jukebox', 'Move up') }}
+                  </NcActionButton>
+                  <NcActionButton
+                    :disabled="index === queue.length - 1"
+                    @click.stop="move(index, index + 1)">
+                    <template #icon>
+                      <ArrowDown :size="20" />
+                    </template>
+                    {{ t('jukebox', 'Move down') }}
+                  </NcActionButton>
+                  <NcActionButton @click.stop="onRemove(index)">
+                    <template #icon>
+                      <Delete :size="20" />
+                    </template>
+                    {{ t('jukebox', 'Remove from queue') }}
+                  </NcActionButton>
+                </template>
+              </TrackListItem>
+              <PodcastEpisodeListItem
+                v-else-if="media.type == 'podcast'"
+                :episode="media as unknown as PodcastEpisode"
+                @play="onPlay(index)"
+                disable-play-next
+                disable-add-to-queue
+                show-type>
+                <template #actions-end>
+                  <NcActionButton :disabled="index === 0" @click.stop="move(index, index - 1)">
+                    <template #icon>
+                      <ArrowUp :size="20" />
+                    </template>
+                    {{ t('jukebox', 'Move up') }}
+                  </NcActionButton>
+                  <NcActionButton
+                    :disabled="index === queue.length - 1"
+                    @click.stop="move(index, index + 1)">
+                    <template #icon>
+                      <ArrowDown :size="20" />
+                    </template>
+                    {{ t('jukebox', 'Move down') }}
+                  </NcActionButton>
+                  <NcActionButton @click.stop="onRemove(index)">
+                    <template #icon>
+                      <Delete :size="20" />
+                    </template>
+                    {{ t('jukebox', 'Remove from queue') }}
+                  </NcActionButton>
+                </template>
+              </PodcastEpisodeListItem>
+              <RadioStationListItem
+                v-else-if="media.type == 'radio'"
+                :station="media as unknown as RadioStation"
+                @play="onPlay(index)"
+                disable-play-next
+                disable-add-to-queue
+                show-type>
+                <template #actions-end>
+                  <NcActionButton :disabled="index === 0" @click.stop="move(index, index - 1)">
+                    <template #icon>
+                      <ArrowUp :size="20" />
+                    </template>
+                    {{ t('jukebox', 'Move up') }}
+                  </NcActionButton>
+                  <NcActionButton
+                    :disabled="index === queue.length - 1"
+                    @click.stop="move(index, index + 1)">
+                    <template #icon>
+                      <ArrowDown :size="20" />
+                    </template>
+                    {{ t('jukebox', 'Move down') }}
+                  </NcActionButton>
+                  <NcActionButton @click.stop="onRemove(index)">
+                    <template #icon>
+                      <Delete :size="20" />
+                    </template>
+                    {{ t('jukebox', 'Remove from queue') }}
+                  </NcActionButton>
+                </template>
+              </RadioStationListItem>
+              <VideoListItem
+                v-else-if="media.type == 'video'"
+                :video="media as unknown as Video"
+                @play="onPlay(index)"
+                disable-play-next
+                disable-add-to-queue
+                show-type>
+                <template #actions-end>
+                  <NcActionButton :disabled="index === 0" @click.stop="move(index, index - 1)">
+                    <template #icon>
+                      <ArrowUp :size="20" />
+                    </template>
+                    {{ t('jukebox', 'Move up') }}
+                  </NcActionButton>
+                  <NcActionButton
+                    :disabled="index === queue.length - 1"
+                    @click.stop="move(index, index + 1)">
+                    <template #icon>
+                      <ArrowDown :size="20" />
+                    </template>
+                    {{ t('jukebox', 'Move down') }}
+                  </NcActionButton>
+                  <NcActionButton @click.stop="onRemove(index)">
+                    <template #icon>
+                      <Delete :size="20" />
+                    </template>
+                    {{ t('jukebox', 'Remove from queue') }}
+                  </NcActionButton>
+                </template>
+              </VideoListItem>
+              <NcListItem
+                v-else-if="media.type == 'youtube'"
+                :name="String(media.title || t('jukebox', 'Untitled'))"
+                :active="index === currentIndex"
+                :bold="false"
+                @click.prevent="onPlay(index)">
+                <template #icon>
+                  <MediaCover
+                    :src="media.thumbnail ? String(media.thumbnail) : null"
+                    :icon="icons.Youtube"
+                    :badge="icons.Youtube"
+                    :badge-label="t('jukebox', 'YouTube')" />
+                </template>
+                <template #subname>{{ media.channelName || '' }}</template>
+                <template #actions>
+                  <NcActionButton :disabled="index === 0" @click.stop="move(index, index - 1)">
+                    <template #icon>
+                      <ArrowUp :size="20" />
+                    </template>
+                    {{ t('jukebox', 'Move up') }}
+                  </NcActionButton>
+                  <NcActionButton
+                    :disabled="index === queue.length - 1"
+                    @click.stop="move(index, index + 1)">
+                    <template #icon>
+                      <ArrowDown :size="20" />
+                    </template>
+                    {{ t('jukebox', 'Move down') }}
+                  </NcActionButton>
+                  <NcActionButton @click.stop="onRemove(index)">
+                    <template #icon>
+                      <Delete :size="20" />
+                    </template>
+                    {{ t('jukebox', 'Remove from queue') }}
+                  </NcActionButton>
+                </template>
+              </NcListItem>
+              <NcListItem
+                v-else-if="media.type == 'audiobook'"
+                :name="String(media.title)"
+                :bold="false"
+                @click.prevent="onPlay(index)">
+                <template #icon>
+                  <MediaCover
+                    :src="audiobookCover(media)"
+                    :icon="icons.BookOpenVariant"
+                    :badge="icons.BookOpenVariant"
+                    :badge-label="t('jukebox', 'Audiobook')" />
+                </template>
+                <template #subname>{{ media.artist || '' }}</template>
+                <template #actions>
+                  <NcActionButton :disabled="index === 0" @click.stop="move(index, index - 1)">
+                    <template #icon>
+                      <ArrowUp :size="20" />
+                    </template>
+                    {{ t('jukebox', 'Move up') }}
+                  </NcActionButton>
+                  <NcActionButton
+                    :disabled="index === queue.length - 1"
+                    @click.stop="move(index, index + 1)">
+                    <template #icon>
+                      <ArrowDown :size="20" />
+                    </template>
+                    {{ t('jukebox', 'Move down') }}
+                  </NcActionButton>
+                  <NcActionButton @click.stop="onRemove(index)">
+                    <template #icon>
+                      <Delete :size="20" />
+                    </template>
+                    {{ t('jukebox', 'Remove from queue') }}
+                  </NcActionButton>
+                </template>
+              </NcListItem>
+            </ul>
+          </SelectableItem>
         </li>
       </ol>
     </div>
@@ -237,7 +242,12 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, markRaw, ref } from 'vue'
+  import { computed, defineComponent, markRaw, ref } from 'vue'
+  import SelectableItem from '@/components/SelectableItem.vue'
+  import { registerSelection, useSelection, type SelectionAction } from '@/composables/useSelection'
+  import { playlistAction } from '@/utils/selectionActions'
+  import type { PlaylistTarget } from '@/composables/useAddToPlaylist'
+  import PlaylistRemoveIcon from '@icons/PlaylistRemove.vue'
   import { axios } from '@/axios'
   import MediaCover from '@/components/media/MediaCover.vue'
   import { n, t } from '@nextcloud/l10n'
@@ -261,6 +271,7 @@
   export default defineComponent({
     name: 'QueuePanel',
     components: {
+      SelectableItem,
       MediaCover,
       NcButton,
       PlaylistRemove,
@@ -321,7 +332,57 @@
           ? media.cover
           : `${axios.defaults.baseURL}/audiobooks/${media.bookId}/cover`
 
+      // Keyed by place as well as item: the same thing can be queued twice, and
+      // moving or removing rows drops a selection that no longer fits
+      type Row = { media: Playable; index: number }
+      const rows = computed<Row[]>(() =>
+        (playback.queue.value as unknown as Playable[]).map((media, index) => ({ media, index })),
+      )
+      const selection = useSelection(
+        () => rows.value,
+        (row) => `${row.index}-${row.media.type}-${row.media.id}`,
+      )
+      const toTarget = ({ media }: Row): PlaylistTarget | null => {
+        switch (media.type) {
+          case 'track':
+          case 'podcast':
+          case 'video':
+          case 'youtube':
+            return { type: media.type, id: media.id }
+          case 'radio':
+            return typeof media.remoteUuid === 'string'
+              ? { type: 'radio', id: media.remoteUuid }
+              : null
+          case 'audiobook':
+            // One chapter can go in a playlist; a whole file of a book can't
+            return typeof media.position === 'number'
+              ? { type: 'chapter', id: `${media.bookId}:${media.position}` }
+              : null
+          default:
+            return null
+        }
+      }
+      registerSelection(
+        selection,
+        computed((): SelectionAction<Row>[] => [
+          playlistAction(toTarget),
+          {
+            id: 'remove',
+            label: t('jukebox', 'Remove from queue'),
+            icon: markRaw(PlaylistRemoveIcon),
+            danger: true,
+            // From the end, so the places of the ones still to go don't shift
+            run: (items) => {
+              for (const row of [...items].sort((a, b) => b.index - a.index)) {
+                playback.removeAt(row.index)
+              }
+            },
+          },
+        ]),
+      )
+
       return {
+        selection,
         icons,
         audiobookCover,
         n,
@@ -357,7 +418,7 @@
   }
 
   .queue-list ol,
-  .queue-item {
+  .queue-item-list {
     padding: 0;
     margin: 0;
     list-style: none;

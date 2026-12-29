@@ -5,10 +5,14 @@
     <template v-if="inProgress.length">
       <h4>{{ t('jukebox', 'Continue watching') }}</h4>
       <div class="video-gallery">
-        <VideoGalleryItem
+        <SelectableItem
           v-for="video in inProgress"
           :key="'continue-' + video.id"
-          :video="video" />
+          :selection="selection"
+          :item-key="String(video.id)"
+          layout="card">
+          <VideoGalleryItem :video="video" />
+        </SelectableItem>
       </div>
     </template>
 
@@ -26,7 +30,14 @@
     </template>
 
     <div class="video-gallery">
-      <VideoGalleryItem v-for="video in otherVideos" :key="video.id" :video="video" />
+      <SelectableItem
+        v-for="video in otherVideos"
+        :key="video.id"
+        :selection="selection"
+        :item-key="String(video.id)"
+        layout="card">
+        <VideoGalleryItem :video="video" />
+      </SelectableItem>
     </div>
 
     <EmptyLibrary v-if="!videos.length" kind="videos" />
@@ -36,7 +47,10 @@
 <script lang="ts">
   import { t } from '@nextcloud/l10n'
   import { useLoader } from '@/composables/useLoader'
-  import { computed, defineComponent, ref } from 'vue'
+  import { computed, defineComponent, markRaw, ref } from 'vue'
+  import SelectableItem from '@/components/SelectableItem.vue'
+  import { registerSelection, useSelection, type SelectionAction } from '@/composables/useSelection'
+  import { forEachItem, playlistAction, queueActions } from '@/utils/selectionActions'
   import { n } from '@nextcloud/l10n'
   import { hashedPath } from '@/utils/routing'
   import Television from '@icons/Television.vue'
@@ -49,7 +63,7 @@
 
   export default defineComponent({
     name: 'VideosView',
-    components: { EmptyLibrary, VideoGalleryItem, Page, Television },
+    components: { SelectableItem, EmptyLibrary, VideoGalleryItem, Page, Television },
     setup() {
       const videos = ref<Video[]>([])
 
@@ -97,7 +111,20 @@
           .slice(0, 12),
       )
 
+      const selection = useSelection(
+        () => videos.value,
+        (video: Video) => String(video.id),
+      )
+      registerSelection(
+        selection,
+        computed((): SelectionAction<Video>[] => [
+          ...queueActions((video: Video) => ({ type: 'video' as const, ...video })),
+          playlistAction((video: Video) => ({ type: 'video' as const, id: video.id })),
+        ]),
+      )
+
       return {
+        selection,
         inProgress,
         shows,
         otherVideos,

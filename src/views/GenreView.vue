@@ -11,19 +11,20 @@
       <p class="summary">
         {{ n('jukebox', '%n track', '%n tracks', genre.tracks.length) }}
       </p>
-      <TrackListItem
+      <SelectableItem
         v-for="track in genre.tracks"
         :key="track.id"
-        :media="track"
-        media-type="track"
-        @play="handlePlay(track)" />
+        :selection="selection"
+        :item-key="String(track.id)">
+        <TrackListItem :media="track" media-type="track" @play="handlePlay(track)" />
+      </SelectableItem>
     </div>
   </Page>
 </template>
 
 <script lang="ts">
   import { useLoader } from '@/composables/useLoader'
-  import { defineComponent, ref } from 'vue'
+  import { computed, defineComponent, ref } from 'vue'
   import { useRoute } from 'vue-router'
   import { n, t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
@@ -32,10 +33,13 @@
   import Page from '@/components/Page.vue'
   import TrackListItem from '@/components/media/TrackListItem.vue'
   import playback, { trackToPlayable } from '@/composables/usePlayback'
+  import SelectableItem from '@/components/SelectableItem.vue'
+  import { registerSelection, useSelection } from '@/composables/useSelection'
+  import { playlistAction, queueActions } from '@/utils/selectionActions'
 
   export default defineComponent({
     name: 'GenreView',
-    components: { Page, TrackListItem },
+    components: { SelectableItem, Page, TrackListItem },
     setup() {
       const route = useRoute()
       const genre = ref<GenreDetails | null>(null)
@@ -61,7 +65,20 @@
         }
       }
 
-      return { genre, loader, errorMessage, backLabel, handlePlay, n, t }
+      const selection = useSelection(
+        () => genre.value?.tracks ?? [],
+        (track: Track) => String(track.id),
+      )
+      registerSelection(
+        selection,
+        computed(() => [
+          ...queueActions(trackToPlayable),
+          playlistAction((track: Track) => ({ type: 'track' as const, id: track.id })),
+        ]),
+      )
+
+      return {
+        selection, genre, loader, errorMessage, backLabel, handlePlay, n, t }
     },
   })
 </script>

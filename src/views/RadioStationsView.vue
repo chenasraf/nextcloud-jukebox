@@ -19,16 +19,21 @@
     <div v-else-if="favorites.length">
       <h4>Favorites</h4>
       <div class="radio-station-list">
-        <RadioStationCardItem
+        <SelectableItem
           v-for="station in favorites"
           :key="station.remoteUuid"
-          :station="station"
-          @click="playStation(station)"
-          @unfavorite="setFavorite(station, false)"
-          @remove="removeStation(station)"
-          @play-next="playNext(station)"
-          @add-to-queue="addToQueue(station)"
-          @edit-groups="editingGroups = station" />
+          :selection="selection"
+          :item-key="station.remoteUuid"
+          layout="card">
+          <RadioStationCardItem
+            :station="station"
+            @click="playStation(station)"
+            @unfavorite="setFavorite(station, false)"
+            @remove="removeStation(station)"
+            @play-next="playNext(station)"
+            @add-to-queue="addToQueue(station)"
+            @edit-groups="editingGroups = station" />
+        </SelectableItem>
       </div>
     </div>
 
@@ -62,17 +67,22 @@
         </NcCheckboxRadioSwitch>
       </div>
       <div class="radio-station-list">
-        <RadioStationCardItem
+        <SelectableItem
           v-for="station in shownStations"
           :key="station.remoteUuid"
-          :station="station"
-          @click="playStation(station)"
-          @favorite="setFavorite(station, true)"
-          @unfavorite="setFavorite(station, false)"
-          @remove="removeStation(station)"
-          @play-next="playNext(station)"
-          @add-to-queue="addToQueue(station)"
-          @edit-groups="editingGroups = station" />
+          :selection="selection"
+          :item-key="station.remoteUuid"
+          layout="card">
+          <RadioStationCardItem
+            :station="station"
+            @click="playStation(station)"
+            @favorite="setFavorite(station, true)"
+            @unfavorite="setFavorite(station, false)"
+            @remove="removeStation(station)"
+            @play-next="playNext(station)"
+            @add-to-queue="addToQueue(station)"
+            @edit-groups="editingGroups = station" />
+        </SelectableItem>
       </div>
     </div>
 
@@ -112,7 +122,13 @@
 </template>
 
 <script lang="ts">
-  import { computed, defineComponent, ref } from 'vue'
+  import { computed, defineComponent, markRaw, ref } from 'vue'
+  import SelectableItem from '@/components/SelectableItem.vue'
+  import { registerSelection, useSelection, type SelectionAction } from '@/composables/useSelection'
+  import { forEachItem, playlistAction, queueActions } from '@/utils/selectionActions'
+  import StarIcon from '@icons/Star.vue'
+  import StarOutlineIcon from '@icons/StarOutline.vue'
+  import DeleteIcon from '@icons/Delete.vue'
   import { t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
   import { useLoader } from '@/composables/useLoader'
@@ -129,11 +145,12 @@
   import SearchRadioStationModal from '@/components/media/SearchRadioStationModal.vue'
   import Plus from '@icons/Plus.vue'
   import type { RadioStation } from '@/models/media'
-  import playback, { toPlayable } from '@/composables/usePlayback'
+  import playback, { radioStationToPlayable, toPlayable } from '@/composables/usePlayback'
 
   export default defineComponent({
     name: 'RadioStationsView',
     components: {
+      SelectableItem,
       NcCheckboxRadioSwitch,
       GroupsDialog,
       NcEmptyContent,
@@ -261,7 +278,60 @@
         }
       }
 
+      // The favorites row and the station list share one selection
+      const selection = useSelection(
+        () => stations.value,
+        (station) => station.remoteUuid,
+      )
+      const favoriteAll = (favorited: boolean) => (items: RadioStation[]) =>
+        forEachItem(
+          items.filter((st) => !!st.favorited !== favorited),
+          async (st) => {
+            await axios.put(`/radio/stations/${st.remoteUuid}`, { station: { favorited } })
+            setFavorite(st, favorited)
+          },
+        )
+      registerSelection(
+        selection,
+        computed(() => {
+          const items = selection.items.value
+          const actions: SelectionAction<RadioStation>[] = [
+            ...queueActions(radioStationToPlayable),
+            playlistAction((st: RadioStation) => ({ type: 'radio' as const, id: st.remoteUuid })),
+          ]
+          if (items.some((st) => !st.favorited)) {
+            actions.push({
+              id: 'favorite',
+              label: t('jukebox', 'Add to favorites'),
+              icon: markRaw(StarIcon),
+              run: favoriteAll(true),
+            })
+          }
+          if (items.some((st) => st.favorited)) {
+            actions.push({
+              id: 'unfavorite',
+              label: t('jukebox', 'Remove from favorites'),
+              icon: markRaw(StarOutlineIcon),
+              run: favoriteAll(false),
+            })
+          }
+          actions.push({
+            id: 'remove',
+            label: t('jukebox', 'Remove'),
+            icon: markRaw(DeleteIcon),
+            danger: true,
+            run: (items: RadioStation[]) =>
+              forEachItem(items, async (st) => {
+                await axios.delete(`/radio/stations/${st.remoteUuid}`)
+                removeStation(st)
+              }),
+          })
+          return actions
+        }),
+      )
+
       return {
+        selection,
         groupFilter,
         allGroups,
         groupOptions,

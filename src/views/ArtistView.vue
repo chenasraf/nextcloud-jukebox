@@ -29,12 +29,13 @@
     </div>
 
     <div v-if="artist">
-      <TrackListItem
+      <SelectableItem
         v-for="track in artist.tracks"
         :key="track.id"
-        :media="track"
-        media-type="track"
-        @play="handlePlay(track)" />
+        :selection="selection"
+        :item-key="String(track.id)">
+        <TrackListItem :media="track" media-type="track" @play="handlePlay(track)" />
+      </SelectableItem>
     </div>
   </Page>
 </template>
@@ -42,7 +43,7 @@
 <script lang="ts">
   import { t } from '@nextcloud/l10n'
   import { useLoader } from '@/composables/useLoader'
-  import { defineComponent, ref } from 'vue'
+  import { computed, defineComponent, ref } from 'vue'
   import { useRoute } from 'vue-router'
   import { axios } from '@/axios'
   import type { Track, Artist } from '@/models/media'
@@ -52,10 +53,13 @@
   import AlbumCardItem from '@/components/media/AlbumCardItem.vue'
   import Music from '@icons/Music.vue'
   import playback, { trackToPlayable } from '@/composables/usePlayback'
+  import SelectableItem from '@/components/SelectableItem.vue'
+  import { registerSelection, useSelection } from '@/composables/useSelection'
+  import { playlistAction, queueActions } from '@/utils/selectionActions'
 
   export default defineComponent({
     name: 'ArtistView',
-    components: { Page, TrackListItem, AlbumCardItem, Music },
+    components: { SelectableItem, Page, TrackListItem, AlbumCardItem, Music },
     setup() {
       const route = useRoute()
       const artist = ref<Artist | null>(null)
@@ -81,7 +85,20 @@
         }
       }
 
+      const selection = useSelection(
+        () => artist.value?.tracks ?? [],
+        (track: Track) => String(track.id),
+      )
+      registerSelection(
+        selection,
+        computed(() => [
+          ...queueActions(trackToPlayable),
+          playlistAction((track: Track) => ({ type: 'track' as const, id: track.id })),
+        ]),
+      )
+
       return {
+        selection,
         artist,
         loader,
         errorMessage,

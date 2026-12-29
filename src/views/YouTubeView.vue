@@ -86,11 +86,14 @@
     <template v-if="inProgress.length">
       <h4>{{ t('jukebox', 'Continue watching') }}</h4>
       <div class="video-gallery">
-        <YouTubeVideoItem
+        <SelectableItem
           v-for="video in inProgress"
           :key="'continue-' + video.id"
-          :video="video"
-          @remove="remove" />
+          :selection="selection"
+          :item-key="String(video.id)"
+          layout="card">
+          <YouTubeVideoItem :video="video" @remove="remove" />
+        </SelectableItem>
       </div>
     </template>
 
@@ -98,7 +101,14 @@
       {{ selectedTitle ?? t('jukebox', 'All videos') }}
     </h4>
     <div class="video-gallery">
-      <YouTubeVideoItem v-for="video in shown" :key="video.id" :video="video" @remove="remove" />
+      <SelectableItem
+        v-for="video in shown"
+        :key="video.id"
+        :selection="selection"
+        :item-key="String(video.id)"
+        layout="card">
+        <YouTubeVideoItem :video="video" @remove="remove" />
+      </SelectableItem>
     </div>
 
     <NcEmptyContent
@@ -116,7 +126,11 @@
 </template>
 
 <script lang="ts">
-  import { computed, defineComponent, ref } from 'vue'
+  import { computed, defineComponent, markRaw, ref } from 'vue'
+  import SelectableItem from '@/components/SelectableItem.vue'
+  import { registerSelection, useSelection, type SelectionAction } from '@/composables/useSelection'
+  import { forEachItem, playlistAction, queueActions } from '@/utils/selectionActions'
+  import DeleteIcon from '@icons/Delete.vue'
   import { n, t } from '@nextcloud/l10n'
   import { showError, showSuccess } from '@nextcloud/dialogs'
   import NcButton from '@nextcloud/vue/components/NcButton'
@@ -153,6 +167,7 @@
   export default defineComponent({
     name: 'YouTubeView',
     components: {
+      SelectableItem,
       Page,
       NcButton,
       NcTextField,
@@ -321,7 +336,35 @@
               .slice(0, 12),
       )
 
+      const selection = useSelection(
+        () => videos.value,
+        (video: YouTubeVideo) => String(video.id),
+      )
+      registerSelection(
+        selection,
+        computed((): SelectionAction<YouTubeVideo>[] => [
+          ...queueActions((video: YouTubeVideo) => ({ type: 'youtube' as const, ...video })),
+          playlistAction((video: YouTubeVideo) => ({ type: 'youtube' as const, id: video.id })),
+          {
+            id: 'remove',
+            label: t('jukebox', 'Remove'),
+            icon: markRaw(DeleteIcon),
+            danger: true,
+            run: (items: YouTubeVideo[]) =>
+              forEachItem(items, async (video) => {
+                await axios.delete(`/youtube/${video.id}`)
+                videos.value = videos.value.filter((v) => v.id !== video.id)
+                const index = playback.queue.value.findIndex(
+                  (item) => item.type === 'youtube' && item.id === video.id,
+                )
+                if (index !== -1 && index !== playback.currentIndex.value) playback.removeAt(index)
+              }),
+          },
+        ]),
+      )
+
       return {
+        selection,
         t,
         videos,
         channels,

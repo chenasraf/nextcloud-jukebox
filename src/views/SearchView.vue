@@ -36,15 +36,22 @@
     <section v-for="group in groups" v-else :key="group.type" class="search-group">
       <h3>{{ group.label }}</h3>
       <ul>
-        <NcListItem
-          v-for="result in group.results"
-          :key="result.type + result.id"
-          :name="result.title"
-          :bold="false"
-          :to="result.path">
-          <template #icon><component :is="group.icon" :size="24" /></template>
-          <template v-if="result.subtitle" #subname>{{ result.subtitle }}</template>
-        </NcListItem>
+        <template v-for="result in group.results" :key="result.type + result.id">
+          <!-- Songs, episodes and videos can go in a playlist together -->
+          <SelectableItem
+            v-if="PLAYLIST_TYPES[result.type]"
+            :selection="selection"
+            :item-key="result.type + ':' + result.id">
+            <NcListItem :name="result.title" :bold="false" :to="result.path">
+              <template #icon><component :is="group.icon" :size="24" /></template>
+              <template v-if="result.subtitle" #subname>{{ result.subtitle }}</template>
+            </NcListItem>
+          </SelectableItem>
+          <NcListItem v-else :name="result.title" :bold="false" :to="result.path">
+            <template #icon><component :is="group.icon" :size="24" /></template>
+            <template v-if="result.subtitle" #subname>{{ result.subtitle }}</template>
+          </NcListItem>
+        </template>
       </ul>
     </section>
   </Page>
@@ -71,6 +78,10 @@
   import PlayCircleOutline from '@icons/PlayCircleOutline.vue'
   import RadioTower from '@icons/RadioTower.vue'
 
+  import SelectableItem from '@/components/SelectableItem.vue'
+  import { registerSelection, useSelection } from '@/composables/useSelection'
+  import { playlistAction } from '@/utils/selectionActions'
+
   interface SearchResult {
     type: string
     id: string
@@ -80,6 +91,13 @@
   }
 
   type Kind = 'all' | 'music' | 'podcasts' | 'audiobooks' | 'videos' | 'radio'
+
+  /** The playlist item each kind of result goes in as; the others can't be selected */
+  const PLAYLIST_TYPES: Record<string, 'track' | 'podcast' | 'video' | undefined> = {
+    track: 'track',
+    episode: 'podcast',
+    video: 'video',
+  }
 
   /** Which result types each filter shows */
   const KIND_TYPES: Record<Kind, string> = {
@@ -94,6 +112,7 @@
   export default defineComponent({
     name: 'SearchView',
     components: {
+      SelectableItem,
       Page,
       NcCheckboxRadioSwitch,
       NcEmptyContent,
@@ -163,7 +182,23 @@
         { value: 'radio', label: t('jukebox', 'Radio') },
       ]
 
+      const selection = useSelection(
+        () => results.value.filter((r) => PLAYLIST_TYPES[r.type]),
+        (r) => r.type + ':' + r.id,
+      )
+      registerSelection(
+        selection,
+        computed(() => [
+          playlistAction((r: SearchResult) => {
+            const type = PLAYLIST_TYPES[r.type]
+            return type ? { type, id: Number(r.id) } : null
+          }),
+        ]),
+      )
+
       return {
+        selection,
+        PLAYLIST_TYPES,
         query,
         kind,
         results,

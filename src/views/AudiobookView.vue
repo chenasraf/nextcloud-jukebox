@@ -123,79 +123,81 @@
 
       <h3>{{ n('jukebox', '%n chapter', '%n chapters', details.chapters.length) }}</h3>
       <ol class="chapters">
-        <li
-          v-for="(chapter, i) in details.chapters"
-          :key="i"
-          class="chapter-row"
-          data-context-menu
-          :class="{
-            'chapter-row--current': state.kind === 'started' && state.chapterIndex === i,
-            'chapter-row--listened': isListened(chapter.position),
-          }">
-          <button
-            type="button"
-            class="chapter"
-            :aria-current="
-              state.kind === 'started' && state.chapterIndex === i ? 'step' : undefined
-            "
-            @click="playChapter(i)">
-            <span class="chapter-title">
-              <Check
+        <li v-for="(chapter, i) in details.chapters" :key="i">
+          <SelectableItem
+            :selection="selection"
+            :item-key="String(chapter.position)"
+            class="chapter-row"
+            data-context-menu
+            :class="{
+              'chapter-row--current': state.kind === 'started' && state.chapterIndex === i,
+              'chapter-row--listened': isListened(chapter.position),
+            }">
+            <button
+              type="button"
+              class="chapter"
+              :aria-current="
+                state.kind === 'started' && state.chapterIndex === i ? 'step' : undefined
+              "
+              @click="playChapter(i)">
+              <span class="chapter-title">
+                <Check
+                  v-if="isListened(chapter.position)"
+                  :size="16"
+                  class="listened-mark"
+                  :aria-label="t('jukebox', 'Listened')"
+                  :title="t('jukebox', 'Listened')" />
+                {{ chapterTitle(i) }}
+              </span>
+              <span class="muted">{{ formatDuration(Math.round(chapter.durationMs / 1000)) }}</span>
+            </button>
+            <NcActions :aria-label="t('jukebox', 'Chapter actions')">
+              <NcActionButton close-after-click @click="playChapter(i)">
+                <template #icon><Play :size="20" /></template>
+                {{ t('jukebox', 'Play from here') }}
+              </NcActionButton>
+              <NcActionButton close-after-click @click="queueChapter(i, true)">
+                <template #icon><SkipNext :size="20" /></template>
+                {{ t('jukebox', 'Play next') }}
+              </NcActionButton>
+              <NcActionButton close-after-click @click="queueChapter(i, false)">
+                <template #icon><PlaylistPlus :size="20" /></template>
+                {{ t('jukebox', 'Add to queue') }}
+              </NcActionButton>
+              <NcActionButton
+                close-after-click
+                @click="
+                  addToPlaylist([{ type: 'chapter', id: `${details.book.id}:${chapter.position}` }])
+                ">
+                <template #icon><PlaylistStar :size="20" /></template>
+                {{ t('jukebox', 'Add to playlist…') }}
+              </NcActionButton>
+              <NcActionSeparator />
+              <NcActionButton
+                v-if="!isListened(chapter.position)"
+                :disabled="marking"
+                close-after-click
+                @click="markListened(chapter.position, true, false)">
+                <template #icon><Check :size="20" /></template>
+                {{ t('jukebox', 'Mark as listened') }}
+              </NcActionButton>
+              <NcActionButton
+                :disabled="marking"
+                close-after-click
+                @click="markListened(chapter.position, true, true)">
+                <template #icon><CheckAll :size="20" /></template>
+                {{ t('jukebox', 'Mark as listened up to here') }}
+              </NcActionButton>
+              <NcActionButton
                 v-if="isListened(chapter.position)"
-                :size="16"
-                class="listened-mark"
-                :aria-label="t('jukebox', 'Listened')"
-                :title="t('jukebox', 'Listened')" />
-              {{ chapterTitle(i) }}
-            </span>
-            <span class="muted">{{ formatDuration(Math.round(chapter.durationMs / 1000)) }}</span>
-          </button>
-          <NcActions :aria-label="t('jukebox', 'Chapter actions')">
-            <NcActionButton close-after-click @click="playChapter(i)">
-              <template #icon><Play :size="20" /></template>
-              {{ t('jukebox', 'Play from here') }}
-            </NcActionButton>
-            <NcActionButton close-after-click @click="queueChapter(i, true)">
-              <template #icon><SkipNext :size="20" /></template>
-              {{ t('jukebox', 'Play next') }}
-            </NcActionButton>
-            <NcActionButton close-after-click @click="queueChapter(i, false)">
-              <template #icon><PlaylistPlus :size="20" /></template>
-              {{ t('jukebox', 'Add to queue') }}
-            </NcActionButton>
-            <NcActionButton
-              close-after-click
-              @click="
-                addToPlaylist([{ type: 'chapter', id: `${details.book.id}:${chapter.position}` }])
-              ">
-              <template #icon><PlaylistStar :size="20" /></template>
-              {{ t('jukebox', 'Add to playlist…') }}
-            </NcActionButton>
-            <NcActionSeparator />
-            <NcActionButton
-              v-if="!isListened(chapter.position)"
-              :disabled="marking"
-              close-after-click
-              @click="markListened(chapter.position, true, false)">
-              <template #icon><Check :size="20" /></template>
-              {{ t('jukebox', 'Mark as listened') }}
-            </NcActionButton>
-            <NcActionButton
-              :disabled="marking"
-              close-after-click
-              @click="markListened(chapter.position, true, true)">
-              <template #icon><CheckAll :size="20" /></template>
-              {{ t('jukebox', 'Mark as listened up to here') }}
-            </NcActionButton>
-            <NcActionButton
-              v-if="isListened(chapter.position)"
-              :disabled="marking"
-              close-after-click
-              @click="markListened(chapter.position, false, false)">
-              <template #icon><Undo :size="20" /></template>
-              {{ t('jukebox', 'Mark as not listened') }}
-            </NcActionButton>
-          </NcActions>
+                :disabled="marking"
+                close-after-click
+                @click="markListened(chapter.position, false, false)">
+                <template #icon><Undo :size="20" /></template>
+                {{ t('jukebox', 'Mark as not listened') }}
+              </NcActionButton>
+            </NcActions>
+          </SelectableItem>
         </li>
       </ol>
     </div>
@@ -204,11 +206,14 @@
 
 <script lang="ts">
   import { useLoader } from '@/composables/useLoader'
-  import { computed, defineComponent, ref, watch } from 'vue'
+  import { computed, defineComponent, markRaw, ref, watch } from 'vue'
+  import SelectableItem from '@/components/SelectableItem.vue'
+  import { registerSelection, useSelection, type SelectionAction } from '@/composables/useSelection'
+  import { playlistAction, queueActions } from '@/utils/selectionActions'
   import { useRoute } from 'vue-router'
   import { n, t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
-  import type { AudiobookBookmark, AudiobookDetails } from '@/models/media'
+  import type { AudiobookBookmark, AudiobookChapter, AudiobookDetails } from '@/models/media'
   import { showError } from '@nextcloud/dialogs'
   import NcTextField from '@nextcloud/vue/components/NcTextField'
   import Bookmark from '@icons/Bookmark.vue'
@@ -244,6 +249,7 @@
   export default defineComponent({
     name: 'AudiobookView',
     components: {
+      SelectableItem,
       Page,
       NcButton,
       NcTextField,
@@ -416,6 +422,68 @@
         }
       }
 
+      // Several chapters at once; marked one at a time, in book order, as each
+      // can move your place in the book
+      const selection = useSelection(
+        () => details.value?.chapters ?? [],
+        (chapter) => String(chapter.position),
+      )
+      const markEach = async (chapters: AudiobookChapter[], value: boolean) => {
+        for (const chapter of [...chapters].sort((a, b) => a.position - b.position)) {
+          const res = await axios.post(
+            `/audiobooks/${bookId}/chapters/${chapter.position}/listened`,
+            { listened: value, upToHere: false },
+          )
+          if (details.value) {
+            details.value.listened = res.data.listened
+            details.value.progress = res.data.progress
+            details.value.book.progressMs = res.data.progress?.bookPositionMs ?? null
+          }
+        }
+      }
+      registerSelection(
+        selection,
+        computed(() => {
+          const index = (chapter: AudiobookChapter) =>
+            details.value?.chapters.indexOf(chapter) ?? -1
+          const actions: SelectionAction<AudiobookChapter>[] = [
+            ...queueActions((chapter: AudiobookChapter) =>
+              details.value ? chapterToPlayable(details.value, index(chapter)) : null,
+            ),
+            playlistAction((chapter: AudiobookChapter) => ({
+              type: 'chapter' as const,
+              id: `${bookId}:${chapter.position}`,
+            })),
+          ]
+          const items = selection.items.value
+          if (items.some((c) => !isListened(c.position))) {
+            actions.push({
+              id: 'listened',
+              label: t('jukebox', 'Mark as listened'),
+              icon: markRaw(Check),
+              run: (chapters) =>
+                markEach(
+                  chapters.filter((c) => !isListened(c.position)),
+                  true,
+                ),
+            })
+          }
+          if (items.some((c) => isListened(c.position))) {
+            actions.push({
+              id: 'not-listened',
+              label: t('jukebox', 'Mark as not listened'),
+              icon: markRaw(Undo),
+              run: (chapters) =>
+                markEach(
+                  chapters.filter((c) => isListened(c.position)),
+                  false,
+                ),
+            })
+          }
+          return actions
+        }),
+      )
+
       // Playing on into the next chapter finishes the one before, as the server
       // records it; the list shows it without loading the book again
       const hereChapter = computed(() => {
@@ -456,6 +524,7 @@
         state,
         chapterTitle,
         playChapter,
+        selection,
         queueChapter,
         addToPlaylist,
         isListened,
@@ -611,6 +680,11 @@
 
     &--listened .chapter-title {
       color: var(--color-text-maxcontrast);
+    }
+
+    // Room for the selection checkbox at the row's start
+    .chapter {
+      padding-inline-start: 2.5rem;
     }
   }
 

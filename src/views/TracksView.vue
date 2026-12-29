@@ -2,12 +2,13 @@
   <Page placeholder="row" :loader="loader" :error-message="errorMessage">
     <template #title> Tracks </template>
 
-    <TrackListItem
+    <SelectableItem
       v-for="track in tracks"
       :key="track.id"
-      :media="track"
-      media-type="track"
-      @play="handlePlay" />
+      :selection="selection"
+      :item-key="String(track.id)">
+      <TrackListItem :media="track" media-type="track" @play="handlePlay" />
+    </SelectableItem>
 
     <EmptyLibrary v-if="!tracks.length" kind="music" />
   </Page>
@@ -16,7 +17,7 @@
 <script lang="ts">
   import { t } from '@nextcloud/l10n'
   import { useLoader } from '@/composables/useLoader'
-  import { defineComponent, ref } from 'vue'
+  import { computed, defineComponent, ref } from 'vue'
   import { axios } from '@/axios'
   import { type Track } from '@/models/media'
 
@@ -24,10 +25,13 @@
   import Page from '@/components/Page.vue'
   import EmptyLibrary from '@/components/EmptyLibrary.vue'
   import playback, { trackToPlayable } from '@/composables/usePlayback'
+  import SelectableItem from '@/components/SelectableItem.vue'
+  import { registerSelection, useSelection } from '@/composables/useSelection'
+  import { playlistAction, queueActions } from '@/utils/selectionActions'
 
   export default defineComponent({
     name: 'TracksView',
-    components: { EmptyLibrary, TrackListItem, Page },
+    components: { EmptyLibrary, TrackListItem, Page, SelectableItem },
     setup() {
       const tracks = ref<Track[]>([])
       const { overwriteQueue } = playback
@@ -48,7 +52,20 @@
         }
       }
 
+      const selection = useSelection(
+        () => tracks.value,
+        (track) => String(track.id),
+      )
+      registerSelection(
+        selection,
+        computed(() => [
+          ...queueActions(trackToPlayable),
+          playlistAction((track: Track) => ({ type: 'track' as const, id: track.id })),
+        ]),
+      )
+
       return {
+        selection,
         tracks,
         loader,
         errorMessage,

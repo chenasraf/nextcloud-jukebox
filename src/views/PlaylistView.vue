@@ -55,37 +55,41 @@
 
     <ol v-if="entries.length" class="entries">
       <!-- The position is in the key: the list item doesn't redraw its number when only moved -->
-      <NcListItem
+      <SelectableItem
         v-for="(entry, index) in entries"
         :key="`${entry.itemId}-${index}`"
-        :name="entryTitle(entry)"
-        :bold="false"
-        :active="isCurrent(entry)"
-        @click.prevent="playFrom(index)">
-        <template #icon>
-          <span class="entry-number">{{ index + 1 }}</span>
-          <MediaCover
-            :src="coverFor(entry)"
-            :icon="iconFor(entry)"
-            :badge="iconFor(entry)"
-            :badge-label="kindFor(entry)" />
-        </template>
-        <template #subname>{{ entrySubtitle(entry) }}</template>
-        <template v-if="!playlist?.rules && !playlist?.shared" #actions>
-          <NcActionButton v-if="index > 0" @click.stop="move(index, -1)">
-            <template #icon><ArrowUp :size="20" /></template>
-            {{ t('jukebox', 'Move up') }}
-          </NcActionButton>
-          <NcActionButton v-if="index < entries.length - 1" @click.stop="move(index, 1)">
-            <template #icon><ArrowDown :size="20" /></template>
-            {{ t('jukebox', 'Move down') }}
-          </NcActionButton>
-          <NcActionButton close-after-click @click.stop="removeEntry(entry)">
-            <template #icon><Delete :size="20" /></template>
-            {{ t('jukebox', 'Remove from playlist') }}
-          </NcActionButton>
-        </template>
-      </NcListItem>
+        :selection="selection"
+        :item-key="entryKey(entry)">
+        <NcListItem
+          :name="entryTitle(entry)"
+          :bold="false"
+          :active="isCurrent(entry)"
+          @click.prevent="playFrom(index)">
+          <template #icon>
+            <span class="entry-number">{{ index + 1 }}</span>
+            <MediaCover
+              :src="coverFor(entry)"
+              :icon="iconFor(entry)"
+              :badge="iconFor(entry)"
+              :badge-label="kindFor(entry)" />
+          </template>
+          <template #subname>{{ entrySubtitle(entry) }}</template>
+          <template v-if="!playlist?.rules && !playlist?.shared" #actions>
+            <NcActionButton v-if="index > 0" @click.stop="move(index, -1)">
+              <template #icon><ArrowUp :size="20" /></template>
+              {{ t('jukebox', 'Move up') }}
+            </NcActionButton>
+            <NcActionButton v-if="index < entries.length - 1" @click.stop="move(index, 1)">
+              <template #icon><ArrowDown :size="20" /></template>
+              {{ t('jukebox', 'Move down') }}
+            </NcActionButton>
+            <NcActionButton close-after-click @click.stop="removeEntry(entry)">
+              <template #icon><Delete :size="20" /></template>
+              {{ t('jukebox', 'Remove from playlist') }}
+            </NcActionButton>
+          </template>
+        </NcListItem>
+      </SelectableItem>
     </ol>
 
     <NcEmptyContent
@@ -123,6 +127,11 @@
 
 <script lang="ts">
   import { computed, defineComponent, markRaw, ref, type Component } from 'vue'
+  import SelectableItem from '@/components/SelectableItem.vue'
+  import { registerSelection, useSelection } from '@/composables/useSelection'
+  import { forEachItem, playlistAction, queueActions } from '@/utils/selectionActions'
+  import type { PlaylistTarget } from '@/composables/useAddToPlaylist'
+  import DeleteIcon from '@icons/Delete.vue'
   import { useRoute, useRouter } from 'vue-router'
   import { n, t } from '@nextcloud/l10n'
   import { showConfirmation, showError } from '@nextcloud/dialogs'
@@ -179,6 +188,7 @@
   export default defineComponent({
     name: 'PlaylistView',
     components: {
+      SelectableItem,
       MediaCover,
       PlaylistShareDialog,
       ShareVariant,
@@ -307,6 +317,46 @@
         }
       }
 
+      // A smart playlist's entries aren't stored, so they're told apart by what they hold
+      const entryKey = (entry: PlaylistEntry) =>
+        entry.itemId ? String(entry.itemId) : `${entry.type}:${String(entry.media.id)}`
+      const selection = useSelection(() => entries.value, entryKey)
+      const toTarget = (entry: PlaylistEntry): PlaylistTarget => ({
+        type: entry.type,
+        // A station goes in by its Radio Browser UUID
+        id: entry.type === 'radio' ? String(entry.media.remoteUuid) : entry.media.id,
+      })
+      registerSelection(
+        selection,
+        computed(() => [
+          ...queueActions((entry: PlaylistEntry) =>
+            toPlayable(entry, entries.value.indexOf(entry)),
+          ),
+          playlistAction(toTarget),
+          ...(playlist.value && !playlist.value.rules && !playlist.value.shared
+            ? [
+                {
+                  id: 'remove',
+                  label: t('jukebox', 'Remove from playlist'),
+                  icon: markRaw(DeleteIcon),
+                  danger: true,
+                  run: async (items: PlaylistEntry[]) => {
+                    const gone = new Set<number>()
+                    try {
+                      await forEachItem(items, async (entry) => {
+                        await axios.delete(`/playlists/${id}/items/${entry.itemId}`)
+                        gone.add(entry.itemId)
+                      })
+                    } finally {
+                      entries.value = entries.value.filter((e) => !gone.has(e.itemId))
+                    }
+                  },
+                },
+              ]
+            : []),
+        ]),
+      )
+
       // The name being typed while the rename dialog is open; null when it's closed
       const renaming = ref<string | null>(null)
       const rename = () => (renaming.value = playlist.value?.name ?? '')
@@ -396,6 +446,8 @@
       const m3uUrl = `${axios.defaults.baseURL}/playlists/${id}/m3u`
 
       return {
+        selection,
+        entryKey,
         m3uUrl,
         editingRules,
         sharing,
