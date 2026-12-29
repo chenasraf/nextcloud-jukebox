@@ -2,7 +2,7 @@
   <NcEmptyContent :name="copy.name" :description="copy.description">
     <template #icon><component :is="copy.icon" /></template>
     <template #action>
-      <NcButton :href="settingsUrl">
+      <NcButton v-if="section" @click="openSettings(section)">
         <template #icon><Cog :size="20" /></template>
         {{ t('jukebox', 'Choose folders') }}
       </NcButton>
@@ -13,7 +13,7 @@
 <script lang="ts">
   import { computed, defineComponent, type PropType } from 'vue'
   import { t } from '@nextcloud/l10n'
-  import { generateUrl } from '@nextcloud/router'
+  import { useSettingsDialog, type SettingsSection } from '@/composables/useSettingsDialog'
   import NcButton from '@nextcloud/vue/components/NcButton'
   import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
   import BookOpenVariant from '@icons/BookOpenVariant.vue'
@@ -73,7 +73,12 @@
             }
         }
       })
-      return { copy, settingsUrl: generateUrl('/settings/user/jukebox'), t }
+      // Genres come from tags, but their files live in the music folder
+      const section = computed<SettingsSection>(() =>
+        props.kind === 'videos' ? 'videos' : props.kind === 'audiobooks' ? 'audiobooks' : 'music',
+      )
+      const { openSettings } = useSettingsDialog()
+      return { copy, section, openSettings, t }
     },
   })
 </script>

@@ -19,7 +19,15 @@
           </NcAppNavigationItem>
         </template>
       </template>
-      <template #footer> <!-- Add footer controls if needed --> </template>
+      <template #footer>
+        <ul class="navigation-footer">
+          <NcAppNavigationItem
+            :name="t('jukebox', 'Jukebox settings')"
+            @click.prevent="openSettings()">
+            <template #icon><CogOutline :size="20" /></template>
+          </NcAppNavigationItem>
+        </ul>
+      </template>
     </NcAppNavigation>
     <NcAppContent id="jukebox-main">
       <div id="jukebox-router">
@@ -34,6 +42,7 @@
       <!-- Media Player -->
       <MediaControls />
       <AddToPlaylistDialog />
+      <SettingsDialog v-model:open="settingsOpen" />
       <KeyboardShortcutsDialog />
     </NcAppContent>
     <NcAppSidebar
@@ -94,6 +103,9 @@
   import QueuePanel from '@/components/media/QueuePanel.vue'
   import InfoPanel from '@/components/media/InfoPanel.vue'
   import AddToPlaylistDialog from '@/components/media/AddToPlaylistDialog.vue'
+  import SettingsDialog from '@/components/SettingsDialog.vue'
+  import { useSettingsDialog } from '@/composables/useSettingsDialog'
+  import CogOutline from '@icons/CogOutline.vue'
   import KeyboardShortcutsDialog from '@/components/KeyboardShortcutsDialog.vue'
   import SidebarResizeHandle from '@/components/SidebarResizeHandle.vue'
   import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
@@ -141,6 +153,8 @@
       QueuePanel,
       InfoPanel,
       AddToPlaylistDialog,
+      SettingsDialog,
+      CogOutline,
       KeyboardShortcutsDialog,
       SidebarResizeHandle,
       InformationOutline,
@@ -173,6 +187,7 @@
       const router = useRouter()
       const route = useRoute()
       const isRouterLoading = ref(true)
+      const { isOpen: settingsOpen, openSettings } = useSettingsDialog()
 
       // Typing searches everything: the results page follows the field, from two characters
       const searchValue = ref(typeof route.query.q === 'string' ? route.query.q : '')
@@ -294,6 +309,8 @@
         isRouterLoading,
         isSection,
         sections,
+        settingsOpen,
+        openSettings,
         t,
       }
     },
@@ -301,6 +318,10 @@
 </script>
 
 <style scoped lang="scss">
+  .navigation-footer {
+    padding: var(--app-navigation-padding, 8px);
+  }
+
   #jukebox-main {
     display: flex;
     flex-direction: column;

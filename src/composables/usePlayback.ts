@@ -1125,6 +1125,8 @@ function usePlayback() {
     updatePlayingState,
     reportExternalTime,
     externalPlayRequests,
+    /** Read the playback settings again, after they've been changed */
+    reloadPlaybackSettings: () => loadPlaybackSettings(true),
   }
 }
 

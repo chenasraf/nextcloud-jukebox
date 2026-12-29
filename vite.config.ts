@@ -6,7 +6,6 @@ import path from 'path'
 export default createAppConfig(
   {
     main: path.resolve(path.join('src', 'main.ts')),
-    settings: path.resolve(path.join('src', 'settings.ts')),
   },
   {
     emptyOutputDirectory: false,

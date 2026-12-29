@@ -63,10 +63,6 @@
 		<command>OCA\Jukebox\Command\ImportGpodderSync</command>
 	</commands>
 
-	<settings>
-		<personal>OCA\Jukebox\Settings\JukeboxUserSettings</personal>
-		<personal-section>OCA\Jukebox\Sections\JukeboxUserSection</personal-section>
-	</settings>
 
 	<navigations>
 		<navigation role="all">
