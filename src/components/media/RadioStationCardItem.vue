@@ -1,5 +1,5 @@
 <template>
-  <div class="radio-card" :style="{ width }" @click="onPlay">
+  <div class="radio-card" data-context-menu :style="{ width }" @click="onPlay">
     <img
       v-if="station.favicon"
       :src="station.favicon"

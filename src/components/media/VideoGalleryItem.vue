@@ -1,5 +1,5 @@
 <template>
-  <div class="video-card" :style="{ width }" @click="handleClick">
+  <div class="video-card" data-context-menu :style="{ width }" @click="handleClick">
     <div class="thumbnail-container">
       <img
         v-if="video.thumbnail && !posterFailed"

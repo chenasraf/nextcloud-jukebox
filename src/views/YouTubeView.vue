@@ -43,7 +43,7 @@
             {{ t('jukebox', 'All') }}
           </NcButton>
         </li>
-        <li v-for="channel in channels" :key="channel.id" class="channel">
+        <li v-for="channel in channels" :key="channel.id" class="channel" data-context-menu>
           <NcButton
             :variant="selectedChannel === channel.id ? 'primary' : 'tertiary'"
             :pressed="selectedChannel === channel.id"

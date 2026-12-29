@@ -127,6 +127,7 @@
           v-for="(chapter, i) in details.chapters"
           :key="i"
           class="chapter-row"
+          data-context-menu
           :class="{
             'chapter-row--current': state.kind === 'started' && state.chapterIndex === i,
             'chapter-row--listened': isListened(chapter.position),

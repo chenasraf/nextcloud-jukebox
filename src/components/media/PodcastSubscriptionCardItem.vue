@@ -1,5 +1,5 @@
 <template>
-  <div class="podcast-card" :style="{ width }" @click="onClick">
+  <div class="podcast-card" data-context-menu :style="{ width }" @click="onClick">
     <img
       v-if="subscription.image"
       :src="subscription.image"

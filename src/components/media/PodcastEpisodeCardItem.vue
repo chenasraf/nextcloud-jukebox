@@ -1,5 +1,5 @@
 <template>
-  <div class="episode-card" :style="{ width }" @click="onClick">
+  <div class="episode-card" data-context-menu :style="{ width }" @click="onClick">
     <div class="cover">
       <img v-if="episode.image" :src="episode.image" alt="" class="cover-image" loading="lazy" />
       <div v-else class="cover-image cover-image--empty">

@@ -1,5 +1,5 @@
 <template>
-  <div class="youtube-card" @click="open">
+  <div class="youtube-card" data-context-menu @click="open">
     <div class="thumbnail-container">
       <img
         v-if="video.thumbnail && !thumbnailFailed"
