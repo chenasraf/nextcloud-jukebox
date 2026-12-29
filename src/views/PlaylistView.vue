@@ -76,7 +76,11 @@
           @dragend="endDrag">
           <DragVertical :size="20" />
         </span>
-        <SelectableItem class="entry-item" :selection="selection" :item-key="entryKey(entry)">
+        <SelectableItem
+          class="entry-item"
+          :selection="selection"
+          :item-key="entryKey(entry)"
+          layout="card">
           <ul class="entry-list">
             <NcListItem
               :name="entryTitle(entry)"
@@ -618,8 +622,9 @@
   .entry-item {
     flex: 1;
     min-width: 0;
-    // The checkbox goes on the cover, past the entry's number
-    --select-box-start: 2.75rem;
+    // The checkbox goes on the cover's top corner, past the entry's number
+    --select-box-start: 2.5rem;
+    --select-box-top: 0.5625rem;
   }
 
   .drag-handle {
