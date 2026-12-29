@@ -247,27 +247,4 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-
-  // The player bar is a container. Sharing one row with the controls, the block
-  // gives up the second line, then the title, as it narrows; on a phone it has a
-  // row to itself and shows both again
-  @container jukebox-player (min-width: 513px) and (max-width: 720px) {
-    .now-second {
-      display: none;
-    }
-  }
-
-  @container jukebox-player (min-width: 513px) and (max-width: 520px) {
-    .now-text,
-    .now-nothing {
-      display: none;
-    }
-  }
-
-  @container jukebox-player (max-width: 520px) {
-    .now-cover {
-      width: 40px;
-      height: 40px;
-    }
-  }
 </style>

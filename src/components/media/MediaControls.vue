@@ -157,27 +157,31 @@
               <VolumeHigh v-else :size="20" />
             </template>
           </NcButton>
-          <input
-            class="volume-slider"
-            type="range"
-            min="0"
-            max="100"
-            step="1"
-            :value="isSilent ? 0 : Math.round(volume * 100)"
-            :aria-label="t('jukebox', 'Volume')"
-            :aria-valuetext="isSilent ? t('jukebox', 'Muted') : `${Math.round(volume * 100)}%`"
-            :style="{ '--volume': `${isSilent ? 0 : volume * 100}%` }"
-            @input="onVolumeInput" />
+          <div class="volume-popover">
+            <input
+              class="volume-slider"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              :value="isSilent ? 0 : Math.round(volume * 100)"
+              :aria-label="t('jukebox', 'Volume')"
+              :aria-valuetext="isSilent ? t('jukebox', 'Muted') : `${Math.round(volume * 100)}%`"
+              :style="{ '--volume': `${isSilent ? 0 : volume * 100}%` }"
+              @input="onVolumeInput" />
+          </div>
         </div>
       </div>
-    </div>
 
-    <div class="seekbar-row">
-      <span class="time">{{ displayedCurrentTime }}</span>
-      <div ref="seekbarRef" class="seekbar" @pointerdown="startSeek">
-        <div class="seekbar-fill" :style="{ width: effectiveSeekPercent * 100 + '%' }"></div>
+      <div class="seekbar-row zone-seek">
+        <span class="time">{{ displayedCurrentTime }}</span>
+        <div ref="seekbarRef" class="seekbar" @pointerdown="startSeek">
+          <div class="seekbar-fill" :style="{ width: effectiveSeekPercent * 100 + '%' }"></div>
+        </div>
+        <span class="time" v-if="Number.isFinite(playback.duration)">{{
+          formattedDuration
+        }}</span>
       </div>
-      <span class="time" v-if="Number.isFinite(playback.duration)">{{ formattedDuration }}</span>
     </div>
   </footer>
 </template>
@@ -452,18 +456,58 @@
     // NowPlaying narrows with the bar, not the window, since a sidebar can sit beside it
     container: jukebox-player / inline-size;
 
+    // The cover sits beside the title and the controls, which stack; the seek
+    // bar runs the bar's full width beneath
     .player-main {
       width: 100%;
       display: grid;
-      // The transport stays centred; the zones either side share what's left
-      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        'cover text text'
+        'cover transport end'
+        'seek seek seek';
       align-items: center;
-      gap: 1rem;
+      column-gap: 1rem;
+      row-gap: 0.25rem;
       padding: 0 0.5rem;
     }
 
+    // Its cover and text take their own places in the grid
+    .zone-now {
+      display: contents;
+    }
+
+    .now-cover {
+      grid-area: cover;
+    }
+
+    .now-playing .now-cover {
+      width: var(--jukebox-cover-size, 88px);
+      height: var(--jukebox-cover-size, 88px);
+    }
+
+    .now-text,
+    .now-nothing {
+      grid-area: text;
+      align-self: end;
+    }
+
+    .zone-transport {
+      grid-area: transport;
+    }
+
     .zone-end {
+      grid-area: end;
       justify-content: flex-end;
+    }
+
+    // The toggles are a group of their own, set closer than the transport
+    .controls.zone-end {
+      gap: 0.125rem;
+    }
+
+    .zone-seek {
+      grid-area: seek;
     }
 
     .controls {
@@ -489,26 +533,60 @@
   }
 
   .jukebox-player .volume {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 0.25rem;
   }
 
-  // Narrow bars: the volume keeps its mute button, and buttons and gaps shrink so nothing wraps
-  @container jukebox-player (max-width: 720px) {
-    .jukebox-player .volume-slider {
-      display: none;
-    }
+  // Beside the mute button where there's room; the slider sits in the row
+  .jukebox-player .volume-popover {
+    display: contents;
   }
 
-  // Too narrow to centre the transport: the buttons take what they need, the cover the rest
-  @container jukebox-player (max-width: 640px) {
-    .jukebox-player .player-main {
-      grid-template-columns: minmax(0, 1fr) auto auto;
+  // Narrow bars: the slider stands up in a popover over the mute button, shown
+  // while the pointer or focus is on either
+  @container jukebox-player (max-width: 720px) {
+    .jukebox-player .volume-popover {
+      display: none;
+      position: absolute;
+      bottom: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      // The padding bridges the gap to the button, so moving up to the slider
+      // doesn't leave the hover
+      padding: 0.75rem 0.75rem 0.5rem;
+      border-radius: var(--border-radius-large);
+      border: 1px solid var(--color-border);
+      background: var(--color-main-background);
+      box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
+      z-index: 10;
+    }
+
+    .jukebox-player .volume:hover .volume-popover,
+    .jukebox-player .volume:focus-within .volume-popover {
+      display: flex;
+    }
+
+    .jukebox-player .volume-slider {
+      writing-mode: vertical-lr;
+      direction: rtl;
+      width: 4px;
+      height: 6rem;
+      background: linear-gradient(
+        to top,
+        var(--color-primary-element) var(--volume),
+        var(--color-border-dark) var(--volume)
+      );
     }
   }
 
   @container jukebox-player (max-width: 520px) {
+    // The bar is the container, so the size goes on what's inside it
+    .jukebox-player .player-main {
+      --jukebox-cover-size: 72px;
+    }
+
     .jukebox-player .player-main,
     .jukebox-player .controls {
       gap: 0.25rem;
@@ -523,33 +601,49 @@
     }
   }
 
-  // Phones: now playing gets a row of its own, then the transport at the start
-  // and the toggles at the end. The toggles move to their own row as a group
-  // when the two don't fit, rather than squeezing the transport
+  // Phones: the cover and title share the top row, the seek bar comes next,
+  // then the controls get the full width: the transport at the start and the
+  // toggles at the end, moving to their own row as a group when the two don't
+  // fit, rather than squeezing the transport
   @container jukebox-player (max-width: 512px) {
+    // The bar is the container, so the size goes on what's inside it
+    .jukebox-player .player-main {
+      --jukebox-cover-size: 48px;
+    }
+
     .jukebox-player .player-main {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
+      column-gap: 0.75rem;
       row-gap: 0.25rem;
       padding: 0;
     }
 
-    .jukebox-player .zone-now {
+    .jukebox-player .now-cover {
+      flex: 0 0 auto;
+    }
+
+    .jukebox-player .now-text,
+    .jukebox-player .now-nothing {
+      flex: 1 1 0;
+      align-self: center;
+    }
+
+    .jukebox-player .zone-seek {
       flex: 1 0 100%;
+      order: 1;
     }
 
     .jukebox-player .zone-transport {
       flex: 0 0 auto;
+      order: 2;
     }
 
     .jukebox-player .zone-end {
       flex: 0 0 auto;
       margin-inline-start: auto;
-    }
-
-    .jukebox-player .seekbar-row {
-      padding: 0;
+      order: 2;
     }
   }
 
@@ -595,7 +689,6 @@
     display: flex;
     align-items: center;
     width: 100%;
-    padding: 0 1rem;
     gap: 0.5rem;
   }
 
