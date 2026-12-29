@@ -107,6 +107,25 @@
                     }
                 }
             },
+            "Capabilities": {
+                "type": "object",
+                "required": [
+                    "jukebox"
+                ],
+                "properties": {
+                    "jukebox": {
+                        "type": "object",
+                        "required": [
+                            "version"
+                        ],
+                        "properties": {
+                            "version": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
             "Lyrics": {
                 "type": "object",
                 "required": [

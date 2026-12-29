@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\Jukebox\AppInfo;
 
+use OCA\Jukebox\Capabilities;
 use OCA\Jukebox\Listener\ShareeDeletedListener;
 use OCA\Jukebox\Notification\Notifier;
 use OCA\Jukebox\Search\JukeboxSearchProvider;
@@ -31,6 +32,7 @@ class Application extends App implements IBootstrap {
 		include_once __DIR__ . '/../../vendor/autoload.php';
 		$context->registerSearchProvider(JukeboxSearchProvider::class);
 		$context->registerNotifierService(Notifier::class);
+		$context->registerCapability(Capabilities::class);
 		$context->registerEventListener(UserDeletedEvent::class, ShareeDeletedListener::class);
 		$context->registerEventListener(GroupDeletedEvent::class, ShareeDeletedListener::class);
 	}
