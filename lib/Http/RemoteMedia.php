@@ -89,6 +89,10 @@ final class RemoteMedia extends StreamResponse {
 								throw new \RuntimeException('Redirected');
 							}
 							$output->setHttpResponseCode($status);
+							// Nextcloud has already set a "200 OK" status line, and under PHP-FPM
+							// that line wins over the code alone: without a line of its own, a
+							// 206 leaves as 200 and the browser can't seek
+							$output->setHeader(sprintf('%s %d %s', $_SERVER['SERVER_PROTOCOL'] ?? 'HTTP/1.1', $status, $response->getReasonPhrase()));
 							foreach ($this->passHeaders as $name) {
 								$value = $response->getHeaderLine($name);
 								if ($value !== '') {
