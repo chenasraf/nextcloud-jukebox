@@ -129,6 +129,26 @@ class AudiobookGrouperTest extends TestCase {
 		$this->assertSame('8', $frost->seriesIndex);
 	}
 
+	public function testBooksTitledByTheirFirstChapterStaySeparate(): void {
+		$folder = self::ROOT . '/J. K. Rowling - Harry Potter - Full-Cast Audio Editions';
+		$tags = fn (string $album) => ['title' => 'Opening Credits', 'album' => $album, 'artist' => 'J.K. Rowling'];
+		$books = $this->grouper->group($folder, [
+			$this->file($folder, '2 Harry Potter and the Chamber of Secrets.m4b', $tags('Harry Potter and the Chamber of Secrets (Full-Cast Edition)')),
+			$this->file($folder, '1 Harry Potter and the Philosopher’s Stone.m4b', $tags('Harry Potter and the Philosopher’s Stone (Full-Cast Edition) (Unabridged)')),
+		]);
+
+		$this->assertCount(2, $books);
+		usort($books, fn (BookDraft $a, BookDraft $b) => strcmp((string)$a->seriesIndex, (string)$b->seriesIndex));
+		$this->assertSame('Harry Potter and the Philosopher’s Stone (Full-Cast Edition) (Unabridged)', $books[0]->title);
+		$this->assertSame('Harry Potter and the Chamber of Secrets (Full-Cast Edition)', $books[1]->title);
+		foreach ($books as $i => $book) {
+			$this->assertSame('Harry Potter - Full-Cast Audio Editions', $book->series);
+			$this->assertSame((string)($i + 1), $book->seriesIndex);
+			$this->assertCount(1, $book->chapters);
+		}
+		$this->assertNotSame($books[0]->sourceKey, $books[1]->sourceKey);
+	}
+
 	public function testFolderOfMp3sIsOneBookWithAChapterPerFile(): void {
 		$folder = self::ROOT . '/Shadows of Self (Mistborn, #5)';
 		$books = $this->grouper->group($folder, [

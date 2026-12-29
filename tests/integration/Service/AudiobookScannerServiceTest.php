@@ -10,6 +10,7 @@ use OCA\Jukebox\Db\BookChapterMapper;
 use OCA\Jukebox\Db\BookMapper;
 use OCA\Jukebox\Db\JukeboxEntityMapper;
 use OCA\Jukebox\Service\Audiobook\AudiobookGrouper;
+use OCA\Jukebox\Service\Audiobook\Mp4Chapters;
 use OCA\Jukebox\Service\AudiobookScannerService;
 use OCA\Jukebox\Service\SettingsService;
 use OCP\Files\File;
@@ -58,6 +59,7 @@ class AudiobookScannerServiceTest extends TestCase {
 			$this->chapters,
 			Server::get(JukeboxEntityMapper::class),
 			new AudiobookGrouper(),
+			new Mp4Chapters(),
 		);
 		$this->deleteBooks();
 	}

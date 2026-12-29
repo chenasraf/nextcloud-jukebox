@@ -17,6 +17,7 @@ use OCA\Jukebox\Db\JukeboxEntity;
 use OCA\Jukebox\Db\JukeboxEntityMapper;
 use OCA\Jukebox\Service\Audiobook\AudiobookGrouper;
 use OCA\Jukebox\Service\Audiobook\BookDraft;
+use OCA\Jukebox\Service\Audiobook\Mp4Chapters;
 use OCA\Jukebox\Service\Audiobook\ScannedAudioFile;
 use OCP\Files\File;
 use OCP\Files\Folder;
@@ -47,6 +48,7 @@ class AudiobookScannerService {
 		private BookChapterMapper $chapters,
 		private JukeboxEntityMapper $entities,
 		private AudiobookGrouper $grouper,
+		private Mp4Chapters $mp4Chapters,
 	) {
 	}
 
@@ -181,10 +183,28 @@ class AudiobookScannerService {
 			$info = $getID3->analyze($localPath);
 			getid3_lib::CopyTagsToComments($info);
 			/** @var Id3Info $info */
+			if (($info['quicktime']['chapters'] ?? []) === [] && in_array(strtolower(pathinfo($file->getName(), PATHINFO_EXTENSION)), ['m4b', 'm4a', 'mp4'], true)) {
+				$info['quicktime']['chapters'] = $this->textTrackChapters($file);
+			}
 			return $info;
 		} catch (\Throwable $e) {
 			$this->logger->warning('Failed to read audiobook file ' . $file->getPath() . ': ' . $e->getMessage());
 			return null;
+		}
+	}
+
+	/**
+	 * @return list<array{timestamp: float, title: string}>
+	 */
+	private function textTrackChapters(File $file): array {
+		$handle = $file->fopen('rb');
+		if (!is_resource($handle)) {
+			return [];
+		}
+		try {
+			return $this->mp4Chapters->read($handle, (int)$file->getSize());
+		} finally {
+			fclose($handle);
 		}
 	}
 

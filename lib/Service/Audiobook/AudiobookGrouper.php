@@ -10,8 +10,8 @@ namespace OCA\Jukebox\Service\Audiobook;
 /**
  * Turns the audio files of one folder into books:
  *
- * - each .m4b is a book, except files whose titles match up to a "Part N"
- *   suffix, which are the parts of one book;
+ * - each .m4b is a book, except files numbered "Part N" whose titles match
+ *   up to that suffix, which are the parts of one book;
  * - the folder's other audio files together are one book, a chapter per file.
  *
  * Series come from tags ("Title - Series, Book 8"), from the folder name
@@ -34,10 +34,25 @@ final class AudiobookGrouper {
 
 		$books = [];
 
+		// Some files all carry their first chapter's name as their title
+		// ("Opening Credits"): without a part number, sharing it doesn't make
+		// them one book
+		$titleCount = [];
+		foreach ($m4b as $file) {
+			if ($this->partNumber($file) === PHP_INT_MAX) {
+				$key = self::normalize($this->baseTitle($file));
+				$titleCount[$key] = ($titleCount[$key] ?? 0) + 1;
+			}
+		}
+
 		/** @var array<string, non-empty-list<ScannedAudioFile>> $parts */
 		$parts = [];
 		foreach ($m4b as $file) {
-			$parts[self::normalize($this->baseTitle($file))][] = $file;
+			$key = self::normalize($this->baseTitle($file));
+			if ($this->partNumber($file) === PHP_INT_MAX && $titleCount[$key] > 1) {
+				$key = 'file:' . self::normalize($file->stem());
+			}
+			$parts[$key][] = $file;
 		}
 		foreach ($parts as $key => $group) {
 			usort($group, fn (ScannedAudioFile $a, ScannedAudioFile $b) => ($this->partNumber($a) <=> $this->partNumber($b)) ?: strnatcasecmp($a->name, $b->name));
@@ -223,7 +238,8 @@ final class AudiobookGrouper {
 		if ($author === null || !preg_match(self::AUTHOR_SERIES_FOLDER, $folderName, $m)) {
 			return null;
 		}
-		if (self::normalize($m[1]) !== self::normalize($author)) {
+		// "J. K. Rowling" names the same author as "J.K. Rowling"
+		if (self::bare($m[1]) !== self::bare($author)) {
 			return null;
 		}
 		$index = null;
@@ -244,6 +260,11 @@ final class AudiobookGrouper {
 		}
 		$value = trim($value);
 		return $value === '' ? null : $value;
+	}
+
+	/** Letters and digits only, lower case */
+	private static function bare(string $value): string {
+		return mb_strtolower((string)preg_replace('/[^\p{L}\p{N}]+/u', '', $value));
 	}
 
 	private static function normalize(string $value): string {
