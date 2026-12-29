@@ -7,7 +7,7 @@
     <div class="rules">
       <NcTextField v-if="!editing" v-model="name" :label="t('jukebox', 'Name')" />
 
-      <fieldset class="row" role="radiogroup" :aria-label="t('jukebox', 'What to include')">
+      <fieldset class="type-choice" role="radiogroup" :aria-label="t('jukebox', 'What to include')">
         <NcCheckboxRadioSwitch
           v-for="option in typeOptions"
           :key="option.value"
@@ -190,6 +190,14 @@
     flex-direction: column;
     gap: 0.75rem;
     padding-bottom: 1rem;
+  }
+
+  // Nextcloud joins grouped buttons itself; a gap or stretching here breaks the group
+  .type-choice {
+    display: flex;
+    border: none;
+    padding: 0;
+    margin: 0;
   }
 
   .row {
