@@ -44,6 +44,9 @@
       :active="sidebar.activeTab.value"
       @update:active="sidebar.tab.value = $event"
       @close="sidebar.open.value = false">
+      <Teleport defer to=".jukebox-sidebar">
+        <SidebarResizeHandle />
+      </Teleport>
       <NcAppSidebarTab id="info" :name="t('jukebox', 'Info')" :order="0">
         <template #icon><InformationOutline :size="20" /></template>
         <InfoPanel />
@@ -92,6 +95,7 @@
   import InfoPanel from '@/components/media/InfoPanel.vue'
   import AddToPlaylistDialog from '@/components/media/AddToPlaylistDialog.vue'
   import KeyboardShortcutsDialog from '@/components/KeyboardShortcutsDialog.vue'
+  import SidebarResizeHandle from '@/components/SidebarResizeHandle.vue'
   import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
   import InformationOutline from '@icons/InformationOutline.vue'
   import LyricsPanel from '@/components/media/LyricsPanel.vue'
@@ -137,6 +141,7 @@
       InfoPanel,
       AddToPlaylistDialog,
       KeyboardShortcutsDialog,
+      SidebarResizeHandle,
       InformationOutline,
       LyricsPanel,
       TextBoxOutline,
@@ -292,6 +297,13 @@
     // the window's height would push the player bar off the bottom
     height: 100%;
     overflow: hidden;
+  }
+
+  // A width the listener dragged the sidebar to, above phone width
+  @media (min-width: 513px) {
+    #app-sidebar-vue.jukebox-sidebar {
+      --app-sidebar-width: var(--jukebox-sidebar-width, clamp(300px, 27vw, 500px));
+    }
   }
 
   // On a phone the sidebar covers the page; it stops above the player bar
