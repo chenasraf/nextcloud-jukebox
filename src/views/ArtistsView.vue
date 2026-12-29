@@ -2,11 +2,13 @@
   <Page placeholder="row" :loader="loader" :error-message="errorMessage">
     <template #title> Artists </template>
 
-    <ArtistListItem
+    <SelectableItem
       v-for="artist in artists"
       :key="artist.name"
-      :artist="artist"
-      @select="openArtistPage" />
+      :selection="selection"
+      :item-key="artist.name">
+      <ArtistListItem :artist="artist" @select="openArtistPage" />
+    </SelectableItem>
 
     <EmptyLibrary v-if="!artists.length" kind="music" />
   </Page>
@@ -15,7 +17,10 @@
 <script lang="ts">
   import { t } from '@nextcloud/l10n'
   import { useLoader } from '@/composables/useLoader'
-  import { defineComponent, ref } from 'vue'
+  import { computed, defineComponent, ref } from 'vue'
+  import SelectableItem from '@/components/SelectableItem.vue'
+  import { registerSelection, useSelection } from '@/composables/useSelection'
+  import { pickActions } from '@/utils/selectionActions'
   import { axios } from '@/axios'
   import { useRouter } from 'vue-router'
   import type { Track, Artist } from '@/models/media'
@@ -28,7 +33,7 @@
 
   export default defineComponent({
     name: 'ArtistsView',
-    components: { EmptyLibrary, ArtistListItem, Page },
+    components: { SelectableItem, EmptyLibrary, ArtistListItem, Page },
     setup() {
       const router = useRouter()
       const artists = ref<Artist[]>([])
@@ -58,7 +63,17 @@
         router.push(getArtistPath(artist.name))
       }
 
+      const selection = useSelection(
+        () => artists.value,
+        (artist: Artist) => artist.name,
+      )
+      registerSelection(
+        selection,
+        computed(() => pickActions((artist: Artist) => ({ type: 'artist', id: artist.name }))),
+      )
+
       return {
+        selection,
         artists,
         loader,
         errorMessage,

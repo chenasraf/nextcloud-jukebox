@@ -3,34 +3,36 @@
     <template #title>{{ t('jukebox', 'Audiobooks') }}</template>
 
     <div v-if="books.length" class="book-grid">
-      <button
+      <SelectableItem
         v-for="book in books"
         :key="book.id"
-        type="button"
-        class="book-card"
-        @click="openBook(book)">
-        <div class="cover-wrap">
-          <img v-if="coverUrl(book)" :src="coverUrl(book)!" alt="" class="cover" loading="lazy" />
-          <div v-else class="cover cover--empty">
-            <BookOpenVariant :size="64" />
+        :selection="selection"
+        :item-key="String(book.id)"
+        layout="card">
+        <button type="button" class="book-card" @click="openBook(book)">
+          <div class="cover-wrap">
+            <img v-if="coverUrl(book)" :src="coverUrl(book)!" alt="" class="cover" loading="lazy" />
+            <div v-else class="cover cover--empty">
+              <BookOpenVariant :size="64" />
+            </div>
+            <div
+              v-if="progress(book) !== null"
+              class="progress"
+              role="progressbar"
+              :aria-valuenow="Math.round(progress(book)! * 100)"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              :aria-label="t('jukebox', 'Listened')">
+              <div class="progress-fill" :style="{ width: `${progress(book)! * 100}%` }" />
+            </div>
           </div>
-          <div
-            v-if="progress(book) !== null"
-            class="progress"
-            role="progressbar"
-            :aria-valuenow="Math.round(progress(book)! * 100)"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            :aria-label="t('jukebox', 'Listened')">
-            <div class="progress-fill" :style="{ width: `${progress(book)! * 100}%` }" />
+          <div class="title">{{ book.title }}</div>
+          <div v-if="book.author" class="byline">{{ book.author }}</div>
+          <div v-if="book.series" class="byline">
+            {{ book.seriesIndex ? `${book.series} #${book.seriesIndex}` : book.series }}
           </div>
-        </div>
-        <div class="title">{{ book.title }}</div>
-        <div v-if="book.author" class="byline">{{ book.author }}</div>
-        <div v-if="book.series" class="byline">
-          {{ book.seriesIndex ? `${book.series} #${book.seriesIndex}` : book.series }}
-        </div>
-      </button>
+        </button>
+      </SelectableItem>
     </div>
 
     <EmptyLibrary v-else kind="audiobooks" />
@@ -39,7 +41,10 @@
 
 <script lang="ts">
   import { useLoader } from '@/composables/useLoader'
-  import { defineComponent, ref } from 'vue'
+  import { computed, defineComponent, ref } from 'vue'
+  import SelectableItem from '@/components/SelectableItem.vue'
+  import { registerSelection, useSelection } from '@/composables/useSelection'
+  import { pickActions } from '@/utils/selectionActions'
   import { useRouter } from 'vue-router'
   import { t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
@@ -52,7 +57,7 @@
 
   export default defineComponent({
     name: 'AudiobooksView',
-    components: { Page, EmptyLibrary, BookOpenVariant },
+    components: { SelectableItem, Page, EmptyLibrary, BookOpenVariant },
     setup() {
       const router = useRouter()
       const books = ref<AudiobookSummary[]>([])
@@ -68,7 +73,19 @@
 
       const openBook = (book: AudiobookSummary) => router.push(`/audiobooks/${book.id}`)
 
+      const selection = useSelection(
+        () => books.value,
+        (book: AudiobookSummary) => String(book.id),
+      )
+      registerSelection(
+        selection,
+        computed(() =>
+          pickActions((book: AudiobookSummary) => ({ type: 'audiobook', id: book.id })),
+        ),
+      )
+
       return {
+        selection,
         books,
         loader,
         errorMessage,

@@ -33,24 +33,25 @@
     <SmartRulesDialog v-if="smartOpen" @save="createSmart" @close="smartOpen = false" />
 
     <ul v-if="ownPlaylists.length" class="playlist-list">
-      <NcListItem
+      <SelectableItem
         v-for="playlist in ownPlaylists"
         :key="playlist.id"
-        :name="playlist.name"
-        :bold="false"
-        :to="`/playlists/${playlist.id}`">
-        <template #icon>
-          <AutoFix v-if="playlist.rules" :size="32" />
-          <PlaylistPlay v-else :size="32" />
-        </template>
-        <template #subname>
-          {{
-            playlist.rules
-              ? t('jukebox', 'Smart playlist')
-              : n('jukebox', '%n item', '%n items', playlist.items)
-          }}
-        </template>
-      </NcListItem>
+        :selection="selection"
+        :item-key="String(playlist.id)">
+        <NcListItem :name="playlist.name" :bold="false" :to="`/playlists/${playlist.id}`">
+          <template #icon>
+            <AutoFix v-if="playlist.rules" :size="32" />
+            <PlaylistPlay v-else :size="32" />
+          </template>
+          <template #subname>
+            {{
+              playlist.rules
+                ? t('jukebox', 'Smart playlist')
+                : n('jukebox', '%n item', '%n items', playlist.items)
+            }}
+          </template>
+        </NcListItem>
+      </SelectableItem>
     </ul>
     <p v-if="ownPlaylists.length" class="dav-hint">
       {{ t('jukebox', 'Other players can open these playlists from this WebDAV address:') }}
@@ -97,6 +98,9 @@
 <script lang="ts">
   import { generateRemoteUrl } from '@nextcloud/router'
   import { computed, defineComponent, ref } from 'vue'
+  import SelectableItem from '@/components/SelectableItem.vue'
+  import { registerSelection, useSelection } from '@/composables/useSelection'
+  import { pickActions } from '@/utils/selectionActions'
   import { useRouter } from 'vue-router'
   import { n, t } from '@nextcloud/l10n'
   import { showError, showSuccess, showWarning } from '@nextcloud/dialogs'
@@ -118,6 +122,7 @@
   export default defineComponent({
     name: 'PlaylistsView',
     components: {
+      SelectableItem,
       FileUploadOutline,
       AutoFix,
       SmartRulesDialog,
@@ -210,7 +215,19 @@
 
       const davAddress = generateRemoteUrl('dav/jukebox-playlists/')
 
+      const selection = useSelection(
+        () => ownPlaylists.value,
+        (playlist: PlaylistSummary) => String(playlist.id),
+      )
+      registerSelection(
+        selection,
+        computed(() =>
+          pickActions((playlist: PlaylistSummary) => ({ type: 'playlist', id: playlist.id })),
+        ),
+      )
+
       return {
+        selection,
         ownPlaylists,
         sharedPlaylists,
         davAddress,

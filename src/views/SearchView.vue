@@ -37,9 +37,9 @@
       <h3>{{ group.label }}</h3>
       <ul>
         <template v-for="result in group.results" :key="result.type + result.id">
-          <!-- Songs, episodes and videos can go in a playlist together -->
+          <!-- Everything but podcasts can be played or put in a playlist together -->
           <SelectableItem
-            v-if="PLAYLIST_TYPES[result.type]"
+            v-if="selectable(result)"
             :selection="selection"
             :item-key="result.type + ':' + result.id">
             <NcListItem :name="result.title" :bold="false" :to="result.path">
@@ -80,7 +80,7 @@
 
   import SelectableItem from '@/components/SelectableItem.vue'
   import { registerSelection, useSelection } from '@/composables/useSelection'
-  import { playlistAction } from '@/utils/selectionActions'
+  import { pickActions } from '@/utils/selectionActions'
 
   interface SearchResult {
     type: string
@@ -92,12 +92,8 @@
 
   type Kind = 'all' | 'music' | 'podcasts' | 'audiobooks' | 'videos' | 'radio'
 
-  /** The playlist item each kind of result goes in as; the others can't be selected */
-  const PLAYLIST_TYPES: Record<string, 'track' | 'podcast' | 'video' | undefined> = {
-    track: 'track',
-    episode: 'podcast',
-    video: 'video',
-  }
+  /** A whole podcast is left out: what queueing one would put in isn't settled */
+  const selectable = (result: { type: string }) => result.type !== 'podcast'
 
   /** Which result types each filter shows */
   const KIND_TYPES: Record<Kind, string> = {
@@ -183,22 +179,18 @@
       ]
 
       const selection = useSelection(
-        () => results.value.filter((r) => PLAYLIST_TYPES[r.type]),
+        () => results.value.filter(selectable),
         (r) => r.type + ':' + r.id,
       )
+      // Albums and artists come as their songs, audiobooks as their chapters
       registerSelection(
         selection,
-        computed(() => [
-          playlistAction((r: SearchResult) => {
-            const type = PLAYLIST_TYPES[r.type]
-            return type ? { type, id: Number(r.id) } : null
-          }),
-        ]),
+        computed(() => pickActions((r: SearchResult) => ({ type: r.type, id: r.id }))),
       )
 
       return {
         selection,
-        PLAYLIST_TYPES,
+        selectable,
         query,
         kind,
         results,

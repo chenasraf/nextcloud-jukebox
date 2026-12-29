@@ -2,7 +2,13 @@
   <Page placeholder="row" :loader="loader" :error-message="errorMessage">
     <template #title>{{ t('jukebox', 'Genres') }}</template>
 
-    <GenreListItem v-for="genre in genres" :key="genre.name" :genre="genre" @select="openGenre" />
+    <SelectableItem
+      v-for="genre in genres"
+      :key="genre.name"
+      :selection="selection"
+      :item-key="genre.name">
+      <GenreListItem :genre="genre" @select="openGenre" />
+    </SelectableItem>
 
     <EmptyLibrary v-if="!genres.length" kind="genres" />
   </Page>
@@ -10,7 +16,10 @@
 
 <script lang="ts">
   import { useLoader } from '@/composables/useLoader'
-  import { defineComponent, ref } from 'vue'
+  import { computed, defineComponent, ref } from 'vue'
+  import SelectableItem from '@/components/SelectableItem.vue'
+  import { registerSelection, useSelection } from '@/composables/useSelection'
+  import { pickActions } from '@/utils/selectionActions'
   import { useRouter } from 'vue-router'
   import { t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
@@ -23,7 +32,7 @@
 
   export default defineComponent({
     name: 'GenresView',
-    components: { EmptyLibrary, GenreListItem, Page },
+    components: { SelectableItem, EmptyLibrary, GenreListItem, Page },
     setup() {
       const router = useRouter()
       const genres = ref<Genre[]>([])
@@ -41,7 +50,23 @@
         router.push(getGenrePath(genre.name))
       }
 
-      return { genres, loader, errorMessage, openGenre, t }
+      const selection = useSelection(
+        () => genres.value,
+        (genre: Genre) => genre.name,
+      )
+      registerSelection(
+        selection,
+        computed(() => pickActions((genre: Genre) => ({ type: 'genre', id: genre.name }))),
+      )
+
+      return {
+        selection,
+        genres,
+        loader,
+        errorMessage,
+        openGenre,
+        t,
+      }
     },
   })
 </script>

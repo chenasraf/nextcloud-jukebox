@@ -216,7 +216,7 @@ class SearchService {
 	/** @return list<JukeboxSearchResult> */
 	private function radio(string $userId, string $like, int $limit): array {
 		$qb = $this->db->getQueryBuilder();
-		$qb->select('id', 'name', 'country')
+		$qb->select('remote_uuid', 'name', 'country')
 			->from(Application::tableName('radio_stations'))
 			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
 			->andWhere($qb->expr()->iLike('name', $qb->createNamedParameter($like)))
@@ -224,7 +224,8 @@ class SearchService {
 			->setMaxResults($limit);
 		return array_map(fn (array $row): array => [
 			'type' => 'radio',
-			'id' => (string)$row['id'],
+			// A station goes by its Radio Browser UUID, as in playlists and the queue
+			'id' => (string)$row['remote_uuid'],
 			'title' => (string)$row['name'],
 			'subtitle' => $row['country'] !== null ? (string)$row['country'] : null,
 			'path' => '/radio',

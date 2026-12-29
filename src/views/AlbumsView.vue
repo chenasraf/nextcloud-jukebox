@@ -2,11 +2,13 @@
   <Page placeholder="album" :loader="loader" :error-message="errorMessage">
     <template #title> Albums </template>
 
-    <AlbumListItem
+    <SelectableItem
       v-for="album in albums"
       :key="album.album + '|' + album.albumArtist"
-      :album="album"
-      @play="handlePlay" />
+      :selection="selection"
+      :item-key="album.albumArtist + '|' + album.album">
+      <AlbumListItem :album="album" @play="handlePlay" />
+    </SelectableItem>
 
     <EmptyLibrary v-if="!albums.length" kind="music" />
   </Page>
@@ -15,7 +17,10 @@
 <script lang="ts">
   import { t } from '@nextcloud/l10n'
   import { useLoader } from '@/composables/useLoader'
-  import { defineComponent, ref } from 'vue'
+  import { computed, defineComponent, ref } from 'vue'
+  import SelectableItem from '@/components/SelectableItem.vue'
+  import { registerSelection, useSelection } from '@/composables/useSelection'
+  import { pickActions } from '@/utils/selectionActions'
   import { axios } from '@/axios'
   import type { Track, Album } from '@/models/media'
 
@@ -26,7 +31,7 @@
 
   export default defineComponent({
     name: 'AlbumsView',
-    components: { EmptyLibrary, AlbumListItem, Page },
+    components: { SelectableItem, EmptyLibrary, AlbumListItem, Page },
     setup() {
       const albums = ref<Album[]>([])
       const { overwriteQueue } = playback
@@ -51,7 +56,22 @@
         console.warn('Track not found in albums:', track)
       }
 
+      const selection = useSelection(
+        () => albums.value,
+        (album: Album) => album.albumArtist + '|' + album.album,
+      )
+      registerSelection(
+        selection,
+        computed(() =>
+          pickActions((album: Album) => ({
+            type: 'album',
+            id: album.albumArtist + '|' + album.album,
+          })),
+        ),
+      )
+
       return {
+        selection,
         albums,
         loader,
         errorMessage,

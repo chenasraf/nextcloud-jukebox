@@ -21,11 +21,14 @@
     </div>
 
     <div v-if="artist?.albums?.length" class="album-list">
-      <AlbumCardItem
+      <SelectableItem
         v-for="album in artist.albums"
         :key="`${album.albumArtist}|${album.album}`"
-        width="220px"
-        :album="album" />
+        :selection="albumSelection"
+        :item-key="`${album.albumArtist}|${album.album}`"
+        layout="card">
+        <AlbumCardItem width="220px" :album="album" />
+      </SelectableItem>
     </div>
 
     <div v-if="artist">
@@ -46,7 +49,7 @@
   import { computed, defineComponent, ref } from 'vue'
   import { useRoute } from 'vue-router'
   import { axios } from '@/axios'
-  import type { Track, Artist } from '@/models/media'
+  import type { Album, Track, Artist } from '@/models/media'
 
   import Page from '@/components/Page.vue'
   import TrackListItem from '@/components/media/TrackListItem.vue'
@@ -55,7 +58,7 @@
   import playback, { trackToPlayable } from '@/composables/usePlayback'
   import SelectableItem from '@/components/SelectableItem.vue'
   import { registerSelection, useSelection } from '@/composables/useSelection'
-  import { playlistAction, queueActions } from '@/utils/selectionActions'
+  import { pickActions, playlistAction, queueActions } from '@/utils/selectionActions'
 
   export default defineComponent({
     name: 'ArtistView',
@@ -97,8 +100,24 @@
         ]),
       )
 
+      // The artist's albums, each as its songs
+      const albumSelection = useSelection(
+        () => artist.value?.albums ?? [],
+        (album: Album) => `${album.albumArtist}|${album.album}`,
+      )
+      registerSelection(
+        albumSelection,
+        computed(() =>
+          pickActions((album: Album) => ({
+            type: 'album',
+            id: `${album.albumArtist}|${album.album}`,
+          })),
+        ),
+      )
+
       return {
         selection,
+        albumSelection,
         artist,
         loader,
         errorMessage,

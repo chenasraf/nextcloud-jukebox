@@ -1,4 +1,5 @@
 import { markRaw } from 'vue'
+import { axios } from '@/axios'
 import { t } from '@nextcloud/l10n'
 import Play from '@icons/Play.vue'
 import SkipNext from '@icons/SkipNext.vue'
@@ -65,4 +66,75 @@ export async function forEachItem<T>(items: T[], each: (item: T) => Promise<unkn
   if (results.some((r) => r.status === 'rejected')) {
     throw new Error('Some of the selected items failed')
   }
+}
+
+/** Something picked, as the resolve endpoint names it */
+export interface MediaPick {
+  type: string
+  id: string | number
+}
+
+interface Resolved {
+  type: string
+  media: Record<string, unknown> & { id: number | string }
+}
+
+/** What picked things hold, ready to play or put in a playlist, in order */
+async function resolve(picks: MediaPick[]): Promise<Resolved[]> {
+  if (!picks.length) return []
+  const res = await axios.post('/media/resolve', { items: picks })
+  return res.data.items ?? []
+}
+
+// A chapter plays as part of its audiobook
+const asPlayable = (entry: Resolved): Playable =>
+  ({ ...entry.media, type: entry.type === 'chapter' ? 'audiobook' : entry.type }) as Playable
+// A station goes in a playlist by its Radio Browser UUID
+const asTarget = (entry: Resolved): PlaylistTarget => ({
+  type: entry.type as PlaylistTarget['type'],
+  id: entry.type === 'radio' ? String(entry.media.remoteUuid) : entry.media.id,
+})
+
+/**
+ * Play, Play next, Add to queue and Add to playlist… for things that hold
+ * others, such as albums, artists and audiobooks, or search results: each is
+ * looked up as what it holds, in the order they show
+ */
+export function pickActions<T>(toPick: (item: T) => MediaPick | null): SelectionAction<T>[] {
+  const lookUp = (items: T[]) =>
+    resolve(items.map(toPick).filter((p): p is MediaPick => p !== null))
+  return [
+    {
+      id: 'play',
+      label: t('jukebox', 'Play'),
+      icon: markRaw(Play),
+      run: async (items) => {
+        const list = (await lookUp(items)).map(asPlayable)
+        if (list.length) playback.overwriteQueue(list, 0)
+      },
+    },
+    {
+      id: 'play-next',
+      label: t('jukebox', 'Play next'),
+      icon: markRaw(SkipNext),
+      run: async (items) => {
+        for (const item of (await lookUp(items)).map(asPlayable).reverse()) playback.addAsNext(item)
+      },
+    },
+    {
+      id: 'add-to-queue',
+      label: t('jukebox', 'Add to queue'),
+      icon: markRaw(PlaylistPlus),
+      run: async (items) => playback.addToQueue((await lookUp(items)).map(asPlayable)),
+    },
+    {
+      id: 'add-to-playlist',
+      label: t('jukebox', 'Add to playlist…'),
+      icon: markRaw(PlaylistStar),
+      run: async (items) => {
+        const targets = (await lookUp(items)).map(asTarget)
+        if (targets.length) useAddToPlaylist().addToPlaylist(targets)
+      },
+    },
+  ]
 }
