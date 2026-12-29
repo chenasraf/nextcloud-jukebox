@@ -5,16 +5,11 @@
     @click.prevent="onPlay"
     :bold="false">
     <template #icon>
-      <img
-        v-if="video.thumbnail && !posterFailed"
-        :src="video.thumbnail"
-        alt=""
-        loading="lazy"
-        @error="posterFailed = true"
-        class="thumbnail"
-        width="44"
-        height="44" />
-      <Filmstrip v-else :size="44" />
+      <MediaCover
+        :src="video.thumbnail || null"
+        :icon="Filmstrip"
+        :badge="showType ? Filmstrip : null"
+        :badge-label="t('jukebox', 'Video')" />
     </template>
 
     <template #subname>
@@ -80,7 +75,7 @@
   import { t } from '@nextcloud/l10n'
   import PlaylistStar from '@icons/PlaylistStar.vue'
   import { useAddToPlaylist } from '@/composables/useAddToPlaylist'
-  import { defineComponent, computed, ref, type PropType } from 'vue'
+  import { defineComponent, computed, markRaw, type PropType } from 'vue'
   import { type Video } from '@/models/media'
   import playback from '@/composables/usePlayback'
 
@@ -88,6 +83,7 @@
   import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 
   import Filmstrip from '@icons/Filmstrip.vue'
+  import MediaCover from '@/components/media/MediaCover.vue'
   import Play from '@icons/Play.vue'
   import SkipNext from '@icons/SkipNext.vue'
   import PlaylistPlus from '@icons/PlaylistPlus.vue'
@@ -95,6 +91,8 @@
   export default defineComponent({
     name: 'VideoListItem',
     props: {
+      /** Badge the cover with the kind of item, for lists that mix kinds */
+      showType: { type: Boolean, default: false },
       video: {
         type: Object as PropType<Video>,
         required: true,
@@ -118,7 +116,7 @@
       PlaylistStar,
       NcActionButton,
       NcListItem,
-      Filmstrip,
+      MediaCover,
       Play,
       SkipNext,
       PlaylistPlus,
@@ -132,7 +130,6 @@
       )
 
       const onPlay = () => emit('play', props.video)
-      const posterFailed = ref(false)
       const onPlayNext = () => addAsNext({ type: 'video', ...props.video })
       const onAddToQueue = () => addToQueue({ type: 'video', ...props.video })
 
@@ -148,12 +145,12 @@
       }
 
       return {
+        Filmstrip: markRaw(Filmstrip),
         addToPlaylist: useAddToPlaylist().addToPlaylist,
         filesUrl,
 
         t,
         isActive,
-        posterFailed,
         onPlay,
         onPlayNext,
         onAddToQueue,
@@ -162,10 +159,3 @@
     },
   })
 </script>
-
-<style scoped lang="scss">
-  .thumbnail {
-    border-radius: 4px;
-    object-fit: cover;
-  }
-</style>

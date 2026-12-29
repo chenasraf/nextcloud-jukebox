@@ -64,7 +64,11 @@
         @click.prevent="playFrom(index)">
         <template #icon>
           <span class="entry-number">{{ index + 1 }}</span>
-          <component :is="iconFor(entry)" :size="24" />
+          <MediaCover
+            :src="coverFor(entry)"
+            :icon="iconFor(entry)"
+            :badge="iconFor(entry)"
+            :badge-label="kindFor(entry)" />
         </template>
         <template #subname>{{ entrySubtitle(entry) }}</template>
         <template v-if="!playlist?.rules && !playlist?.shared" #actions>
@@ -149,6 +153,7 @@
   import type { PlaylistEntry, PlaylistSummary, SmartRules } from '@/models/media'
   import AutoFix from '@icons/AutoFix.vue'
   import BookOpenVariant from '@icons/BookOpenVariant.vue'
+  import MediaCover from '@/components/media/MediaCover.vue'
   import SmartRulesDialog from '@/components/media/SmartRulesDialog.vue'
   import PlaylistShareDialog from '@/components/media/PlaylistShareDialog.vue'
   import ShareVariant from '@icons/ShareVariant.vue'
@@ -174,6 +179,7 @@
   export default defineComponent({
     name: 'PlaylistView',
     components: {
+      MediaCover,
       PlaylistShareDialog,
       ShareVariant,
       AccountMultiple,
@@ -259,6 +265,21 @@
         return parts.filter(Boolean).join(' · ')
       }
       const iconFor = (entry: PlaylistEntry) => ICONS[entry.type] ?? ICONS.track
+      // Each kind keeps its picture under its own name
+      const coverFor = (entry: PlaylistEntry) => {
+        const m = entry.media
+        const src = m.albumArt ?? m.thumbnail ?? m.image ?? m.favicon ?? m.cover
+        return typeof src === 'string' && src !== '' ? src : null
+      }
+      const KINDS: Record<PlaylistEntry['type'], string> = {
+        track: t('jukebox', 'Song'),
+        podcast: t('jukebox', 'Podcast episode'),
+        video: t('jukebox', 'Video'),
+        youtube: t('jukebox', 'YouTube'),
+        radio: t('jukebox', 'Radio station'),
+        chapter: t('jukebox', 'Audiobook chapter'),
+      }
+      const kindFor = (entry: PlaylistEntry) => KINDS[entry.type] ?? ''
 
       const move = async (index: number, by: number) => {
         const order = [...entries.value]
@@ -389,6 +410,8 @@
         entryTitle,
         entrySubtitle,
         iconFor,
+        coverFor,
+        kindFor,
         move,
         removeEntry,
         rename,

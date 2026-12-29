@@ -5,14 +5,11 @@
     @click.prevent="onPlay"
     :bold="false">
     <template #icon>
-      <img
-        v-if="station.favicon"
-        :src="station.favicon"
-        alt="Station icon"
-        class="cover"
-        width="44"
-        height="44" />
-      <Podcast v-else :size="44" />
+      <MediaCover
+        :src="station.favicon || null"
+        :icon="RadioTower"
+        :badge="showType ? RadioTower : null"
+        :badge-label="t('jukebox', 'Radio station')" />
     </template>
 
     <template #subname>
@@ -70,14 +67,15 @@
   import { t } from '@nextcloud/l10n'
   import PlaylistStar from '@icons/PlaylistStar.vue'
   import { useAddToPlaylist } from '@/composables/useAddToPlaylist'
-  import { defineComponent, computed, type PropType } from 'vue'
+  import { defineComponent, computed, markRaw, type PropType } from 'vue'
   import { type RadioStation } from '@/models/media'
   import playback, { radioStationToPlayable } from '@/composables/usePlayback'
 
   import NcListItem from '@nextcloud/vue/components/NcListItem'
   import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 
-  import Podcast from '@icons/Podcast.vue'
+  import RadioTower from '@icons/RadioTower.vue'
+  import MediaCover from '@/components/media/MediaCover.vue'
   import Play from '@icons/Play.vue'
   import SkipNext from '@icons/SkipNext.vue'
   import PlaylistPlus from '@icons/PlaylistPlus.vue'
@@ -87,6 +85,8 @@
   export default defineComponent({
     name: 'RadioStationListItem',
     props: {
+      /** Badge the cover with the kind of item, for lists that mix kinds */
+      showType: { type: Boolean, default: false },
       station: {
         type: Object as PropType<RadioStation>,
         required: true,
@@ -109,7 +109,7 @@
       MusicNote,
       NcListItem,
       NcActionButton,
-      Podcast,
+      MediaCover,
       Play,
       SkipNext,
       PlaylistPlus,
@@ -133,6 +133,7 @@
       const onAddToQueue = () => addToQueue(radioStationToPlayable(props.station))
 
       return {
+        RadioTower: markRaw(RadioTower),
         addToPlaylist: useAddToPlaylist().addToPlaylist,
 
         t,
@@ -148,11 +149,6 @@
 </script>
 
 <style scoped lang="scss">
-  .cover {
-    border-radius: 4px;
-    object-fit: cover;
-  }
-
   .now-playing {
     display: inline-flex;
     align-items: center;

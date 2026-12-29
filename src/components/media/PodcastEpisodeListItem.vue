@@ -7,14 +7,11 @@
     :bold="false">
     <template #icon>
       <span class="cover-wrap">
-        <img
-          v-if="episode.image"
-          :src="episode.image"
-          alt="Podcast cover"
-          class="cover"
-          width="44"
-          height="44" />
-        <Podcast v-else :size="44" />
+        <MediaCover
+          :src="episode.image || null"
+          :icon="Podcast"
+          :badge="showType ? Podcast : null"
+          :badge-label="t('jukebox', 'Podcast episode')" />
         <span
           v-if="progress !== null && !pending"
           class="progress"
@@ -131,7 +128,7 @@
 <script lang="ts">
   import PlaylistStar from '@icons/PlaylistStar.vue'
   import { useAddToPlaylist } from '@/composables/useAddToPlaylist'
-  import { defineComponent, computed, ref, type PropType } from 'vue'
+  import { defineComponent, computed, markRaw, ref, type PropType } from 'vue'
   import { t } from '@nextcloud/l10n'
   import { type PodcastEpisode } from '@/models/media'
   import playback, { podcastEpisodeToPlayable } from '@/composables/usePlayback'
@@ -148,6 +145,7 @@
   import DownloadOffOutline from '@icons/DownloadOffOutline.vue'
 
   import Podcast from '@icons/Podcast.vue'
+  import MediaCover from '@/components/media/MediaCover.vue'
   import Play from '@icons/Play.vue'
   import SkipNext from '@icons/SkipNext.vue'
   import PlaylistPlus from '@icons/PlaylistPlus.vue'
@@ -158,6 +156,8 @@
   export default defineComponent({
     name: 'PodcastEpisodeListItem',
     props: {
+      /** Badge the cover with the kind of item, for lists that mix kinds */
+      showType: { type: Boolean, default: false },
       episode: {
         type: Object as PropType<PodcastEpisode>,
         required: true,
@@ -186,7 +186,7 @@
       PlaylistStar,
       NcListItem,
       NcActionButton,
-      Podcast,
+      MediaCover,
       Play,
       SkipNext,
       PlaylistPlus,
@@ -254,6 +254,7 @@
         onPlayNext,
         onAddToQueue,
         mark,
+        Podcast: markRaw(Podcast),
         t,
       }
     },
@@ -261,11 +262,6 @@
 </script>
 
 <style scoped lang="scss">
-  .cover {
-    border-radius: 4px;
-    object-fit: cover;
-  }
-
   .cover-wrap {
     position: relative;
     display: flex;

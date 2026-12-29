@@ -478,6 +478,13 @@ class PlaylistController extends OCSController {
 		if ($type === 'video') {
 			$item['media']['thumbnail'] = $this->urlGenerator->linkToOCSRouteAbsolute('jukebox.playlistShare.art', ['id' => $playlistId, 'type' => $type, 'mediaId' => $mediaId]);
 		}
+		// The owner's covers are only theirs to fetch: these come through the share
+		if ($type === 'podcast' && ($item['media']['image'] ?? null) !== null) {
+			$item['media']['image'] = $this->urlGenerator->linkToOCSRouteAbsolute('jukebox.playlistShare.art', ['id' => $playlistId, 'type' => $type, 'mediaId' => $mediaId]);
+		}
+		if ($type === 'chapter' && ($item['media']['cover'] ?? null) !== null) {
+			$item['media']['cover'] = $this->urlGenerator->linkToOCSRouteAbsolute('jukebox.playlistShare.art', ['id' => $playlistId, 'type' => $type, 'mediaId' => $mediaId]);
+		}
 		return $item;
 	}
 

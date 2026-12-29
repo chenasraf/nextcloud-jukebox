@@ -22,6 +22,7 @@ use OCA\Jukebox\Db\Video;
 use OCA\Jukebox\Db\YouTubeVideo;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
+use OCP\IURLGenerator;
 
 /**
  * Turns playlist items into the media they name, the way the player plays them.
@@ -38,6 +39,7 @@ class PlaylistService {
 		private PlaylistItemMapper $items,
 		private BookChapterMapper $chapters,
 		private JukeboxEntityMapper $entities,
+		private IURLGenerator $urlGenerator,
 	) {
 	}
 
@@ -438,6 +440,8 @@ class PlaylistService {
 		$found = [];
 		foreach ($books as $bookId => $book) {
 			$files = [];
+			$cover = $book->getCover();
+			$hasCover = $cover !== null && $cover !== '';
 			$authorId = $book->getAuthorId();
 			$author = $authorId !== null ? ($authors[$authorId] ?? null)?->getName() : null;
 			foreach ($this->chapters->findByBookId($bookId) as $chapter) {
@@ -451,6 +455,7 @@ class PlaylistService {
 				$found[$id] = [
 					'id' => $id,
 					'bookId' => $bookId,
+					'cover' => $hasCover ? $this->urlGenerator->linkToOCSRouteAbsolute('jukebox.audiobook.cover', ['id' => $bookId]) : null,
 					'position' => $chapter->getPosition(),
 					'fileIndex' => $files[$path],
 					'title' => $title !== null && $title !== '' ? $title : 'Chapter ' . ($chapter->getPosition() + 1),
@@ -474,6 +479,20 @@ class PlaylistService {
 		$json = $media->jsonSerialize();
 		if ($type === 'track' && $media instanceof Track) {
 			$json['albumArt'] = $media->getAlbumArtUrl();
+		}
+		// What a playlist shows each entry with, as the media's own pages do
+		if ($type === 'video' && $media instanceof Video) {
+			// PostgreSQL hands a blob over as a stream
+			/** @var mixed $thumbnail */
+			$thumbnail = $media->getThumbnail();
+			if (is_resource($thumbnail)) {
+				$thumbnail = stream_get_contents($thumbnail);
+			}
+			$version = is_string($thumbnail) && $thumbnail !== '' ? substr(hash('xxh128', $thumbnail), 0, 12) : (string)$media->getMtime();
+			$json['thumbnail'] = $this->urlGenerator->linkToOCSRouteAbsolute('jukebox.video.poster', ['id' => $media->getId()]) . '?v=' . $version;
+		}
+		if ($type === 'podcast' && $media instanceof PodcastEpisode) {
+			$json['image'] = $this->urlGenerator->linkToOCSRouteAbsolute('jukebox.podcast.cover', ['id' => $media->getSubscriptionId()]);
 		}
 		// The full tag dump is never shown
 		unset($json['rawData']);

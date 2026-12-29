@@ -5490,7 +5490,7 @@
         "/ocs/v2.php/apps/jukebox/api/playlists/{id}/media/{type}/{mediaId}/art": {
             "get": {
                 "operationId": "playlist_share-art",
-                "summary": "The cover of a song or the poster of a video in a playlist you own or that's shared with you",
+                "summary": "The cover of a song, episode or audiobook chapter, or the poster of a video, in a playlist you own or that's shared with you",
                 "tags": [
                     "playlist_share"
                 ],
@@ -5516,7 +5516,7 @@
                     {
                         "name": "type",
                         "in": "path",
-                        "description": "track or video",
+                        "description": "track, video, podcast or chapter",
                         "required": true,
                         "schema": {
                             "type": "string"

@@ -5,14 +5,11 @@
     @click.prevent="onPlay"
     :bold="false">
     <template #icon>
-      <img
-        v-if="media.albumArt"
-        :src="media.albumArt"
-        alt="Cover"
-        class="cover"
-        width="44"
-        height="44" />
-      <Music v-else :size="44" />
+      <MediaCover
+        :src="media.albumArt || null"
+        :icon="Music"
+        :badge="showType ? Music : null"
+        :badge-label="t('jukebox', 'Song')" />
     </template>
 
     <template #subname>
@@ -73,7 +70,7 @@
   import { t } from '@nextcloud/l10n'
   import PlaylistStar from '@icons/PlaylistStar.vue'
   import { useAddToPlaylist } from '@/composables/useAddToPlaylist'
-  import { defineComponent, computed, type PropType } from 'vue'
+  import { defineComponent, computed, markRaw, type PropType } from 'vue'
   import { type Track } from '@/models/media'
   import playback, { trackToPlayable } from '@/composables/usePlayback'
 
@@ -81,6 +78,7 @@
   import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 
   import Music from '@icons/Music.vue'
+  import MediaCover from '@/components/media/MediaCover.vue'
   import Play from '@icons/Play.vue'
   import SkipNext from '@icons/SkipNext.vue'
   import PlaylistPlus from '@icons/PlaylistPlus.vue'
@@ -88,6 +86,8 @@
   export default defineComponent({
     name: 'TrackListItem',
     props: {
+      /** Badge the cover with the kind of item, for lists that mix kinds */
+      showType: { type: Boolean, default: false },
       media: {
         type: Object as PropType<Track>,
         required: true,
@@ -110,6 +110,7 @@
       },
     },
     components: {
+      MediaCover,
       NcActionLink,
       FolderOpenOutline,
       PlaylistStar,
@@ -131,6 +132,7 @@
       const onAddToQueue = () => addToQueue(trackToPlayable(props.media))
 
       return {
+        Music: markRaw(Music),
         addToPlaylist: useAddToPlaylist().addToPlaylist,
         filesUrl,
 
@@ -144,9 +146,3 @@
   })
 </script>
 
-<style scoped lang="scss">
-  .cover {
-    border-radius: 4px;
-    object-fit: cover;
-  }
-</style>

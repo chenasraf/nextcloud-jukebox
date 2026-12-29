@@ -13,6 +13,7 @@ use OCA\Jukebox\Db\PlaylistMapper;
 use OCA\Jukebox\Db\PlaylistShare;
 use OCA\Jukebox\Db\PlaylistShareMapper;
 use OCA\Jukebox\Db\PodcastEpisodeMapper;
+use OCA\Jukebox\Db\PodcastSubscriptionMapper;
 use OCA\Jukebox\Db\RadioStationMapper;
 use OCA\Jukebox\Db\Track;
 use OCA\Jukebox\Db\TrackMapper;
@@ -69,6 +70,7 @@ class PlaylistShareController extends OCSController {
 		private BookChapterMapper $chapters,
 		private VideoMapper $videos,
 		private PodcastEpisodeMapper $episodes,
+		private PodcastSubscriptionMapper $subscriptions,
 		private RadioStationMapper $stations,
 		private PodcastDownloader $downloader,
 		private IRootFolder $rootFolder,
@@ -248,11 +250,11 @@ class PlaylistShareController extends OCSController {
 	}
 
 	/**
-	 * The cover of a song or the poster of a video in a playlist you own or
-	 * that's shared with you
+	 * The cover of a song, episode or audiobook chapter, or the poster of a
+	 * video, in a playlist you own or that's shared with you
 	 *
 	 * @param int $id Playlist ID
-	 * @param string $type track or video
+	 * @param string $type track, video, podcast or chapter
 	 * @param string $mediaId The media's id
 	 * @return DataDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|FileDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
 	 *
@@ -267,6 +269,9 @@ class PlaylistShareController extends OCSController {
 		$owner = $this->ownerFor($id, $type, $mediaId);
 		if ($owner === null) {
 			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+		if ($type === 'podcast' || $type === 'chapter') {
+			return $this->coverResponse($owner, $type, $mediaId);
 		}
 		try {
 			$media = match ($type) {
@@ -302,6 +307,37 @@ class PlaylistShareController extends OCSController {
 			}
 			$response = new FileDisplayResponse($image, Http::STATUS_OK, ['Content-Type' => $image->getMimeType()]);
 		}
+		$response->cacheFor(24 * 3600, false, true);
+		return $response;
+	}
+
+	/**
+	 * An episode's podcast cover, or a chapter's book cover, as the owner keeps it
+	 *
+	 * @return DataDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|JSONResponse<Http::STATUS_NOT_FOUND, array{error: string}, array{}>
+	 */
+	private function coverResponse(string $owner, string $type, string $mediaId): DataDisplayResponse|JSONResponse {
+		try {
+			if ($type === 'podcast') {
+				$subscriptionId = $this->episodes->find($owner, (int)$mediaId)->getSubscriptionId();
+				/** @var mixed $art */
+				$art = $this->subscriptions->find($owner, $subscriptionId)->getImage();
+			} else {
+				[$bookId] = explode(':', $mediaId);
+				/** @var mixed $art */
+				$art = $this->books->find($owner, (int)$bookId)->getCover();
+			}
+		} catch (DoesNotExistException) {
+			$art = null;
+		}
+		// PostgreSQL hands a blob over as a stream
+		if (is_resource($art)) {
+			$art = stream_get_contents($art);
+		}
+		if (!is_string($art) || $art === '') {
+			return new JSONResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
+		}
+		$response = new DataDisplayResponse($art, Http::STATUS_OK, ['Content-Type' => Track::imageMime($art)]);
 		$response->cacheFor(24 * 3600, false, true);
 		return $response;
 	}

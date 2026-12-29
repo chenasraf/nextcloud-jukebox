@@ -38,7 +38,8 @@
               mediaType="track"
               @play="onPlay(index)"
               disable-play-next
-              disable-add-to-queue>
+              disable-add-to-queue
+              show-type>
               <template #actions-end>
                 <NcActionButton :disabled="index === 0" @click.stop="move(index, index - 1)">
                   <template #icon>
@@ -67,7 +68,8 @@
               :episode="media as unknown as PodcastEpisode"
               @play="onPlay(index)"
               disable-play-next
-              disable-add-to-queue>
+              disable-add-to-queue
+              show-type>
               <template #actions-end>
                 <NcActionButton :disabled="index === 0" @click.stop="move(index, index - 1)">
                   <template #icon>
@@ -96,7 +98,8 @@
               :station="media as unknown as RadioStation"
               @play="onPlay(index)"
               disable-play-next
-              disable-add-to-queue>
+              disable-add-to-queue
+              show-type>
               <template #actions-end>
                 <NcActionButton :disabled="index === 0" @click.stop="move(index, index - 1)">
                   <template #icon>
@@ -125,7 +128,8 @@
               :video="media as unknown as Video"
               @play="onPlay(index)"
               disable-play-next
-              disable-add-to-queue>
+              disable-add-to-queue
+              show-type>
               <template #actions-end>
                 <NcActionButton :disabled="index === 0" @click.stop="move(index, index - 1)">
                   <template #icon>
@@ -156,15 +160,11 @@
               :bold="false"
               @click.prevent="onPlay(index)">
               <template #icon>
-                <img
-                  v-if="media.thumbnail"
-                  :src="String(media.thumbnail)"
-                  alt=""
-                  loading="lazy"
-                  class="queue-thumbnail"
-                  width="44"
-                  height="44" />
-                <Youtube v-else :size="44" />
+                <MediaCover
+                  :src="media.thumbnail ? String(media.thumbnail) : null"
+                  :icon="icons.Youtube"
+                  :badge="icons.Youtube"
+                  :badge-label="t('jukebox', 'YouTube')" />
               </template>
               <template #subname>{{ media.channelName || '' }}</template>
               <template #actions>
@@ -196,7 +196,11 @@
               :bold="false"
               @click.prevent="onPlay(index)">
               <template #icon>
-                <BookOpenVariant :size="44" />
+                <MediaCover
+                  :src="audiobookCover(media)"
+                  :icon="icons.BookOpenVariant"
+                  :badge="icons.BookOpenVariant"
+                  :badge-label="t('jukebox', 'Audiobook')" />
               </template>
               <template #subname>{{ media.artist || '' }}</template>
               <template #actions>
@@ -233,7 +237,9 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, ref } from 'vue'
+  import { defineComponent, markRaw, ref } from 'vue'
+  import { axios } from '@/axios'
+  import MediaCover from '@/components/media/MediaCover.vue'
   import { n, t } from '@nextcloud/l10n'
   import NcButton from '@nextcloud/vue/components/NcButton'
   import PlaylistRemove from '@icons/PlaylistRemove.vue'
@@ -249,12 +255,13 @@
   import DragVertical from '@icons/DragVertical.vue'
   import BookOpenVariant from '@icons/BookOpenVariant.vue'
   import Youtube from '@icons/Youtube.vue'
-  import playback from '@/composables/usePlayback'
+  import playback, { type Playable } from '@/composables/usePlayback'
   import type { Track, PodcastEpisode, RadioStation, Video } from '@/models/media'
 
   export default defineComponent({
     name: 'QueuePanel',
     components: {
+      MediaCover,
       NcButton,
       PlaylistRemove,
       TrackListItem,
@@ -263,8 +270,6 @@
       VideoListItem,
       NcActionButton,
       NcListItem,
-      BookOpenVariant,
-      Youtube,
       Delete,
       ArrowUp,
       ArrowDown,
@@ -309,7 +314,16 @@
         move(from, gap > from ? gap - 1 : gap)
       }
 
+      const icons = markRaw({ Youtube, BookOpenVariant })
+      // A chapter from a shared playlist brings the share's address for its cover
+      const audiobookCover = (media: Playable) =>
+        typeof media.cover === 'string'
+          ? media.cover
+          : `${axios.defaults.baseURL}/audiobooks/${media.bookId}/cover`
+
       return {
+        icons,
+        audiobookCover,
         n,
         clearQueue: () => playback.clearQueue(),
         queue: playback.queue,
@@ -340,11 +354,6 @@
 
   .queue-count {
     color: var(--color-text-maxcontrast);
-  }
-
-  .queue-thumbnail {
-    object-fit: cover;
-    border-radius: var(--border-radius);
   }
 
   .queue-list ol,
