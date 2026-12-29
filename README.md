@@ -5,23 +5,83 @@ SPDX-License-Identifier: CC0-1.0
 
 # Jukebox
 
-**Jukebox** is a Nextcloud app for playing your music, podcasts, audiobooks, videos and internet
-radio in one place.
+**Jukebox** turns your Nextcloud into a media player for everything you listen to and watch: the
+music, audiobooks and videos in your files, the podcasts you follow, internet radio and YouTube. One
+player, one queue and one search for all of it, and it remembers where you stopped.
+
+![Podcasts, with the episodes to continue and the ones up next](screenshots/podcasts-v1.0.0.png)
+
+| ![A playlist of songs, episodes, a chapter and a station, with the queue](screenshots/playlist-v1.0.0.png) | ![An audiobook with a bookmark and its chapters](screenshots/audiobook-v1.0.0.png) |
+| :--------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------: |
+|           ![An album, with details about the song that's playing](screenshots/album-v1.0.0.png)            |         ![A podcast episode's show notes](screenshots/podcast-v1.0.0.png)          |
 
 ## Features
 
-- 🎵 Play the music in your Nextcloud files, browsing by track, album, artist or genre, with cover
-  art from the files' tags
-- 🎙️ Subscribe to podcasts and pick up the next episode of each show, newest first or from the start
-  as you choose per show. Subscriptions and listening progress from phone apps that use the
-  [gPodder Sync](https://apps.nextcloud.com/apps/gpoddersync) app come in on their own
-- 📚 Listen to the audiobooks in your files, .m4b or folders of audio files, jump between chapters,
-  and pick up where you left off
-- 🎬 Watch the videos in your Nextcloud files, MKV included
-- 📻 Find internet radio stations through [radio-browser.info](https://www.radio-browser.info/) and
-  keep your favorites
-- 🔄 Your library follows your files: new music, audiobooks and videos show up on their own, and
+### 🎵 Music
+
+- Browse the music in your files by track, album, artist or genre, with cover art from the files'
+  tags
+- Songs play gapless or crossfade into each other, at even loudness with ReplayGain, by album or by
+  song
+- Lyrics from the song's tags or an `.lrc` file next to it, following along line by line when
+  they're timed
+- Multi-disc albums play in disc and track order
+
+### 🎙️ Podcasts
+
+- Subscribe to any podcast feed, or bring your subscriptions over from another app as an OPML file
+- **Continue listening** and **Up next** rows keep the episodes you're in the middle of apart from
+  what comes next, in the order you choose per show: newest first, or from the start
+- Two-way sync with phone apps such as AntennaPod through the
+  [gPodder Sync](https://apps.nextcloud.com/apps/gpoddersync) app: subscriptions and listening
+  progress travel in both directions
+- A notification when a show puts out an episode
+- Full show notes and chapters, playback speed, skip back and ahead, and skipping intros
+- Download episodes to your files, by hand or as they come out
+- Favorite shows and sort them into groups of your own
+
+### 📚 Audiobooks
+
+- Listen to `.m4b` books or folders of audio files, with chapters, and series gathered together
+- Pick up every book where you left off
+- Bookmark places in a book, with notes
+- Playback speed and a sleep timer
+
+### 🎬 Videos
+
+- Watch the videos in your files, MKV included, with posters and subtitles from `.srt` and `.vtt`
+  files next to the video
+- Episodes of a show gather on its own page, by season
+- A **Continue watching** row picks up each video where you stopped
+- Add YouTube videos by link and follow channels to get their uploads, with no Google account or API
+  key
+
+### 📻 Internet radio
+
+- Find stations from around the world through [radio-browser.info](https://www.radio-browser.info/)
+  and keep your favorites, sorted into groups
+- See the song a station is playing
+- Stations reconnect by themselves when the stream drops
+
+### 📋 Playlists
+
+- Mix songs, podcast episodes, audiobook chapters, videos, YouTube videos and radio stations in one
+  playlist, and carry on from where you left it
+- Smart playlists fill themselves from rules: genre, artist, year, how recently something was added,
+  or only the episodes you haven't played
+- Share playlists with other people and groups on your Nextcloud
+- Import and download playlists as M3U files, or open them in other players over WebDAV
+
+### 🎛️ Player
+
+- One queue for everything: play next, add to the end, reorder by dragging. The queue and your place
+  in it are still there when you come back
+- A sidebar with the queue, lyrics and details about what's playing stays open while you browse
+- Keyboard shortcuts for playback, speed, volume and the sidebar panels
+- Search your whole library at once, from Jukebox or from Nextcloud's own search
+- Your library follows your files: music, audiobooks and videos you add show up on their own, and
   files you delete leave the library
+- Open any song, album, audiobook or video in Files
 
 ## Installation
 

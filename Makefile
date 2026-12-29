@@ -194,6 +194,7 @@ appstore:
 		--exclude="vendor-bin" \
 		--exclude="/.*" \
 		--exclude="/src" \
+		--exclude="/screenshots" \
 		$(CURDIR)/ $(app_intermediate_directory)
 	cd $(app_intermediate_directory) && \
 	tar czf $(appstore_package_name).tar.gz ../$(app_name)
