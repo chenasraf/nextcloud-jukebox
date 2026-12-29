@@ -10,6 +10,8 @@ namespace OCA\Jukebox\Service;
 use OCA\Jukebox\AppInfo\Application;
 use OCA\Jukebox\Db\Book;
 use OCA\Jukebox\Db\BookChapterMapper;
+use OCA\Jukebox\Db\BookListenedMapper;
+use OCA\Jukebox\Db\BookProgressMapper;
 use OCA\Jukebox\Db\JukeboxEntityMapper;
 use OCA\Jukebox\Db\Playlist;
 use OCA\Jukebox\Db\PlaylistItem;
@@ -38,6 +40,8 @@ class PlaylistService {
 		private NextEpisodePicker $picker,
 		private PlaylistItemMapper $items,
 		private BookChapterMapper $chapters,
+		private BookListenedMapper $listened,
+		private BookProgressMapper $progress,
 		private JukeboxEntityMapper $entities,
 		private IURLGenerator $urlGenerator,
 	) {
@@ -383,6 +387,8 @@ class PlaylistService {
 		[$table, $column, $entity] = $spec;
 		$numeric = $column === 'id';
 		$found = [];
+		/** @var array<string, PodcastEpisode> $episodes */
+		$episodes = [];
 		foreach (array_chunk($ids, 500) as $chunk) {
 			$qb = $this->db->getQueryBuilder();
 			$qb->select('*')
@@ -396,8 +402,22 @@ class PlaylistService {
 				$media = $entity::fromRow($row);
 				$key = (string)($numeric ? $row['id'] : $row['remote_uuid']);
 				$found[$key] = $this->json($type, $media);
+				if ($media instanceof PodcastEpisode) {
+					$episodes[$key] = $media;
+				}
 			}
 			$result->closeCursor();
+		}
+
+		// Played, worked out from listening history as on the podcast's own page
+		if ($episodes !== []) {
+			$plays = $this->plays->findLatestPlays($userId, array_values(array_map(fn (PodcastEpisode $e) => (string)$e->getGuid(), $episodes)));
+			foreach ($episodes as $key => $episode) {
+				$play = $plays[(string)$episode->getGuid()] ?? null;
+				$found[$key]['played'] = $play !== null && $this->picker->isFinished($episode, $play);
+				// How far in the listener got, in seconds
+				$found[$key]['elapsed'] = $play?->getPosition();
+			}
 		}
 		return $found;
 	}
@@ -440,6 +460,11 @@ class PlaylistService {
 		$found = [];
 		foreach ($books as $bookId => $book) {
 			$files = [];
+			$listened = array_flip($this->listened->positions($userId, $bookId));
+			// Where the listener is in the book, from its start; each chapter's start is counted the same way
+			$here = $this->progress->findForBook($userId, $bookId)?->getBookPositionMs();
+			$fileStart = [];
+			$total = 0;
 			$cover = $book->getCover();
 			$hasCover = $cover !== null && $cover !== '';
 			$authorId = $book->getAuthorId();
@@ -447,9 +472,13 @@ class PlaylistService {
 			foreach ($this->chapters->findByBookId($bookId) as $chapter) {
 				$path = $chapter->getPath();
 				$files[$path] ??= count($files);
+				$fileStart[$path] ??= $total;
+				$total += $chapter->getDurationMs();
 				if (!in_array($chapter->getPosition(), $wanted[$bookId], true)) {
 					continue;
 				}
+				$start = $fileStart[$path] + $chapter->getStartMs();
+				$inside = $here !== null && $here > $start && $here < $start + $chapter->getDurationMs();
 				$id = $bookId . ':' . $chapter->getPosition();
 				$title = $chapter->getTitle();
 				$found[$id] = [
@@ -465,6 +494,9 @@ class PlaylistService {
 					'duration' => (int)round($chapter->getDurationMs() / 1000),
 					'startAt' => $chapter->getStartMs() / 1000,
 					'endAt' => ($chapter->getStartMs() + $chapter->getDurationMs()) / 1000,
+					'played' => isset($listened[$chapter->getPosition()]),
+					// How far into this chapter the listener's place in the book is, in seconds
+					'elapsed' => $inside ? (int)round(($here - $start) / 1000) : null,
 				];
 			}
 		}

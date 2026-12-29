@@ -87,32 +87,74 @@
           layout="card">
           <ul class="entry-list">
             <NcListItem
+              :class="{ 'entry--played': entry.media.played === true }"
               :name="entryTitle(entry)"
               :bold="false"
               :active="isCurrent(entry)"
               @click.prevent="playFrom(index)">
               <template #icon>
                 <span class="entry-number">{{ index + 1 }}</span>
-                <MediaCover
-                  :src="coverFor(entry)"
-                  :icon="iconFor(entry)"
-                  :badge="iconFor(entry)"
-                  :badge-label="kindFor(entry)" />
+                <span class="cover-wrap">
+                  <MediaCover
+                    :src="coverFor(entry)"
+                    :icon="iconFor(entry)"
+                    :badge="iconFor(entry)"
+                    :badge-label="kindFor(entry)" />
+                  <span
+                    v-if="progressOf(entry) !== null"
+                    class="progress"
+                    role="progressbar"
+                    :aria-valuenow="Math.round(progressOf(entry)! * 100)"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    :aria-label="t('jukebox', 'Listened')">
+                    <span
+                      class="progress-fill"
+                      :style="{ width: `${progressOf(entry)! * 100}%` }" />
+                  </span>
+                </span>
               </template>
-              <template #subname>{{ entrySubtitle(entry) }}</template>
-              <template v-if="!playlist?.rules && !playlist?.shared" #actions>
-                <NcActionButton v-if="index > 0" @click.stop="move(index, -1)">
-                  <template #icon><ArrowUp :size="20" /></template>
-                  {{ t('jukebox', 'Move up') }}
-                </NcActionButton>
-                <NcActionButton v-if="index < entries.length - 1" @click.stop="move(index, 1)">
-                  <template #icon><ArrowDown :size="20" /></template>
-                  {{ t('jukebox', 'Move down') }}
-                </NcActionButton>
-                <NcActionButton close-after-click @click.stop="removeEntry(entry)">
-                  <template #icon><Delete :size="20" /></template>
-                  {{ t('jukebox', 'Remove from playlist') }}
-                </NcActionButton>
+              <template #subname>
+                <span v-if="entry.media.played === true" class="played-badge">
+                  <Check :size="14" />
+                  {{ t('jukebox', 'Played') }} ·
+                </span>
+                <template v-if="timeLeftOf(entry)">
+                  {{ t('jukebox', '{time} left', { time: timeLeftOf(entry) ?? '' }) }} ·
+                </template>
+                {{ entrySubtitle(entry) }}
+              </template>
+              <template v-if="editable || canMark(entry)" #actions>
+                <template v-if="canMark(entry)">
+                  <NcActionButton
+                    v-if="entry.media.played !== true"
+                    close-after-click
+                    @click.stop="markEntries([entry], true)">
+                    <template #icon><Check :size="20" /></template>
+                    {{ t('jukebox', 'Mark as played') }}
+                  </NcActionButton>
+                  <NcActionButton
+                    v-if="entry.media.played === true || entry.media.elapsed"
+                    close-after-click
+                    @click.stop="markEntries([entry], false)">
+                    <template #icon><Undo :size="20" /></template>
+                    {{ t('jukebox', 'Mark as unplayed') }}
+                  </NcActionButton>
+                </template>
+                <template v-if="editable">
+                  <NcActionButton v-if="index > 0" @click.stop="move(index, -1)">
+                    <template #icon><ArrowUp :size="20" /></template>
+                    {{ t('jukebox', 'Move up') }}
+                  </NcActionButton>
+                  <NcActionButton v-if="index < entries.length - 1" @click.stop="move(index, 1)">
+                    <template #icon><ArrowDown :size="20" /></template>
+                    {{ t('jukebox', 'Move down') }}
+                  </NcActionButton>
+                  <NcActionButton close-after-click @click.stop="removeEntry(entry)">
+                    <template #icon><Delete :size="20" /></template>
+                    {{ t('jukebox', 'Remove from playlist') }}
+                  </NcActionButton>
+                </template>
               </template>
             </NcListItem>
           </ul>
@@ -168,6 +210,8 @@
   import { applyMoves } from '@/utils/reorder'
   import DragVertical from '@icons/DragVertical.vue'
   import ShuffleVariant from '@icons/ShuffleVariant.vue'
+  import Check from '@icons/Check.vue'
+  import Undo from '@icons/Undo.vue'
   import type { PlaylistTarget } from '@/composables/useAddToPlaylist'
   import DeleteIcon from '@icons/Delete.vue'
   import { useRoute, useRouter } from 'vue-router'
@@ -226,6 +270,8 @@
   export default defineComponent({
     name: 'PlaylistView',
     components: {
+      Check,
+      Undo,
       ShuffleVariant,
       DragVertical,
       SelectableItem,
@@ -426,6 +472,40 @@
         }
         return null
       }
+      // Marks on your own progress, so not in someone else's playlist
+      const canMark = (entry: PlaylistEntry) => !playlist.value?.shared && toMark(entry) !== null
+      const [markPlayed, markUnplayed] = markActions(toMark)
+      // Shown as marked straight away: reloading would reshuffle a shuffled smart playlist
+      const markEntries = async (items: PlaylistEntry[], played: boolean) => {
+        try {
+          await (played ? markPlayed : markUnplayed)!.run(items)
+        } finally {
+          for (const entry of items) {
+            if (!toMark(entry)) continue
+            entry.media.played = played
+            entry.media.elapsed = null
+          }
+        }
+      }
+      const marks = [markPlayed!, markUnplayed!].map((action, i) => ({
+        ...action,
+        run: (items: PlaylistEntry[]) => markEntries(items, i === 0),
+      }))
+
+      // How far in a started, unfinished episode or chapter is
+      const progressOf = (entry: PlaylistEntry) => {
+        const { elapsed, duration, played } = entry.media
+        if (played === true || typeof elapsed !== 'number' || typeof duration !== 'number')
+          return null
+        return elapsed > 0 && duration > 0 ? Math.min(1, elapsed / duration) : null
+      }
+      const timeLeftOf = (entry: PlaylistEntry) => {
+        const { elapsed, duration } = entry.media
+        return progressOf(entry) !== null
+          ? formatDuration(Math.max(0, (duration as number) - (elapsed as number)))
+          : null
+      }
+
       registerSelection(
         selection,
         computed(() => [
@@ -433,9 +513,7 @@
             toPlayable(entry, entries.value.indexOf(entry)),
           ),
           playlistAction(toTarget),
-          ...(!playlist.value?.shared && selection.items.value.some((e) => toMark(e))
-            ? markActions(toMark)
-            : []),
+          ...(selection.items.value.some(canMark) ? marks : []),
           ...(editable.value
             ? moveActions(
                 (entry: PlaylistEntry) => entries.value.indexOf(entry),
@@ -556,6 +634,10 @@
       const m3uUrl = `${axios.defaults.baseURL}/playlists/${id}/m3u`
 
       return {
+        canMark,
+        markEntries,
+        progressOf,
+        timeLeftOf,
         selection,
         entryKey,
         editable,
@@ -677,6 +759,37 @@
     color: var(--color-text-maxcontrast);
     margin-inline-end: 0.5rem;
     font-variant-numeric: tabular-nums;
+  }
+
+  // Played and started entries look as they do on their podcast or book
+  .cover-wrap {
+    position: relative;
+    display: flex;
+  }
+
+  .progress {
+    position: absolute;
+    inset: auto 3px 3px;
+    height: 3px;
+    border-radius: 2px;
+    background-color: rgb(0 0 0 / 45%);
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    display: block;
+    height: 100%;
+    background-color: var(--color-primary-element);
+  }
+
+  .entry--played {
+    opacity: 0.6;
+  }
+
+  .played-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
   }
 
   .rules-summary {
