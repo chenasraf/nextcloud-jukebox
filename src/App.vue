@@ -258,6 +258,12 @@
         window.removeEventListener('beforeunload', handleBeforeUnload)
       })
 
+      // Play pressed on a local video put back from an earlier visit: it plays on its page
+      watch(playback.externalPlayRequests, () => {
+        const media = playback.currentMedia.value
+        if (media?.type === 'video') router.push(`/videos/${media.id}`)
+      })
+
       const sidebar = useSidebar()
       useKeyboardShortcuts()
       // The sidebar is about what's playing, so its header names it

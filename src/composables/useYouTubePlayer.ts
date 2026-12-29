@@ -276,6 +276,12 @@ watch(playback.currentMedia, (media) => {
   }
 })
 
+// Play pressed on a YouTube video put back from an earlier visit: its player loads now
+watch(playback.externalPlayRequests, () => {
+  const media = playback.currentMedia.value
+  if (media?.type === 'youtube') load(media)
+})
+
 export function useYouTubePlayer() {
   return {
     current: computed(() => current.value),

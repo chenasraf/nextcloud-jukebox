@@ -197,7 +197,11 @@
 
           // Add video to queue
           if (video.value) {
-            overwriteQueue([{ type: 'video', ...video.value }], 0)
+            // Opening the page of the video already in the queue keeps the queue
+            const current = currentMedia.value
+            if (current?.type !== 'video' || current.id !== video.value.id) {
+              overwriteQueue([{ type: 'video', ...video.value }], 0)
+            }
 
             // Wait for DOM to update before initializing video.js
             await nextTick()

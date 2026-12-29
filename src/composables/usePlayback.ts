@@ -1,6 +1,6 @@
 import { ref, computed, watch } from 'vue'
 import { axios } from '@/axios'
-import { showError } from '@nextcloud/dialogs'
+import { showError, showInfo } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import type { Track, PodcastEpisode, RadioStation } from '@/models/media'
 
@@ -550,7 +550,18 @@ function pause() {
   }
 }
 
+/**
+ * Bumped when Play is pressed on a video whose player isn't on the page, as
+ * after coming back to Jukebox: the YouTube player loads it, and a local video
+ * opens its page
+ */
+const externalPlayRequests = ref(0)
+
 function togglePlay() {
+  if (isExternal(currentMedia.value) && !externalPlayerController) {
+    externalPlayRequests.value++
+    return
+  }
   if (isExternal(currentMedia.value) && externalPlayerController) {
     if (externalPlayerController.paused()) {
       externalPlayerController.play().catch((err) => console.error('Toggle play failed:', err))
@@ -696,6 +707,7 @@ function onActive(type: string, handler: () => void) {
 }
 
 onActive('play', () => {
+  restorePending = false
   // console.log('[audio event] play', { resumePosition: resumePosition.value, currentTime: currentTime.value, awaitingSeekResume: awaitingSeekResume.value, currentMedia: currentMedia.value });
   isPlaying.value = true
   if (awaitingSeekResume.value) return
@@ -704,6 +716,7 @@ onActive('play', () => {
   saveAudiobookProgress(currentMedia.value)
 })
 onActive('pause', () => {
+  restorePending = false
   // console.log('[audio event] pause', { currentMedia: currentMedia.value });
   isPlaying.value = false
   trackAction(currentMedia.value!, 'pause')
@@ -802,6 +815,24 @@ onActive('canplay', () => {
   if (pausedByListener) return
   audio.play().catch((err) => {
     console.warn('Resume playback after seek failed:', err)
+    // The browser wants a click first, as when coming back to Jukebox. A
+    // station isn't left downloading meanwhile: Play reconnects it
+    if ((err as Error).name === 'NotAllowedError') {
+      pausedByListener = true
+      if (restorePending) {
+        const title = currentMedia.value?.title ?? currentMedia.value?.name
+        showInfo(
+          typeof title === 'string' && title
+            ? t('jukebox', 'Press Play to carry on with {title}', { title }, { escape: false })
+            : t('jukebox', 'Press Play to carry on where you left off'),
+        )
+      }
+      // Still meant to be playing: a later visit tries again, until Play or Pause is pressed
+      if (currentMedia.value?.type === 'radio') {
+        audio.removeAttribute('src')
+        audio.load()
+      }
+    }
   })
 })
 
@@ -907,6 +938,127 @@ watch(currentMedia, (media) => {
   }
 })
 
+/*
+ * The queue, the item playing and where in it, kept in this browser so leaving
+ * Jukebox for another app, reloading or closing the tab doesn't lose them.
+ */
+const SESSION_KEY = 'jukebox.session'
+const SESSION_SAVE_MS = 5_000
+/** Too long to be worth keeping, and shown again once the item's page loads */
+const BULKY = ['description', 'rawData', 'raw_data', 'lyrics', 'show_notes', 'chapters']
+const MAX_SAVED_ITEMS = 1000
+
+interface SavedSession {
+  queue: Playable[]
+  index: number
+  time: number
+  playing: boolean
+}
+
+let lastSessionSave = 0
+/** Set as the page goes away: the pause the browser may send then isn't the listener's */
+let leaving = false
+/** Restored something that was playing, and it hasn't started or been paused yet */
+let restorePending = false
+function saveSession() {
+  if (leaving) return
+  lastSessionSave = Date.now()
+  try {
+    if (!queue.value.length) {
+      localStorage.removeItem(SESSION_KEY)
+      return
+    }
+    // A huge queue keeps the stretch around what's playing
+    let start = 0
+    if (queue.value.length > MAX_SAVED_ITEMS) {
+      start = Math.max(
+        0,
+        Math.min(currentIndex.value - MAX_SAVED_ITEMS / 2, queue.value.length - MAX_SAVED_ITEMS),
+      )
+    }
+    const items = queue.value.slice(start, start + MAX_SAVED_ITEMS).map((item) => {
+      const slim: Playable = { ...item }
+      for (const key of BULKY) delete slim[key]
+      return slim
+    })
+    const session: SavedSession = {
+      queue: items,
+      index: currentIndex.value - start,
+      time: Math.floor(currentTime.value),
+      playing: isPlaying.value || restorePending,
+    }
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+  } catch (err) {
+    console.warn('Couldn’t save the queue:', err)
+  }
+}
+
+function readSession(): SavedSession | null {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null') as SavedSession | null
+    if (!parsed || !Array.isArray(parsed.queue) || !parsed.queue.length) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+/** Puts back what was playing, at the same place; plays again if it was playing and the browser lets it */
+async function restoreSession() {
+  const saved = readSession()
+  if (!saved) return
+  queue.value = saved.queue
+  currentIndex.value = Math.min(Math.max(0, saved.index), saved.queue.length - 1)
+  const media = currentMedia.value
+  if (!media) return
+  const time = Math.max(0, saved.time || 0)
+  duration.value = typeof media.duration === 'number' ? media.duration : 0
+  currentTime.value = media.type === 'radio' ? 0 : time
+
+  // Their own player picks the place up when Play is pressed
+  if (isExternal(media)) {
+    if (media.type === 'youtube') media.position = time
+    return
+  }
+  pausedByListener = !saved.playing
+  restorePending = saved.playing
+  // A paused station isn't worth downloading; Play reconnects it
+  if (media.type === 'radio' && !saved.playing) return
+
+  // A podcast's position is kept on the server too, which knows about other devices
+  let start = media.type === 'radio' ? 0 : time
+  if (media.type === 'podcast') {
+    try {
+      const response = await axios.get(`/podcasts/episodes/${media.id}/position`)
+      start = response.data.position || time
+    } catch {
+      // The local copy will do
+    }
+  }
+  if (currentMedia.value !== media) return
+  resumePosition.value = start
+  awaitingSeekResume.value = start > 0
+  currentTime.value = start
+  setLevel(audio, gainFor(media))
+  audio.src = getStreamUrl(media)
+  audio.load()
+}
+
+watch([() => queue.value.length, currentIndex, isPlaying], saveSession)
+watch(currentTime, () => {
+  if (Date.now() - lastSessionSave >= SESSION_SAVE_MS) saveSession()
+})
+window.addEventListener('pagehide', () => {
+  saveSession()
+  leaving = true
+})
+// Back from the browser's back/forward cache: the page is live again
+window.addEventListener('pageshow', () => (leaving = false))
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') saveSession()
+})
+void restoreSession()
+
 function usePlayback() {
   return {
     get audio() {
@@ -952,6 +1104,7 @@ function usePlayback() {
     unregisterExternalPlayer,
     updatePlayingState,
     reportExternalTime,
+    externalPlayRequests,
   }
 }
 
