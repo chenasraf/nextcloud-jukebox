@@ -1,4 +1,4 @@
-import { ref, computed, watch } from 'vue'
+import { ref, computed, reactive, watch } from 'vue'
 import { axios } from '@/axios'
 import { showError, showInfo } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
@@ -357,6 +357,22 @@ const playbackSettings: PlaybackSettings = {
 }
 let settingsLoaded: Promise<void> | null = null
 
+/** How far the skip buttons jump, in seconds, for each kind of spoken audio */
+export const SKIP_SECONDS = [5, 10, 15, 30, 45, 60] as const
+export type SkipSeconds = (typeof SKIP_SECONDS)[number]
+interface Skips {
+  back: SkipSeconds
+  forward: SkipSeconds
+}
+const skips = reactive<Record<'podcast' | 'audiobook', Skips>>({
+  podcast: { back: 15, forward: 30 },
+  audiobook: { back: 15, forward: 30 },
+})
+const asSkip = (value: unknown): SkipSeconds | null => {
+  const seconds = Number(value)
+  return (SKIP_SECONDS as readonly number[]).includes(seconds) ? (seconds as SkipSeconds) : null
+}
+
 /** Read the playback settings once per page, and again when the page comes back into view */
 function loadPlaybackSettings(force = false): Promise<void> {
   if (settingsLoaded && !force) return settingsLoaded
@@ -371,6 +387,10 @@ function loadPlaybackSettings(force = false): Promise<void> {
       if (seconds > 0) playbackSettings.crossfadeSeconds = seconds
       if (['album', 'track', 'off'].includes(data.replay_gain)) {
         playbackSettings.replayGain = data.replay_gain
+      }
+      for (const kind of ['podcast', 'audiobook'] as const) {
+        skips[kind].back = asSkip(data[`${kind}_skip_back`]) ?? skips[kind].back
+        skips[kind].forward = asSkip(data[`${kind}_skip_forward`]) ?? skips[kind].forward
       }
       players.forEach((el) => {
         if (el === audio && !fade) setLevel(el, gainFor(currentMedia.value))
@@ -1125,6 +1145,11 @@ function usePlayback() {
     updatePlayingState,
     reportExternalTime,
     externalPlayRequests,
+    /** The skip buttons' jumps for what's playing, or null when it has none */
+    skips: computed<Skips | null>(() => {
+      const type = currentMedia.value?.type
+      return type === 'podcast' || type === 'audiobook' ? skips[type] : null
+    }),
     /** Read the playback settings again, after they've been changed */
     reloadPlaybackSettings: () => loadPlaybackSettings(true),
   }

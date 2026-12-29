@@ -82,6 +82,18 @@
         :placeholder="t('jukebox', 'e.g. Podcasts')"
         :disabled="loading || !settings.download_podcast_episodes"
         @commit="save({ podcast_download_path: $event })" />
+      <div class="skip-choices">
+        <NcSelect
+          v-for="direction in skipDirections"
+          :key="direction.key"
+          :model-value="settings[`podcast_skip_${direction.key}`]"
+          :input-label="direction.label"
+          :options="skipOptions"
+          :reduce="(option: { value: string }) => option.value"
+          :clearable="false"
+          :disabled="loading"
+          @update:model-value="save({ [`podcast_skip_${direction.key}`]: $event })" />
+      </div>
     </NcAppSettingsSection>
 
     <NcAppSettingsSection id="jukebox-settings-audiobooks" :name="t('jukebox', 'Audiobooks')">
@@ -91,6 +103,18 @@
         :placeholder="t('jukebox', 'e.g. Audiobooks')"
         :disabled="loading"
         @commit="save({ audiobooks_folder_path: $event })" />
+      <div class="skip-choices">
+        <NcSelect
+          v-for="direction in skipDirections"
+          :key="direction.key"
+          :model-value="settings[`audiobook_skip_${direction.key}`]"
+          :input-label="direction.label"
+          :options="skipOptions"
+          :reduce="(option: { value: string }) => option.value"
+          :clearable="false"
+          :disabled="loading"
+          @update:model-value="save({ [`audiobook_skip_${direction.key}`]: $event })" />
+      </div>
     </NcAppSettingsSection>
 
     <NcAppSettingsSection id="jukebox-settings-videos" :name="t('jukebox', 'Videos')">
@@ -114,7 +138,7 @@
   import NcSelect from '@nextcloud/vue/components/NcSelect'
   import FolderField from '@/components/FolderField.vue'
   import { axios } from '@/axios'
-  import playback from '@/composables/usePlayback'
+  import playback, { SKIP_SECONDS } from '@/composables/usePlayback'
 
   interface Settings {
     music_folder_path: string
@@ -125,9 +149,21 @@
     music_transition: 'gapless' | 'crossfade'
     crossfade_seconds: string
     replay_gain: 'album' | 'track' | 'off'
+    podcast_skip_back: string
+    podcast_skip_forward: string
+    audiobook_skip_back: string
+    audiobook_skip_forward: string
   }
 
-  const PLAYBACK_KEYS: (keyof Settings)[] = ['music_transition', 'crossfade_seconds', 'replay_gain']
+  const PLAYBACK_KEYS: (keyof Settings)[] = [
+    'music_transition',
+    'crossfade_seconds',
+    'replay_gain',
+    'podcast_skip_back',
+    'podcast_skip_forward',
+    'audiobook_skip_back',
+    'audiobook_skip_forward',
+  ]
 
   /** The listener's Jukebox settings; each change is saved as it's made */
   export default defineComponent({
@@ -153,6 +189,10 @@
         music_transition: 'gapless',
         crossfade_seconds: '4',
         replay_gain: 'album',
+        podcast_skip_back: '15',
+        podcast_skip_forward: '30',
+        audiobook_skip_back: '15',
+        audiobook_skip_forward: '30',
       })
       const loading = ref(false)
 
@@ -169,6 +209,10 @@
           settings.music_transition = data.music_transition || 'gapless'
           settings.crossfade_seconds = data.crossfade_seconds || '4'
           settings.replay_gain = data.replay_gain || 'album'
+          settings.podcast_skip_back = data.podcast_skip_back || '15'
+          settings.podcast_skip_forward = data.podcast_skip_forward || '30'
+          settings.audiobook_skip_back = data.audiobook_skip_back || '15'
+          settings.audiobook_skip_forward = data.audiobook_skip_forward || '30'
         } catch (err) {
           console.error('Failed to load settings:', err)
           showError(t('jukebox', 'Couldn’t load your Jukebox settings'))
@@ -215,7 +259,26 @@
         { value: 'off' as const, label: t('jukebox', 'Off') },
       ]
 
-      return { settings, loading, save, crossfadeOptions, replayGainOptions, t }
+      // The player's skip buttons, for podcasts and audiobooks each
+      const skipOptions = SKIP_SECONDS.map((seconds) => ({
+        value: String(seconds),
+        label: n('jukebox', '%n second', '%n seconds', seconds),
+      }))
+      const skipDirections = [
+        { key: 'back' as const, label: t('jukebox', 'Skip back') },
+        { key: 'forward' as const, label: t('jukebox', 'Skip ahead') },
+      ]
+
+      return {
+        settings,
+        loading,
+        save,
+        crossfadeOptions,
+        replayGainOptions,
+        skipOptions,
+        skipDirections,
+        t,
+      }
     },
   })
 </script>
@@ -229,6 +292,18 @@
     legend {
       font-weight: bold;
       margin-bottom: 0.5rem;
+    }
+  }
+
+  .skip-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    margin-top: 1rem;
+
+    > * {
+      flex: 1 1 12rem;
+      max-width: 16rem;
     }
   }
 

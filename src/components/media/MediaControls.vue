@@ -5,13 +5,13 @@
 
       <div class="controls zone-transport">
         <NcButton
-          v-if="spoken"
+          v-if="skips"
           variant="tertiary"
           size="normal"
-          :aria-label="t('jukebox', 'Back 15 seconds')"
-          :title="t('jukebox', 'Back 15 seconds')"
-          @click="rawPlayback.seekBy(-15)">
-          <template #icon><Rewind15 :size="20" /></template>
+          :aria-label="n('jukebox', 'Back %n second', 'Back %n seconds', skips.back)"
+          :title="n('jukebox', 'Back %n second', 'Back %n seconds', skips.back)"
+          @click="rawPlayback.seekBy(-skips.back)">
+          <template #icon><component :is="REWIND[skips.back]" :size="20" /></template>
         </NcButton>
         <NcButton
           variant="tertiary"
@@ -49,13 +49,13 @@
           </template>
         </NcButton>
         <NcButton
-          v-if="spoken"
+          v-if="skips"
           variant="tertiary"
           size="normal"
-          :aria-label="t('jukebox', 'Ahead 30 seconds')"
-          :title="t('jukebox', 'Ahead 30 seconds')"
-          @click="rawPlayback.seekBy(30)">
-          <template #icon><FastForward30 :size="20" /></template>
+          :aria-label="n('jukebox', 'Ahead %n second', 'Ahead %n seconds', skips.forward)"
+          :title="n('jukebox', 'Ahead %n second', 'Ahead %n seconds', skips.forward)"
+          @click="rawPlayback.seekBy(skips.forward)">
+          <template #icon><component :is="FAST_FORWARD[skips.forward]" :size="20" /></template>
         </NcButton>
       </div>
 
@@ -187,7 +187,7 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
+  import { defineComponent, ref, computed, markRaw, onBeforeUnmount, onMounted, watch } from 'vue'
   import NcButton from '@nextcloud/vue/components/NcButton'
   import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
   import rawPlayback, { type Playable } from '@/composables/usePlayback'
@@ -209,8 +209,18 @@
   import NcActions from '@nextcloud/vue/components/NcActions'
   import NcActionCaption from '@nextcloud/vue/components/NcActionCaption'
   import NcActionRadio from '@nextcloud/vue/components/NcActionRadio'
+  import Rewind5 from '@icons/Rewind5.vue'
+  import Rewind10 from '@icons/Rewind10.vue'
   import Rewind15 from '@icons/Rewind15.vue'
+  import Rewind30 from '@icons/Rewind30.vue'
+  import Rewind45 from '@icons/Rewind45.vue'
+  import Rewind60 from '@icons/Rewind60.vue'
+  import FastForward5 from '@icons/FastForward5.vue'
+  import FastForward10 from '@icons/FastForward10.vue'
+  import FastForward15 from '@icons/FastForward15.vue'
   import FastForward30 from '@icons/FastForward30.vue'
+  import FastForward45 from '@icons/FastForward45.vue'
+  import FastForward60 from '@icons/FastForward60.vue'
   import TimerOutline from '@icons/TimerOutline.vue'
   import DotsHorizontal from '@icons/DotsHorizontal.vue'
   import NowPlaying from '@/components/media/NowPlaying.vue'
@@ -218,6 +228,24 @@
   import VolumeLow from '@icons/VolumeLow.vue'
   import VolumeOff from '@icons/VolumeOff.vue'
   import { n, t } from '@nextcloud/l10n'
+
+  /** The skip icons carry their number of seconds */
+  const REWIND = markRaw({
+    5: Rewind5,
+    10: Rewind10,
+    15: Rewind15,
+    30: Rewind30,
+    45: Rewind45,
+    60: Rewind60,
+  })
+  const FAST_FORWARD = markRaw({
+    5: FastForward5,
+    10: FastForward10,
+    15: FastForward15,
+    30: FastForward30,
+    45: FastForward45,
+    60: FastForward60,
+  })
 
   export default defineComponent({
     name: 'MediaControls',
@@ -238,8 +266,6 @@
       NcActions,
       NcActionCaption,
       NcActionRadio,
-      Rewind15,
-      FastForward30,
       TimerOutline,
       DotsHorizontal,
       VolumeMedium,
@@ -396,7 +422,13 @@
         else rawPlayback.toggleMute()
       }
 
+      const skips = computed(() => rawPlayback.skips.value)
+
       return {
+        skips,
+        REWIND,
+        FAST_FORWARD,
+        n,
         canPrev: rawPlayback.canPrev,
         canNext: rawPlayback.canNext,
         showFullscreen,
@@ -416,7 +448,6 @@
         sleepOptions,
         chooseSleep,
         sleepLabel,
-        n,
         sidebar,
         volume,
         isSilent,

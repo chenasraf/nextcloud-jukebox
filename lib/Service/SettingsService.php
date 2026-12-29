@@ -29,6 +29,10 @@ class SettingsService {
 		'music_transition',
 		'crossfade_seconds',
 		'replay_gain',
+		'podcast_skip_back',
+		'podcast_skip_forward',
+		'audiobook_skip_back',
+		'audiobook_skip_forward',
 	];
 
 	/**
@@ -44,6 +48,11 @@ class SettingsService {
 		'crossfade_seconds' => ['4', '2', '6', '8', '12'],
 		// Album gain keeps an album's own loud and quiet songs; it uses track gain where a song has no album gain
 		'replay_gain' => ['album', 'track', 'off'],
+		// Seconds the player's skip buttons jump, back and ahead, for each kind of spoken audio
+		'podcast_skip_back' => ['15', '5', '10', '30', '45', '60'],
+		'podcast_skip_forward' => ['30', '5', '10', '15', '45', '60'],
+		'audiobook_skip_back' => ['15', '5', '10', '30', '45', '60'],
+		'audiobook_skip_forward' => ['30', '5', '10', '15', '45', '60'],
 	];
 
 	public function __construct(
