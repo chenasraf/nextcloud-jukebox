@@ -195,8 +195,13 @@
         stations.value.unshift(station)
       }
 
+      // The favorites row and the station list each hold their own copy of a
+      // station: the star changes on both
       const setFavorite = async (station: RadioStation, favorited: boolean) => {
         station.favorited = favorited
+        for (const copy of stations.value) {
+          if (copy.remoteUuid === station.remoteUuid) copy.favorited = favorited
+        }
         if (favorited) {
           favorites.value.unshift(station)
         } else {

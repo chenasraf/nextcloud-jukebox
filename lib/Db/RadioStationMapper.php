@@ -46,7 +46,7 @@ class RadioStationMapper extends QBMapper {
 	/**
 	 * Every user's stations that have no picture yet
 	 *
-	 * @return list<RadioStation>
+	 * @return array<RadioStation>
 	 */
 	public function findWithoutFavicon(): array {
 		$qb = $this->db->getQueryBuilder();
