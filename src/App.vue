@@ -5,8 +5,8 @@
         <NcAppNavigationSearch v-model="searchValue" :label="t('jukebox', 'Search…')" />
       </template>
       <template #list>
-        <template v-for="section in sections" :key="section.caption">
-          <NcAppNavigationCaption :name="section.caption" />
+        <template v-for="section in sections" :key="section.caption || 'top'">
+          <NcAppNavigationCaption v-if="section.caption" :name="section.caption" />
           <NcAppNavigationItem
             v-for="item in section.items"
             :key="item.path"
@@ -121,6 +121,7 @@
   import Youtube from '@icons/Youtube.vue'
   import Tag from '@icons/Tag.vue'
   import PlaylistMusic from '@icons/PlaylistMusic.vue'
+  import PlaylistPlay from '@icons/PlaylistPlay.vue'
   import RadioTower from '@icons/RadioTower.vue'
 
   import playback from '@/composables/usePlayback'
@@ -210,6 +211,11 @@
         icon: markRaw(icon),
       })
       const sections = [
+        // Playlists hold any kind of media, so they sit above the sections for each kind
+        {
+          caption: '',
+          items: [item(t('jukebox', 'Playlists'), '/playlists', PlaylistPlay)],
+        },
         {
           caption: t('jukebox', 'Music'),
           items: [
@@ -217,7 +223,6 @@
             item(t('jukebox', 'Albums'), '/albums', Album),
             item(t('jukebox', 'Artists'), '/artists', AccountMusic),
             item(t('jukebox', 'Genres'), '/genres', Tag),
-            item(t('jukebox', 'Playlists'), '/playlists', PlaylistMusic),
           ],
         },
         {

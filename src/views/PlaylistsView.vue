@@ -41,7 +41,7 @@
         :to="`/playlists/${playlist.id}`">
         <template #icon>
           <AutoFix v-if="playlist.rules" :size="32" />
-          <PlaylistMusic v-else :size="32" />
+          <PlaylistPlay v-else :size="32" />
         </template>
         <template #subname>
           {{
@@ -86,10 +86,10 @@
       :description="
         t(
           'jukebox',
-          'Make one here, or use “Add to playlist…” on any song, episode, video or station.',
+          'Make one here, or use “Add to playlist…” on any song, episode, video, station or audiobook chapter.',
         )
       ">
-      <template #icon><PlaylistMusic /></template>
+      <template #icon><PlaylistPlay /></template>
     </NcEmptyContent>
   </Page>
 </template>
@@ -105,7 +105,7 @@
   import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
   import NcListItem from '@nextcloud/vue/components/NcListItem'
   import NcTextField from '@nextcloud/vue/components/NcTextField'
-  import PlaylistMusic from '@icons/PlaylistMusic.vue'
+  import PlaylistPlay from '@icons/PlaylistPlay.vue'
   import AccountMultiple from '@icons/AccountMultiple.vue'
   import Plus from '@icons/Plus.vue'
   import { axios } from '@/axios'
@@ -126,7 +126,7 @@
       NcEmptyContent,
       NcListItem,
       NcTextField,
-      PlaylistMusic,
+      PlaylistPlay,
       Plus,
       AccountMultiple,
     },
