@@ -48,6 +48,10 @@
       </div>
 
       <NcActions class="card-actions" @click.stop>
+        <NcActionRouter v-if="episode.subscription_id" :to="`/podcasts/${episode.subscription_id}`">
+          <template #icon><Podcast :size="20" /></template>
+          {{ t('jukebox', 'Open podcast') }}
+        </NcActionRouter>
         <NcActionButton :disabled="pending" close-after-click @click.stop="mark(false)">
           <template #icon><Check :size="20" /></template>
           {{ t('jukebox', 'Mark as played') }}
@@ -66,6 +70,7 @@
   import { t } from '@nextcloud/l10n'
   import NcActionButton from '@nextcloud/vue/components/NcActionButton'
   import NcActions from '@nextcloud/vue/components/NcActions'
+  import NcActionRouter from '@nextcloud/vue/components/NcActionRouter'
   import NcButton from '@nextcloud/vue/components/NcButton'
   import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
   import { usePendingEpisodes } from '@/composables/usePendingEpisodes'
@@ -101,6 +106,7 @@
       Podcast,
       NcActionButton,
       NcActions,
+      NcActionRouter,
       NcButton,
     },
     setup(props, { emit }) {
