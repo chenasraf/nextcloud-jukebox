@@ -9,6 +9,8 @@ import ArrowCollapseUp from '@icons/ArrowCollapseUp.vue'
 import ArrowCollapseDown from '@icons/ArrowCollapseDown.vue'
 import ArrowUp from '@icons/ArrowUp.vue'
 import ArrowDown from '@icons/ArrowDown.vue'
+import Check from '@icons/Check.vue'
+import Undo from '@icons/Undo.vue'
 import { groupMoves, type MoveDirection } from '@/utils/reorder'
 import playback, { type Playable } from '@/composables/usePlayback'
 import { useAddToPlaylist, type PlaylistTarget } from '@/composables/useAddToPlaylist'
@@ -173,5 +175,40 @@ export function moveActions<T>(
     make('up', t('jukebox', 'Move up'), ArrowUp),
     make('down', t('jukebox', 'Move down'), ArrowDown),
     make('bottom', t('jukebox', 'Move to bottom'), ArrowCollapseDown),
+  ]
+}
+
+/** Something that keeps whether it was played: a podcast episode or an audiobook chapter */
+export type MarkTarget =
+  | { kind: 'episode'; id: number | string }
+  | { kind: 'chapter'; bookId: number | string; position: number }
+
+/**
+ * Mark as played and Mark as unplayed for the episodes and chapters among the
+ * selected items; anything else selected, such as songs, is left as it is
+ *
+ * @param toMark What each item marks, or null for one that keeps no played state
+ */
+export function markActions<T>(toMark: (item: T) => MarkTarget | null): SelectionAction<T>[] {
+  const mark = (played: boolean) => async (items: T[]) => {
+    const targets = items.map(toMark).filter((m): m is MarkTarget => m !== null)
+    await forEachItem(
+      targets.filter((m) => m.kind === 'episode'),
+      (target) => axios.post(`/podcasts/episodes/${target.id}/played`, { played, upToHere: false }),
+    )
+    // One at a time, in book order: marking one can move your place in its book
+    const chapters = targets
+      .filter((m): m is Extract<MarkTarget, { kind: 'chapter' }> => m.kind === 'chapter')
+      .sort((a, b) => String(a.bookId).localeCompare(String(b.bookId)) || a.position - b.position)
+    for (const chapter of chapters) {
+      await axios.post(`/audiobooks/${chapter.bookId}/chapters/${chapter.position}/listened`, {
+        listened: played,
+        upToHere: false,
+      })
+    }
+  }
+  return [
+    { id: 'played', label: t('jukebox', 'Mark as played'), icon: markRaw(Check), run: mark(true) },
+    { id: 'unplayed', label: t('jukebox', 'Mark as unplayed'), icon: markRaw(Undo), run: mark(false) },
   ]
 }

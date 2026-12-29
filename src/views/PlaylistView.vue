@@ -153,7 +153,14 @@
   import { computed, defineComponent, markRaw, ref, type Component } from 'vue'
   import SelectableItem from '@/components/SelectableItem.vue'
   import { registerSelection, useSelection } from '@/composables/useSelection'
-  import { forEachItem, moveActions, playlistAction, queueActions } from '@/utils/selectionActions'
+  import {
+    forEachItem,
+    markActions,
+    moveActions,
+    playlistAction,
+    queueActions,
+    type MarkTarget,
+  } from '@/utils/selectionActions'
   import { applyMoves } from '@/utils/reorder'
   import DragVertical from '@icons/DragVertical.vue'
   import type { PlaylistTarget } from '@/composables/useAddToPlaylist'
@@ -399,6 +406,18 @@
         // A station goes in by its Radio Browser UUID
         id: entry.type === 'radio' ? String(entry.media.remoteUuid) : entry.media.id,
       })
+      // Episodes and chapters keep whether they were played
+      const toMark = (entry: PlaylistEntry): MarkTarget | null => {
+        if (entry.type === 'podcast') return { kind: 'episode', id: entry.media.id }
+        if (entry.type === 'chapter' && typeof entry.media.position === 'number') {
+          return {
+            kind: 'chapter',
+            bookId: String(entry.media.bookId),
+            position: entry.media.position,
+          }
+        }
+        return null
+      }
       registerSelection(
         selection,
         computed(() => [
@@ -406,6 +425,9 @@
             toPlayable(entry, entries.value.indexOf(entry)),
           ),
           playlistAction(toTarget),
+          ...(!playlist.value?.shared && selection.items.value.some((e) => toMark(e))
+            ? markActions(toMark)
+            : []),
           ...(editable.value
             ? moveActions(
                 (entry: PlaylistEntry) => entries.value.indexOf(entry),

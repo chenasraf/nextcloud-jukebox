@@ -31,10 +31,7 @@
             @dragend="endDrag">
             <DragVertical :size="20" />
           </span>
-          <SelectableItem
-            class="queue-item"
-            :selection="selection"
-            :item-key="rowKey(media)">
+          <SelectableItem class="queue-item" :selection="selection" :item-key="rowKey(media)">
             <ul class="queue-item-list">
               <TrackListItem
                 v-if="media.type == 'track'"
@@ -245,7 +242,12 @@
   import { computed, defineComponent, markRaw, ref } from 'vue'
   import SelectableItem from '@/components/SelectableItem.vue'
   import { registerSelection, useSelection, type SelectionAction } from '@/composables/useSelection'
-  import { moveActions, playlistAction } from '@/utils/selectionActions'
+  import {
+    markActions,
+    moveActions,
+    playlistAction,
+    type MarkTarget,
+  } from '@/utils/selectionActions'
   import type { PlaylistTarget } from '@/composables/useAddToPlaylist'
   import PlaylistRemoveIcon from '@icons/PlaylistRemove.vue'
   import { axios } from '@/axios'
@@ -372,10 +374,21 @@
             return null
         }
       }
+      // Episodes and chapters keep whether they were played; one from a playlist
+      // shared with you is the owner's to mark
+      const toMark = ({ media }: Row): MarkTarget | null => {
+        if (media.shared) return null
+        if (media.type === 'podcast') return { kind: 'episode', id: media.id }
+        if (media.type === 'audiobook' && typeof media.position === 'number') {
+          return { kind: 'chapter', bookId: String(media.bookId), position: media.position }
+        }
+        return null
+      }
       registerSelection(
         selection,
         computed((): SelectionAction<Row>[] => [
           playlistAction(toTarget),
+          ...(selection.items.value.some((row) => toMark(row)) ? markActions(toMark) : []),
           // The player keeps track of what's playing as rows move
           ...moveActions(
             (row: Row) => row.index,
