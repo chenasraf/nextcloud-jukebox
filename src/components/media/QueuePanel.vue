@@ -1,5 +1,12 @@
 <template>
   <div class="queue-panel">
+    <div v-if="queue.length > 0" class="queue-header">
+      <span class="queue-count">{{ n('jukebox', '%n item', '%n items', queue.length) }}</span>
+      <NcButton variant="tertiary" @click="clearQueue">
+        <template #icon><PlaylistRemove :size="20" /></template>
+        {{ t('jukebox', 'Clear queue') }}
+      </NcButton>
+    </div>
     <div v-if="queue.length > 0" class="queue-list">
       <ol>
         <!-- The same item can be queued twice, so its place is part of the key -->
@@ -227,7 +234,9 @@
 
 <script lang="ts">
   import { defineComponent, ref } from 'vue'
-  import { t } from '@nextcloud/l10n'
+  import { n, t } from '@nextcloud/l10n'
+  import NcButton from '@nextcloud/vue/components/NcButton'
+  import PlaylistRemove from '@icons/PlaylistRemove.vue'
   import TrackListItem from '@/components/media/TrackListItem.vue'
   import PodcastEpisodeListItem from '@/components/media/PodcastEpisodeListItem.vue'
   import RadioStationListItem from '@/components/media/RadioStationListItem.vue'
@@ -246,6 +255,8 @@
   export default defineComponent({
     name: 'QueuePanel',
     components: {
+      NcButton,
+      PlaylistRemove,
       TrackListItem,
       PodcastEpisodeListItem,
       RadioStationListItem,
@@ -299,6 +310,8 @@
       }
 
       return {
+        n,
+        clearQueue: () => playback.clearQueue(),
         queue: playback.queue,
         currentIndex: playback.currentIndex,
         onPlay,
@@ -317,6 +330,18 @@
 </script>
 
 <style scoped lang="scss">
+  .queue-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0 0.25rem 0.25rem 0.5rem;
+  }
+
+  .queue-count {
+    color: var(--color-text-maxcontrast);
+  }
+
   .queue-thumbnail {
     object-fit: cover;
     border-radius: var(--border-radius);

@@ -643,10 +643,16 @@ function moveInQueue(from: number, to: number) {
 function clearQueue() {
   finishFade()
   releaseStandby()
+  stopReconnecting()
+  // A video stops too; its player follows the queue for YouTube, and is told for video.js
+  if (isExternal(currentMedia.value)) externalPlayerController?.pause()
   queue.value = []
   currentIndex.value = -1
   audio.pause()
   audio.src = ''
+  isPlaying.value = false
+  currentTime.value = 0
+  duration.value = 0
 }
 
 function overwriteQueue(newQueue: Playable[], startIndex = 0) {
