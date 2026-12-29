@@ -101,7 +101,7 @@ class RadioSourcesService {
 						if ($existing === null && is_string($favicon) && filter_var($favicon, FILTER_VALIDATE_URL) !== false) {
 							// Nextcloud's HTTP client refuses addresses on the local network
 							try {
-								$station->setFavicon(ResponseBody::text($client->get($favicon)));
+								$station->setFavicon(StationArtwork::dataUrl(ResponseBody::text($client->get($favicon), 512_000)));
 							} catch (\Throwable $e) {
 								$this->logger->debug('Failed to fetch favicon for station: ' . $uuid, ['exception' => $e]);
 							}

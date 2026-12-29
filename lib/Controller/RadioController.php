@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace OCA\Jukebox\Controller;
 
+use OCA\Jukebox\Cron\FetchStationArtworkJob;
 use OCA\Jukebox\Db\RadioStation;
 use OCA\Jukebox\Db\RadioStationMapper;
 use OCA\Jukebox\Http\RemoteMedia;
@@ -19,6 +20,7 @@ use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\StreamResponse;
 use OCP\AppFramework\OCSController;
+use OCP\BackgroundJob\IJobList;
 use OCP\Http\Client\IClientService;
 use OCP\IRequest;
 use OCP\IUserSession;
@@ -38,6 +40,7 @@ class RadioController extends OCSController {
 		private IClientService $httpClientService,
 		private LoggerInterface $logger,
 		private RadioNowPlaying $nowPlaying,
+		private IJobList $jobList,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -206,6 +209,8 @@ class RadioController extends OCSController {
 			$stationEntity->setRawData(json_encode($station, JSON_THROW_ON_ERROR));
 
 			$this->stationMapper->insert($stationEntity);
+			// Finding its picture can take a while: it's looked up in the background
+			$this->jobList->add(FetchStationArtworkJob::class, ['userId' => $user->getUID(), 'uuid' => $remoteUuid]);
 
 			return new JSONResponse(['station' => $stationEntity->jsonSerialize()]);
 		} catch (\Throwable $e) {

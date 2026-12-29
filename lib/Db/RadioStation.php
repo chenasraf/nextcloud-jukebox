@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace OCA\Jukebox\Db;
 
 use JsonSerializable;
+use OCA\Jukebox\Service\StationArtwork;
 use OCP\AppFramework\Db\Entity;
 
 /**
@@ -114,6 +115,24 @@ class RadioStation extends Entity implements JsonSerializable {
 	}
 
 	/**
+	 * The station's picture as an address an image can load: stored as a data
+	 * URL, or as the image's bytes by imports that predate that
+	 */
+	public function getPictureUrl(): ?string {
+		/** @var mixed $favicon */
+		$favicon = $this->favicon;
+		// PostgreSQL hands a blob over as a stream, which reads only once
+		if (is_resource($favicon)) {
+			$favicon = stream_get_contents($favicon);
+			$this->favicon = is_string($favicon) ? $favicon : null;
+		}
+		if (!is_string($favicon) || $favicon === '') {
+			return null;
+		}
+		return str_starts_with($favicon, 'data:') ? $favicon : StationArtwork::dataUrl($favicon);
+	}
+
+	/**
 	 * @return array<string, mixed>
 	 */
 	#[\Override]
@@ -124,7 +143,7 @@ class RadioStation extends Entity implements JsonSerializable {
 			'name' => $this->name,
 			'streamUrl' => $this->streamUrl,
 			'homepage' => $this->homepage,
-			'favicon' => $this->favicon,
+			'favicon' => $this->getPictureUrl(),
 			'country' => $this->country,
 			'state' => $this->state,
 			'language' => $this->language,
