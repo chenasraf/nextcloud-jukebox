@@ -110,71 +110,71 @@
 
 <style scoped lang="scss">
   .album-list-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 1rem;
-  border-bottom: 1px solid var(--color-border);
-  padding: 1rem;
-}
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    border-bottom: 1px solid var(--color-border);
+    padding: 1rem;
+  }
 
-.track-list-wrapper {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-}
-
-.track-list {
-  ul {
-    padding: 0;
-    margin: 0;
-    list-style: none;
+  .track-list-wrapper {
+    flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    justify-content: flex-start;
   }
-}
 
-.track {
-  a {
-    display: block;
-    padding: 0.25rem 0.5rem;
-    border-radius: var(--border-radius-element);
-    text-decoration: none;
-    color: inherit;
-    transition: background 0.15s;
-
-    &:hover {
-      background-color: var(--color-background-hover);
+  .track-list {
+    ul {
+      padding: 0;
+      margin: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
   }
 
-  &.active a {
-    background-color: var(--color-primary-element);
-  }
-}
+  .track {
+    a {
+      display: block;
+      padding: 0.25rem 0.5rem;
+      border-radius: var(--border-radius-element);
+      text-decoration: none;
+      color: inherit;
+      transition: background 0.15s;
 
-.collapse-toggle {
-  margin-top: -2.5rem;
-  text-align: right;
-  z-index: 1;
-  transition: margin-top 0.2s ease;
+      &:hover {
+        background-color: var(--color-background-hover);
+      }
+    }
 
-  &.expanded {
-    margin-top: 0.5rem;
-  }
-
-  .button {
-    background: none;
-    border: none;
-    color: var(--color-primary);
-    cursor: pointer;
-    font-weight: bold;
-    padding: 0.25rem 0.5rem;
-
-    &:hover {
-      text-decoration: underline;
+    &.active a {
+      background-color: var(--color-primary-element);
     }
   }
-}
+
+  .collapse-toggle {
+    margin-top: -2.5rem;
+    text-align: right;
+    z-index: 1;
+    transition: margin-top 0.2s ease;
+
+    &.expanded {
+      margin-top: 0.5rem;
+    }
+
+    .button {
+      background: none;
+      border: none;
+      color: var(--color-primary);
+      cursor: pointer;
+      font-weight: bold;
+      padding: 0.25rem 0.5rem;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+  }
 </style>

@@ -241,7 +241,6 @@
         // Without line-clamp support, cap at two lines of whatever line-height the theme sets
         max-height: 2lh;
       }
-
     }
 
     // Over the cover's corners: the star stays when it's on, the rest shows on hover

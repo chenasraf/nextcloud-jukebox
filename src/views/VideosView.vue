@@ -134,9 +134,7 @@
       )
 
       // Everything the page lists, in its order, for Play all and Shuffle all
-      const playAll = computed(() =>
-        videos.value.map((v): Playable => ({ type: 'video', ...v })),
-      )
+      const playAll = computed(() => videos.value.map((v): Playable => ({ type: 'video', ...v })))
 
       return {
         playAll,

@@ -68,7 +68,7 @@
 
 <style scoped lang="scss">
   .cover {
-  border-radius: 4px;
-  object-fit: cover;
-}
+    border-radius: 4px;
+    object-fit: cover;
+  }
 </style>

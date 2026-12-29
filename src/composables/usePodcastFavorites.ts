@@ -46,7 +46,14 @@ export async function setPodcastNotify(sub: PodcastSubscription, notify: boolean
   } catch (err) {
     console.error('Failed to change podcast notifications:', err)
     apply(sub, { notify_new_episodes: !notify })
-    showError(t('jukebox', 'Couldn’t change the notifications for {title}', { title: nameOf(sub) }, { escape: false }))
+    showError(
+      t(
+        'jukebox',
+        'Couldn’t change the notifications for {title}',
+        { title: nameOf(sub) },
+        { escape: false },
+      ),
+    )
   }
 }
 

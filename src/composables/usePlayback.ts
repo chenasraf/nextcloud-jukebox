@@ -599,7 +599,8 @@ const upcomingIndex = computed<number | null>(() => {
 // Each item that starts counts as played this round; Previous retraces the order
 watch(currentMedia, (media) => {
   if (!shuffle.value || !media) return
-  if (!shufflePlayed.value.has(media)) shufflePlayed.value = new Set([...shufflePlayed.value, media])
+  if (!shufflePlayed.value.has(media))
+    shufflePlayed.value = new Set([...shufflePlayed.value, media])
   if (!goingBack) shuffleHistory.push(media)
   goingBack = false
   planNext()

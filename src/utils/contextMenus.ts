@@ -85,7 +85,9 @@ export function installContextMenus(root: HTMLElement = document.body) {
     }
     // List rows draw their menu button only while hovered or focused, which a
     // long press on a touch screen isn't: focus the row, then look again
-    const row = item.matches('.list-item__wrapper') ? item.querySelector<HTMLElement>('.list-item') : null
+    const row = item.matches('.list-item__wrapper')
+      ? item.querySelector<HTMLElement>('.list-item')
+      : null
     if (row) {
       event.preventDefault()
       row.focus()

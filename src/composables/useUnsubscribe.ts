@@ -49,7 +49,12 @@ export async function unsubscribe(sub: PodcastSubscription): Promise<boolean> {
 export async function unsubscribeMany(subs: PodcastSubscription[]): Promise<PodcastSubscription[]> {
   if (subs.length === 1) return (await unsubscribe(subs[0]!)) ? subs : []
   const confirmed = await showConfirmation({
-    name: n('jukebox', 'Unsubscribe from %n podcast?', 'Unsubscribe from %n podcasts?', subs.length),
+    name: n(
+      'jukebox',
+      'Unsubscribe from %n podcast?',
+      'Unsubscribe from %n podcasts?',
+      subs.length,
+    ),
     text: t(
       'jukebox',
       'New episodes stop arriving. Your listening progress is kept if you subscribe again.',

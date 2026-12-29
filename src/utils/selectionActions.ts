@@ -52,7 +52,9 @@ export function queueActions<T>(toPlayable: (item: T) => Playable | null): Selec
 }
 
 /** Add to playlist… for selected items, asking which playlist */
-export function playlistAction<T>(toTarget: (item: T) => PlaylistTarget | null): SelectionAction<T> {
+export function playlistAction<T>(
+  toTarget: (item: T) => PlaylistTarget | null,
+): SelectionAction<T> {
   return {
     id: 'add-to-playlist',
     label: t('jukebox', 'Add to playlist…'),
@@ -209,6 +211,11 @@ export function markActions<T>(toMark: (item: T) => MarkTarget | null): Selectio
   }
   return [
     { id: 'played', label: t('jukebox', 'Mark as played'), icon: markRaw(Check), run: mark(true) },
-    { id: 'unplayed', label: t('jukebox', 'Mark as unplayed'), icon: markRaw(Undo), run: mark(false) },
+    {
+      id: 'unplayed',
+      label: t('jukebox', 'Mark as unplayed'),
+      icon: markRaw(Undo),
+      run: mark(false),
+    },
   ]
 }
