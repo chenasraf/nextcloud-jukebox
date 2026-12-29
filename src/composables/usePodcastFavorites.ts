@@ -5,7 +5,7 @@ import { axios } from '@/axios'
 import { usePodcastCache } from '@/composables/usePodcastCache'
 import type { PodcastSubscription } from '@/models/media'
 
-type Change = Partial<Pick<PodcastSubscription, 'favorited' | 'groups'>>
+type Change = Partial<Pick<PodcastSubscription, 'favorited' | 'groups' | 'notify_new_episodes'>>
 
 /**
  * Writes the change onto every loaded copy of the podcast: the Podcasts page
@@ -35,6 +35,18 @@ export async function setPodcastFavorite(sub: PodcastSubscription, favorited: bo
         ? t('jukebox', 'Couldn’t add {title} to your favorites', { title }, { escape: false })
         : t('jukebox', 'Couldn’t remove {title} from your favorites', { title }, { escape: false }),
     )
+  }
+}
+
+/** Turns new-episode notifications on or off for a podcast; they're opt-in */
+export async function setPodcastNotify(sub: PodcastSubscription, notify: boolean) {
+  apply(sub, { notify_new_episodes: notify })
+  try {
+    await axios.put(`/podcasts/subscriptions/${sub.id}`, { notifyNewEpisodes: notify })
+  } catch (err) {
+    console.error('Failed to change podcast notifications:', err)
+    apply(sub, { notify_new_episodes: !notify })
+    showError(t('jukebox', 'Couldn’t change the notifications for {title}', { title: nameOf(sub) }, { escape: false }))
   }
 }
 

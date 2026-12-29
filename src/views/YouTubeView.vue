@@ -69,6 +69,11 @@
               <template #icon><OpenInNew :size="20" /></template>
               {{ t('jukebox', 'Open on YouTube') }}
             </NcActionLink>
+            <NcActionCheckbox
+              :model-value="channel.notifyNewVideos"
+              @update:model-value="setNotify(channel, $event)">
+              {{ t('jukebox', 'Notify about new videos') }}
+            </NcActionCheckbox>
             <NcActionButton close-after-click @click="unfollow(channel)">
               <template #icon><Delete :size="20" /></template>
               {{ t('jukebox', 'Unfollow') }}
@@ -121,6 +126,7 @@
   import NcActions from '@nextcloud/vue/components/NcActions'
   import NcActionButton from '@nextcloud/vue/components/NcActionButton'
   import NcActionLink from '@nextcloud/vue/components/NcActionLink'
+  import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
   import Plus from '@icons/Plus.vue'
   import Refresh from '@icons/Refresh.vue'
   import Youtube from '@icons/Youtube.vue'
@@ -155,6 +161,7 @@
       NcActions,
       NcActionButton,
       NcActionLink,
+      NcActionCheckbox,
       Plus,
       Refresh,
       Youtube,
@@ -251,6 +258,18 @@
         }
       }
 
+      // Notifications about a channel's new videos are opt-in
+      const setNotify = async (channel: YouTubeChannel, notify: boolean) => {
+        channel.notifyNewVideos = notify
+        try {
+          await axios.put(`/youtube/channels/${channel.id}`, { notifyNewVideos: notify })
+        } catch (err) {
+          console.error('Failed to change channel notifications:', err)
+          channel.notifyNewVideos = !notify
+          showError(t('jukebox', 'Couldn’t change the notifications for this channel'))
+        }
+      }
+
       const unfollow = async (channel: YouTubeChannel) => {
         try {
           await axios.delete(`/youtube/channels/${channel.id}`)
@@ -316,6 +335,7 @@
         refreshing,
         refresh,
         unfollow,
+        setNotify,
         remove,
         selectedChannel,
         selectedTitle,

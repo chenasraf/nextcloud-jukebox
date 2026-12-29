@@ -27,6 +27,17 @@
               <StarOutline v-else :size="20" />
             </template>
           </NcButton>
+          <NcButton
+            variant="tertiary"
+            :aria-label="notifyLabel"
+            :title="notifyLabel"
+            :aria-pressed="podcast.notify_new_episodes"
+            @click="setPodcastNotify(podcast, !podcast.notify_new_episodes)">
+            <template #icon>
+              <Bell v-if="podcast.notify_new_episodes" :size="20" />
+              <BellOutline v-else :size="20" />
+            </template>
+          </NcButton>
         </div>
         <p v-if="podcast.author">By {{ podcast.author }}</p>
         <p v-if="podcast.description" class="description">{{ htmlToText(podcast.description) }}</p>
@@ -218,8 +229,11 @@
   import {
     podcastGroupsSaver,
     setPodcastFavorite,
+    setPodcastNotify,
     usePodcastGroups,
   } from '@/composables/usePodcastFavorites'
+  import Bell from '@icons/Bell.vue'
+  import BellOutline from '@icons/BellOutline.vue'
   import { n, t } from '@nextcloud/l10n'
   import { showError } from '@nextcloud/dialogs'
   import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
@@ -256,6 +270,8 @@
       Delete,
       Star,
       StarOutline,
+      Bell,
+      BellOutline,
       TagMultipleOutline,
       GroupsDialog,
       LoadingPlaceholder,
@@ -444,6 +460,11 @@
 
       const editingGroups = ref(false)
       const allGroups = usePodcastGroups()
+      const notifyLabel = computed(() =>
+        podcast.value?.notify_new_episodes
+          ? t('jukebox', 'Stop notifying about new episodes')
+          : t('jukebox', 'Notify me about new episodes'),
+      )
       const favoriteLabel = computed(() =>
         podcast.value?.favorited
           ? t('jukebox', 'Remove from favorites')
@@ -454,6 +475,8 @@
         editingGroups,
         allGroups,
         favoriteLabel,
+        notifyLabel,
+        setPodcastNotify,
         podcastGroupsSaver,
         setPodcastFavorite,
         unsubscribeHere,

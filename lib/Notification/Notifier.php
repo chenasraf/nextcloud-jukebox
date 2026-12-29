@@ -9,6 +9,7 @@ namespace OCA\Jukebox\Notification;
 
 use OCA\Jukebox\AppInfo\Application;
 use OCA\Jukebox\Service\PodcastNotifications;
+use OCA\Jukebox\Service\YouTubeNotifications;
 use OCP\IURLGenerator;
 use OCP\L10N\IFactory;
 use OCP\Notification\INotification;
@@ -49,10 +50,37 @@ class Notifier implements INotifier {
 
 	#[\Override]
 	public function prepare(INotification $notification, string $languageCode): INotification {
-		if ($notification->getApp() !== Application::APP_ID
-			|| $notification->getSubject() !== PodcastNotifications::SUBJECT_NEW_EPISODES) {
+		if ($notification->getApp() !== Application::APP_ID) {
 			throw self::unknown();
 		}
+		return match ($notification->getSubject()) {
+			PodcastNotifications::SUBJECT_NEW_EPISODES => $this->newEpisodes($notification, $languageCode),
+			YouTubeNotifications::SUBJECT_NEW_VIDEOS => $this->newVideos($notification, $languageCode),
+			default => throw self::unknown(),
+		};
+	}
+
+	private function newVideos(INotification $notification, string $languageCode): INotification {
+		$l = $this->l10nFactory->get(Application::APP_ID, $languageCode);
+		$params = $notification->getSubjectParameters();
+		$channel = (string)($params['channel'] ?? '');
+		$video = (string)($params['video'] ?? '');
+		$count = (int)($params['count'] ?? 1);
+
+		$notification->setParsedSubject($count === 1
+			? $l->t('New video from %1$s', [$channel])
+			: $l->n('%n new video from %1$s', '%n new videos from %1$s', $count, [$channel]));
+		$notification->setParsedMessage($count === 1
+			? $video
+			: $l->t('Newest: %1$s', [$video]));
+		// Opens the newest video
+		$notification->setLink($this->urlGenerator->linkToRouteAbsolute('jukebox.page.index')
+			. 'youtube/' . (int)($params['videoId'] ?? 0));
+		$notification->setIcon($this->urlGenerator->getAbsoluteURL($this->urlGenerator->imagePath(Application::APP_ID, 'app-dark.svg')));
+		return $notification;
+	}
+
+	private function newEpisodes(INotification $notification, string $languageCode): INotification {
 		$l = $this->l10nFactory->get(Application::APP_ID, $languageCode);
 		$params = $notification->getSubjectParameters();
 		$podcast = (string)($params['podcast'] ?? '');

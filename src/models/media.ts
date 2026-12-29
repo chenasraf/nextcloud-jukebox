@@ -271,4 +271,6 @@ export interface YouTubeChannel {
   lastChecked: number | null
   /** Why its feed couldn't be read last time; null after a good read */
   lastError: string | null
+  /** A notification comes when it publishes; opt-in */
+  notifyNewVideos: boolean
 }

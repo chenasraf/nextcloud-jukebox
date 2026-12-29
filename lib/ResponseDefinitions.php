@@ -123,6 +123,7 @@ namespace OCA\Jukebox;
  *   added: int,
  *   lastChecked: ?int,
  *   lastError: ?string,
+ *   notifyNewVideos: bool,
  * }
  */
 class ResponseDefinitions {

@@ -27,6 +27,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setLastChecked(?int $lastChecked)
  * @method string|null getLastError()
  * @method void setLastError(?string $lastError)
+ * @method bool getNotifyNewVideos()
+ * @method void setNotifyNewVideos(bool $notify)
  */
 class YouTubeChannel extends Entity implements JsonSerializable {
 	protected string $userId = '';
@@ -38,14 +40,17 @@ class YouTubeChannel extends Entity implements JsonSerializable {
 	protected ?int $lastChecked = null;
 	/** Why the last read failed; null after one that worked */
 	protected ?string $lastError = null;
+	/** Tell the listener when the channel publishes; opt-in */
+	protected bool $notifyNewVideos = false;
 
 	public function __construct() {
 		$this->addType('added', 'integer');
 		$this->addType('lastChecked', 'integer');
+		$this->addType('notifyNewVideos', 'boolean');
 	}
 
 	/**
-	 * @return array{id: int, channelId: string, title: ?string, thumbnail: ?string, url: string, added: int, lastChecked: ?int, lastError: ?string}
+	 * @return array{id: int, channelId: string, title: ?string, thumbnail: ?string, url: string, added: int, lastChecked: ?int, lastError: ?string, notifyNewVideos: bool}
 	 */
 	#[\Override]
 	public function jsonSerialize(): array {
@@ -58,6 +63,7 @@ class YouTubeChannel extends Entity implements JsonSerializable {
 			'added' => $this->added,
 			'lastChecked' => $this->lastChecked,
 			'lastError' => $this->lastError,
+			'notifyNewVideos' => $this->notifyNewVideos,
 		];
 	}
 }

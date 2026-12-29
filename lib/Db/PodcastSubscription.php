@@ -81,8 +81,8 @@ class PodcastSubscription extends Entity implements JsonSerializable {
 	protected int $keepLatest = 0;
 	/** Seconds into an episode it starts at, the first time it plays */
 	protected int $skipIntro = 0;
-	/** Tell the listener when new episodes come out */
-	protected bool $notifyNewEpisodes = true;
+	/** Tell the listener when new episodes come out; opt-in */
+	protected bool $notifyNewEpisodes = false;
 	protected bool $favorited = false;
 	/** The listener's own groups for the podcast, as a JSON list */
 	protected ?string $userGroups = null;

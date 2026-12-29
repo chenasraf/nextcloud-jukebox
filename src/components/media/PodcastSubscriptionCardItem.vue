@@ -53,6 +53,11 @@
         </template>
         {{ favoriteLabel }}
       </NcActionButton>
+      <NcActionCheckbox
+        :model-value="subscription.notify_new_episodes"
+        @update:model-value="setPodcastNotify(subscription, $event)">
+        {{ t('jukebox', 'Notify about new episodes') }}
+      </NcActionCheckbox>
       <NcActionButton close-after-click @click="$emit('edit-groups', subscription)">
         <template #icon><TagMultipleOutline :size="20" /></template>
         {{ t('jukebox', 'Groups…') }}
@@ -75,7 +80,8 @@
   import Star from '@icons/Star.vue'
   import StarOutline from '@icons/StarOutline.vue'
   import TagMultipleOutline from '@icons/TagMultipleOutline.vue'
-  import { setPodcastFavorite } from '@/composables/usePodcastFavorites'
+  import { setPodcastFavorite, setPodcastNotify } from '@/composables/usePodcastFavorites'
+  import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
   import AlertCircleOutline from '@icons/AlertCircleOutline.vue'
   import Podcast from '@icons/Podcast.vue'
   import Delete from '@icons/Delete.vue'
@@ -98,6 +104,7 @@
     components: {
       NcActions,
       NcActionButton,
+      NcActionCheckbox,
       Star,
       StarOutline,
       TagMultipleOutline,
@@ -134,7 +141,17 @@
       const toggleFavorite = () =>
         setPodcastFavorite(props.subscription, !props.subscription.favorited)
 
-      return { t, onClick, remove, htmlToText, title, fetching, favoriteLabel, toggleFavorite }
+      return {
+        t,
+        onClick,
+        remove,
+        htmlToText,
+        title,
+        fetching,
+        favoriteLabel,
+        toggleFavorite,
+        setPodcastNotify,
+      }
     },
   })
 </script>

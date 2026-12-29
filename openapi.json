@@ -453,7 +453,8 @@
                     "url",
                     "added",
                     "lastChecked",
-                    "lastError"
+                    "lastError",
+                    "notifyNewVideos"
                 ],
                 "properties": {
                     "id": {
@@ -486,6 +487,9 @@
                     "lastError": {
                         "type": "string",
                         "nullable": true
+                    },
+                    "notifyNewVideos": {
+                        "type": "boolean"
                     }
                 }
             },
@@ -11262,10 +11266,10 @@
                 }
             }
         },
-        "/ocs/v2.php/apps/jukebox/api/youtube/channels/refresh": {
-            "post": {
-                "operationId": "you_tube-refresh-channels",
-                "summary": "Check the user's channels for new videos now",
+        "/ocs/v2.php/apps/jukebox/api/youtube/channels/{id}": {
+            "put": {
+                "operationId": "you_tube-update-channel",
+                "summary": "Change a followed channel's settings",
                 "tags": [
                     "you_tube"
                 ],
@@ -11277,7 +11281,35 @@
                         "basic_auth": []
                     }
                 ],
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "notifyNewVideos": {
+                                        "type": "boolean",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Send a notification when the channel publishes"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
                 "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "The channel's id in Jukebox",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
                     {
                         "name": "OCS-APIRequest",
                         "in": "header",
@@ -11291,20 +11323,11 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Checked; added is how many videos came in",
+                        "description": "Saved; the channel as it is now",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "required": [
-                                        "added"
-                                    ],
-                                    "properties": {
-                                        "added": {
-                                            "type": "integer",
-                                            "format": "int64"
-                                        }
-                                    }
+                                    "$ref": "#/components/schemas/YouTubeChannel"
                                 }
                             }
                         }
@@ -11351,11 +11374,27 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "description": "No such channel",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
-            }
-        },
-        "/ocs/v2.php/apps/jukebox/api/youtube/channels/{id}": {
+            },
             "delete": {
                 "operationId": "you_tube-unfollow",
                 "summary": "Stop following a YouTube channel",
@@ -11461,6 +11500,99 @@
                                             "type": "string"
                                         }
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/jukebox/api/youtube/channels/refresh": {
+            "post": {
+                "operationId": "you_tube-refresh-channels",
+                "summary": "Check the user's channels for new videos now",
+                "tags": [
+                    "you_tube"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Checked; added is how many videos came in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "added"
+                                    ],
+                                    "properties": {
+                                        "added": {
+                                            "type": "integer",
+                                            "format": "int64"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not signed in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "message"
+                                            ],
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {}
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
                                 }
                             }
                         }

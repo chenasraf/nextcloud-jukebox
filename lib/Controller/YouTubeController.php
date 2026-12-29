@@ -15,6 +15,7 @@ use OCA\Jukebox\Db\YouTubeVideoMapper;
 use OCA\Jukebox\Service\YouTube;
 use OCA\Jukebox\Service\YouTubeChannels;
 use OCA\Jukebox\Service\YouTubeException;
+use OCA\Jukebox\Service\YouTubeNotifications;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
@@ -42,6 +43,7 @@ class YouTubeController extends OCSController {
 		private PlaylistItemMapper $playlistItems,
 		private YouTubeChannelMapper $channelMapper,
 		private YouTubeChannels $channels,
+		private YouTubeNotifications $notifications,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -107,8 +109,44 @@ class YouTubeController extends OCSController {
 		if (!$user) {
 			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
 		}
-		$channels = array_map(fn (YouTubeChannel $c) => $c->jsonSerialize(), $this->channelMapper->findAll($user->getUID()));
-		return new JSONResponse(['channels' => $channels]);
+		$found = $this->channelMapper->findAll($user->getUID());
+		// The listener is looking at YouTube: its new-video notifications are seen
+		foreach ($found as $channel) {
+			if ($channel->getNotifyNewVideos()) {
+				$this->notifications->dismiss($user->getUID(), $channel->getId());
+			}
+		}
+		return new JSONResponse(['channels' => array_map(fn (YouTubeChannel $c) => $c->jsonSerialize(), $found)]);
+	}
+
+	/**
+	 * Change a followed channel's settings
+	 *
+	 * @param int $id The channel's id in Jukebox
+	 * @param bool|null $notifyNewVideos Send a notification when the channel publishes
+	 * @return JSONResponse<Http::STATUS_OK, JukeboxYouTubeChannel, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: Saved; the channel as it is now
+	 * 401: Not signed in
+	 * 404: No such channel
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'PUT', url: '/api/youtube/channels/{id}', requirements: ['id' => '\d+'])]
+	public function updateChannel(int $id, ?bool $notifyNewVideos = null): JSONResponse {
+		$user = $this->userSession->getUser();
+		if (!$user) {
+			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			$channel = $this->channelMapper->find($user->getUID(), $id);
+		} catch (DoesNotExistException) {
+			return new JSONResponse(['message' => 'Channel not found'], Http::STATUS_NOT_FOUND);
+		}
+		if ($notifyNewVideos !== null) {
+			$channel->setNotifyNewVideos($notifyNewVideos);
+			$this->channelMapper->update($channel);
+		}
+		return new JSONResponse($channel->jsonSerialize());
 	}
 
 	/**

@@ -39,6 +39,7 @@ class YouTubeChannels {
 		private YouTubeVideoMapper $videos,
 		private IL10N $l,
 		private LoggerInterface $logger,
+		private YouTubeNotifications $notifications,
 	) {
 	}
 
@@ -130,6 +131,8 @@ class YouTubeChannels {
 	 * @return int How many came in
 	 */
 	public function refresh(YouTubeChannel $channel): int {
+		// The first read brings in the channel's recent videos, which aren't news
+		$firstRead = $channel->getLastChecked() === null;
 		$channel->setLastChecked(time());
 		try {
 			$feed = $this->readFeed($channel->getChannelId());
@@ -143,7 +146,11 @@ class YouTubeChannels {
 			$channel->setTitle(self::text($feed['title'], 255));
 		}
 		$this->channels->update($channel);
-		return $this->store($channel, $feed['videos']);
+		$added = $this->store($channel, $feed['videos']);
+		if (!$firstRead) {
+			$this->notifications->newVideos($channel, $added);
+		}
+		return count($added);
 	}
 
 	/**
@@ -163,17 +170,19 @@ class YouTubeChannels {
 	 * Stops following; the channel's videos go, except those in a playlist
 	 */
 	public function unfollow(YouTubeChannel $channel): void {
+		$this->notifications->dismiss($channel->getUserId(), $channel->getId());
 		$this->videos->releaseChannel($channel->getId());
 		$this->channels->delete($channel);
 	}
 
 	/**
 	 * @param list<array{videoId: string, title: ?string, published: ?int}> $entries
+	 * @return list<YouTubeVideo> The videos that weren't there before
 	 */
-	private function store(YouTubeChannel $channel, array $entries): int {
+	private function store(YouTubeChannel $channel, array $entries): array {
 		$userId = $channel->getUserId();
 		$have = $this->videos->existing($userId, array_column($entries, 'videoId'));
-		$added = 0;
+		$added = [];
 		$now = time();
 		foreach ($entries as $entry) {
 			if (isset($have[$entry['videoId']])) {
@@ -189,8 +198,7 @@ class YouTubeChannels {
 			$video->setChannelSubId($channel->getId());
 			$video->setPublished($entry['published']);
 			$video->setAdded($now);
-			$this->videos->insert($video);
-			$added++;
+			$added[] = $this->videos->insert($video);
 		}
 		return $added;
 	}
