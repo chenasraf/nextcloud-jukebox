@@ -13,6 +13,7 @@ use OCA\Jukebox\Db\BookBookmarkMapper;
 use OCA\Jukebox\Db\BookChapterMapper;
 use OCA\Jukebox\Db\BookListenedMapper;
 use OCA\Jukebox\Db\BookMapper;
+use OCA\Jukebox\Db\BookProgress;
 use OCA\Jukebox\Db\BookProgressMapper;
 use OCA\Jukebox\Db\JukeboxEntity;
 use OCA\Jukebox\Db\JukeboxEntityMapper;
@@ -79,7 +80,7 @@ class AudiobookController extends OCSController {
 		$people = $this->entitiesFor($books);
 		$progress = $this->progress->findForBooks($user->getUID(), array_map(fn (Book $book) => $book->getId(), $books));
 		return new JSONResponse(['books' => array_map(
-			fn (Book $book) => $this->summary($book, $people, ($progress[$book->getId()] ?? null)?->getBookPositionMs()),
+			fn (Book $book) => $this->summary($book, $people, $progress[$book->getId()] ?? null),
 			$books,
 		)]);
 	}
@@ -116,7 +117,7 @@ class AudiobookController extends OCSController {
 		$progress = $this->progress->findForBook($user->getUID(), $book->getId());
 
 		return new JSONResponse([
-			'book' => $this->summary($book, $this->entitiesFor([$book]), $progress?->getBookPositionMs()),
+			'book' => $this->summary($book, $this->entitiesFor([$book]), $progress),
 			'files' => array_map(fn (string $path, int $index) => ['index' => $index, 'name' => basename($path)], array_keys($files), array_values($files)),
 			'chapters' => $chapters,
 			'progress' => $progress === null ? null : [
@@ -555,8 +556,9 @@ class AudiobookController extends OCSController {
 	 * @param array<int, JukeboxEntity> $people
 	 * @return JukeboxBookSummary
 	 */
-	private function summary(Book $book, array $people, ?int $progressMs = null): array {
+	private function summary(Book $book, array $people, ?BookProgress $progress = null): array {
 		$name = fn (?int $id): ?string => $id === null ? null : ($people[$id] ?? null)?->getName();
+		$added = $book->getAdded();
 		return [
 			'id' => $book->getId(),
 			'title' => $book->getTitle(),
@@ -566,7 +568,10 @@ class AudiobookController extends OCSController {
 			'seriesIndex' => $book->getSeriesIndex(),
 			'duration' => $book->getDuration(),
 			'hasCover' => $book->getCover() !== null && $book->getCover() !== '',
-			'progressMs' => $progressMs,
+			'progressMs' => $progress?->getBookPositionMs(),
+			// When the place in the book was last saved, from any device
+			'progressUpdated' => $progress?->getUpdated(),
+			'added' => $added > 0 ? $added : null,
 			'folderPath' => $book->getFolderPath(),
 		];
 	}

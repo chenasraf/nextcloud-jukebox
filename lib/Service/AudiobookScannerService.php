@@ -19,6 +19,7 @@ use OCA\Jukebox\Service\Audiobook\AudiobookGrouper;
 use OCA\Jukebox\Service\Audiobook\BookDraft;
 use OCA\Jukebox\Service\Audiobook\Mp4Chapters;
 use OCA\Jukebox\Service\Audiobook\ScannedAudioFile;
+use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
@@ -49,6 +50,7 @@ class AudiobookScannerService {
 		private JukeboxEntityMapper $entities,
 		private AudiobookGrouper $grouper,
 		private Mp4Chapters $mp4Chapters,
+		private ITimeFactory $time,
 	) {
 	}
 
@@ -254,6 +256,9 @@ class AudiobookScannerService {
 		$book->setDuration($draft->duration);
 		$book->setMtime($draft->mtime);
 		$book->setCover($cover);
+		if ($existing === null) {
+			$book->setAdded($this->time->getTime());
+		}
 
 		$book = $existing === null ? $this->books->insert($book) : $this->books->update($book);
 

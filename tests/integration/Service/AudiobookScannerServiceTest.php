@@ -13,6 +13,7 @@ use OCA\Jukebox\Service\Audiobook\AudiobookGrouper;
 use OCA\Jukebox\Service\Audiobook\Mp4Chapters;
 use OCA\Jukebox\Service\AudiobookScannerService;
 use OCA\Jukebox\Service\SettingsService;
+use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
@@ -60,6 +61,7 @@ class AudiobookScannerServiceTest extends TestCase {
 			Server::get(JukeboxEntityMapper::class),
 			new AudiobookGrouper(),
 			new Mp4Chapters(),
+			Server::get(ITimeFactory::class),
 		);
 		$this->deleteBooks();
 	}

@@ -32,6 +32,8 @@
                     "duration",
                     "hasCover",
                     "progressMs",
+                    "progressUpdated",
+                    "added",
                     "folderPath"
                 ],
                 "properties": {
@@ -66,6 +68,16 @@
                         "type": "boolean"
                     },
                     "progressMs": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
+                    },
+                    "progressUpdated": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
+                    },
+                    "added": {
                         "type": "integer",
                         "format": "int64",
                         "nullable": true

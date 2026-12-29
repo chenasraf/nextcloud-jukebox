@@ -20,6 +20,8 @@ namespace OCA\Jukebox;
  *   duration: int,
  *   hasCover: bool,
  *   progressMs: ?int,
+ *   progressUpdated: ?int,
+ *   added: ?int,
  *   folderPath: string,
  * }
  *

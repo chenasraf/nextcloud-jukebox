@@ -37,6 +37,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setDuration(int $duration)
  * @method int getMtime()
  * @method void setMtime(int $mtime)
+ * @method int getAdded()
+ * @method void setAdded(int $added)
  */
 class Book extends Entity {
 	protected string $userId = '';
@@ -51,6 +53,8 @@ class Book extends Entity {
 	protected ?string $cover = null;
 	protected int $duration = 0;
 	protected int $mtime = 0;
+	/** When the book first appeared in the library (Unix seconds) */
+	protected int $added = 0;
 
 	public function __construct() {
 		$this->addType('userId', 'string');
@@ -65,6 +69,7 @@ class Book extends Entity {
 		$this->addType('cover', 'blob');
 		$this->addType('duration', 'integer');
 		$this->addType('mtime', 'integer');
+		$this->addType('added', 'integer');
 	}
 
 	public function getCoverDataUri(): ?string {
