@@ -34,7 +34,7 @@
           <SelectableItem
             class="queue-item"
             :selection="selection"
-            :item-key="`${index}-${media.type}-${media.id}`">
+            :item-key="rowKey(media)">
             <ul class="queue-item-list">
               <TrackListItem
                 v-if="media.type == 'track'"
@@ -245,7 +245,7 @@
   import { computed, defineComponent, markRaw, ref } from 'vue'
   import SelectableItem from '@/components/SelectableItem.vue'
   import { registerSelection, useSelection, type SelectionAction } from '@/composables/useSelection'
-  import { playlistAction } from '@/utils/selectionActions'
+  import { moveActions, playlistAction } from '@/utils/selectionActions'
   import type { PlaylistTarget } from '@/composables/useAddToPlaylist'
   import PlaylistRemoveIcon from '@icons/PlaylistRemove.vue'
   import { axios } from '@/axios'
@@ -332,15 +332,25 @@
           ? media.cover
           : `${axios.defaults.baseURL}/audiobooks/${media.bookId}/cover`
 
-      // Keyed by place as well as item: the same thing can be queued twice, and
-      // moving or removing rows drops a selection that no longer fits
+      // Each row knows its place, for moving and removing by place
       type Row = { media: Playable; index: number }
       const rows = computed<Row[]>(() =>
         (playback.queue.value as unknown as Playable[]).map((media, index) => ({ media, index })),
       )
+      // Each queued item keeps its key as it moves, so moving a selection keeps it selected
+      const keys = new WeakMap<object, string>()
+      let nextKey = 0
+      const rowKey = (media: Playable) => {
+        let key = keys.get(media)
+        if (key === undefined) {
+          key = `q${nextKey++}`
+          keys.set(media, key)
+        }
+        return key
+      }
       const selection = useSelection(
         () => rows.value,
-        (row) => `${row.index}-${row.media.type}-${row.media.id}`,
+        (row) => rowKey(row.media),
       )
       const toTarget = ({ media }: Row): PlaylistTarget | null => {
         switch (media.type) {
@@ -366,6 +376,14 @@
         selection,
         computed((): SelectionAction<Row>[] => [
           playlistAction(toTarget),
+          // The player keeps track of what's playing as rows move
+          ...moveActions(
+            (row: Row) => row.index,
+            () => playback.queue.value.length,
+            (moves) => {
+              for (const [from, to] of moves) playback.moveInQueue(from, to)
+            },
+          ),
           {
             id: 'remove',
             label: t('jukebox', 'Remove from queue'),
@@ -383,6 +401,7 @@
 
       return {
         selection,
+        rowKey,
         icons,
         audiobookCover,
         n,

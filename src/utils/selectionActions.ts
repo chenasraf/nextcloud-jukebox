@@ -1,10 +1,15 @@
-import { markRaw } from 'vue'
+import { markRaw, type Component } from 'vue'
 import { axios } from '@/axios'
 import { t } from '@nextcloud/l10n'
 import Play from '@icons/Play.vue'
 import SkipNext from '@icons/SkipNext.vue'
 import PlaylistPlus from '@icons/PlaylistPlus.vue'
 import PlaylistStar from '@icons/PlaylistStar.vue'
+import ArrowCollapseUp from '@icons/ArrowCollapseUp.vue'
+import ArrowCollapseDown from '@icons/ArrowCollapseDown.vue'
+import ArrowUp from '@icons/ArrowUp.vue'
+import ArrowDown from '@icons/ArrowDown.vue'
+import { groupMoves, type MoveDirection } from '@/utils/reorder'
 import playback, { type Playable } from '@/composables/usePlayback'
 import { useAddToPlaylist, type PlaylistTarget } from '@/composables/useAddToPlaylist'
 import type { SelectionAction } from '@/composables/useSelection'
@@ -136,5 +141,37 @@ export function pickActions<T>(toPick: (item: T) => MediaPick | null): Selection
         if (targets.length) useAddToPlaylist().addToPlaylist(targets)
       },
     },
+  ]
+}
+
+/**
+ * Move to top, up, down and to bottom for the selected items of a list that
+ * keeps an order, such as a playlist or the queue. The items stay selected,
+ * so they can be moved again.
+ *
+ * @param placeOf Where an item is in the list now
+ * @param length How long the list is
+ * @param apply Makes the moves, each seeing the list as the ones before left it
+ */
+export function moveActions<T>(
+  placeOf: (item: T) => number,
+  length: () => number,
+  apply: (moves: [number, number][]) => unknown,
+): SelectionAction<T>[] {
+  const make = (id: MoveDirection, label: string, icon: Component): SelectionAction<T> => ({
+    id: `move-${id}`,
+    label,
+    icon: markRaw(icon),
+    keepSelection: true,
+    run: (items) => {
+      const moves = groupMoves(items.map(placeOf), id, length())
+      if (moves.length) return apply(moves)
+    },
+  })
+  return [
+    make('top', t('jukebox', 'Move to top'), ArrowCollapseUp),
+    make('up', t('jukebox', 'Move up'), ArrowUp),
+    make('down', t('jukebox', 'Move down'), ArrowDown),
+    make('bottom', t('jukebox', 'Move to bottom'), ArrowCollapseDown),
   ]
 }

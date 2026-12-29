@@ -55,41 +55,61 @@
 
     <ol v-if="entries.length" class="entries">
       <!-- The position is in the key: the list item doesn't redraw its number when only moved -->
-      <SelectableItem
+      <li
         v-for="(entry, index) in entries"
         :key="`${entry.itemId}-${index}`"
-        :selection="selection"
-        :item-key="entryKey(entry)">
-        <NcListItem
-          :name="entryTitle(entry)"
-          :bold="false"
-          :active="isCurrent(entry)"
-          @click.prevent="playFrom(index)">
-          <template #icon>
-            <span class="entry-number">{{ index + 1 }}</span>
-            <MediaCover
-              :src="coverFor(entry)"
-              :icon="iconFor(entry)"
-              :badge="iconFor(entry)"
-              :badge-label="kindFor(entry)" />
-          </template>
-          <template #subname>{{ entrySubtitle(entry) }}</template>
-          <template v-if="!playlist?.rules && !playlist?.shared" #actions>
-            <NcActionButton v-if="index > 0" @click.stop="move(index, -1)">
-              <template #icon><ArrowUp :size="20" /></template>
-              {{ t('jukebox', 'Move up') }}
-            </NcActionButton>
-            <NcActionButton v-if="index < entries.length - 1" @click.stop="move(index, 1)">
-              <template #icon><ArrowDown :size="20" /></template>
-              {{ t('jukebox', 'Move down') }}
-            </NcActionButton>
-            <NcActionButton close-after-click @click.stop="removeEntry(entry)">
-              <template #icon><Delete :size="20" /></template>
-              {{ t('jukebox', 'Remove from playlist') }}
-            </NcActionButton>
-          </template>
-        </NcListItem>
-      </SelectableItem>
+        class="entry-row"
+        :class="{
+          dragging: dragFrom !== null && dragged.includes(index),
+          'drop-before': dropAt === index,
+          'drop-after': dropAt === index + 1 && index === entries.length - 1,
+        }"
+        @dragover="onDragOver(index, $event)"
+        @drop.prevent="onDrop">
+        <span
+          v-if="editable"
+          class="drag-handle"
+          draggable="true"
+          :title="t('jukebox', 'Drag to reorder')"
+          aria-hidden="true"
+          @dragstart="onDragStart(index, $event)"
+          @dragend="endDrag">
+          <DragVertical :size="20" />
+        </span>
+        <SelectableItem class="entry-item" :selection="selection" :item-key="entryKey(entry)">
+          <ul class="entry-list">
+            <NcListItem
+              :name="entryTitle(entry)"
+              :bold="false"
+              :active="isCurrent(entry)"
+              @click.prevent="playFrom(index)">
+              <template #icon>
+                <span class="entry-number">{{ index + 1 }}</span>
+                <MediaCover
+                  :src="coverFor(entry)"
+                  :icon="iconFor(entry)"
+                  :badge="iconFor(entry)"
+                  :badge-label="kindFor(entry)" />
+              </template>
+              <template #subname>{{ entrySubtitle(entry) }}</template>
+              <template v-if="!playlist?.rules && !playlist?.shared" #actions>
+                <NcActionButton v-if="index > 0" @click.stop="move(index, -1)">
+                  <template #icon><ArrowUp :size="20" /></template>
+                  {{ t('jukebox', 'Move up') }}
+                </NcActionButton>
+                <NcActionButton v-if="index < entries.length - 1" @click.stop="move(index, 1)">
+                  <template #icon><ArrowDown :size="20" /></template>
+                  {{ t('jukebox', 'Move down') }}
+                </NcActionButton>
+                <NcActionButton close-after-click @click.stop="removeEntry(entry)">
+                  <template #icon><Delete :size="20" /></template>
+                  {{ t('jukebox', 'Remove from playlist') }}
+                </NcActionButton>
+              </template>
+            </NcListItem>
+          </ul>
+        </SelectableItem>
+      </li>
     </ol>
 
     <NcEmptyContent
@@ -129,7 +149,9 @@
   import { computed, defineComponent, markRaw, ref, type Component } from 'vue'
   import SelectableItem from '@/components/SelectableItem.vue'
   import { registerSelection, useSelection } from '@/composables/useSelection'
-  import { forEachItem, playlistAction, queueActions } from '@/utils/selectionActions'
+  import { forEachItem, moveActions, playlistAction, queueActions } from '@/utils/selectionActions'
+  import { applyMoves } from '@/utils/reorder'
+  import DragVertical from '@icons/DragVertical.vue'
   import type { PlaylistTarget } from '@/composables/useAddToPlaylist'
   import DeleteIcon from '@icons/Delete.vue'
   import { useRoute, useRouter } from 'vue-router'
@@ -188,6 +210,7 @@
   export default defineComponent({
     name: 'PlaylistView',
     components: {
+      DragVertical,
       SelectableItem,
       MediaCover,
       PlaylistShareDialog,
@@ -291,11 +314,11 @@
       }
       const kindFor = (entry: PlaylistEntry) => KINDS[entry.type] ?? ''
 
-      const move = async (index: number, by: number) => {
-        const order = [...entries.value]
-        const [moved] = order.splice(index, 1)
-        if (!moved) return
-        order.splice(index + by, 0, moved)
+      // Only a playlist of chosen items, of your own, has an order to change
+      const editable = computed(
+        () => !!playlist.value && !playlist.value.rules && !playlist.value.shared,
+      )
+      const saveOrder = async (order: PlaylistEntry[]) => {
         const previous = entries.value
         entries.value = order
         try {
@@ -305,6 +328,52 @@
           entries.value = previous
           showError(t('jukebox', 'Couldn’t move it'))
         }
+      }
+      const move = (index: number, by: number) =>
+        saveOrder(applyMoves(entries.value, [[index, index + by]]))
+
+      // Dragging a selected row takes the whole selection along
+      const dragFrom = ref<number | null>(null)
+      const dropAt = ref<number | null>(null)
+      const dragged = computed(() => {
+        const from = dragFrom.value
+        if (from === null) return []
+        const entry = entries.value[from]
+        if (!entry || !selection.isSelected(entryKey(entry))) return [from]
+        return entries.value.flatMap((e, i) => (selection.isSelected(entryKey(e)) ? [i] : []))
+      })
+      const onDragStart = (index: number, event: DragEvent) => {
+        dragFrom.value = index
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = 'move'
+          // Firefox starts no drag without data
+          event.dataTransfer.setData('text/plain', String(index))
+          const row = (event.currentTarget as HTMLElement).closest('.entry-row')
+          if (row) event.dataTransfer.setDragImage(row, 16, 16)
+        }
+      }
+      const onDragOver = (index: number, event: DragEvent) => {
+        if (dragFrom.value === null) return
+        event.preventDefault()
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+        const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
+        dropAt.value = event.clientY < box.top + box.height / 2 ? index : index + 1
+      }
+      const endDrag = () => {
+        dragFrom.value = null
+        dropAt.value = null
+      }
+      const onDrop = () => {
+        const gap = dropAt.value
+        const moving = dragged.value
+        endDrag()
+        if (gap === null || !moving.length) return
+        // The rows come out, then go back in as a block where the gap was
+        const block = moving.map((i) => entries.value[i]!)
+        const rest = entries.value.filter((_, i) => !moving.includes(i))
+        const at = gap - moving.filter((i) => i < gap).length
+        const order = [...rest.slice(0, at), ...block, ...rest.slice(at)]
+        if (order.some((e, i) => e !== entries.value[i])) saveOrder(order)
       }
 
       const removeEntry = async (entry: PlaylistEntry) => {
@@ -333,6 +402,13 @@
             toPlayable(entry, entries.value.indexOf(entry)),
           ),
           playlistAction(toTarget),
+          ...(editable.value
+            ? moveActions(
+                (entry: PlaylistEntry) => entries.value.indexOf(entry),
+                () => entries.value.length,
+                (moves) => saveOrder(applyMoves(entries.value, moves)),
+              )
+            : []),
           ...(playlist.value && !playlist.value.rules && !playlist.value.shared
             ? [
                 {
@@ -448,6 +524,14 @@
       return {
         selection,
         entryKey,
+        editable,
+        dragFrom,
+        dropAt,
+        dragged,
+        onDragStart,
+        onDragOver,
+        onDrop,
+        endDrag,
         m3uUrl,
         editingRules,
         sharing,
@@ -496,9 +580,57 @@
     color: var(--color-text-maxcontrast);
   }
 
-  .entries {
+  .entries,
+  .entry-list {
     padding: 0;
     margin: 0;
+    list-style: none;
+  }
+
+  .entry-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+
+    &.dragging {
+      opacity: 0.4;
+    }
+
+    &.drop-before::before,
+    &.drop-after::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: var(--color-primary-element);
+    }
+
+    &.drop-before::before {
+      top: -1px;
+    }
+
+    &.drop-after::after {
+      bottom: -1px;
+    }
+  }
+
+  .entry-item {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .drag-handle {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    padding: 0 2px;
+    color: var(--color-text-maxcontrast);
+    cursor: grab;
+
+    &:active {
+      cursor: grabbing;
+    }
   }
 
   .entry-number {
