@@ -14,6 +14,11 @@ use OCP\IConfig;
 /**
  * Records which of a user's libraries is being scanned, so a second scan of the
  * same library isn't started beside it and a page can tell one is under way.
+ *
+ * IUserConfig replaces the IConfig user-value methods from Nextcloud 33, but the
+ * app also runs on versions without it.
+ *
+ * @psalm-suppress DeprecatedMethod
  */
 class ScanProgress {
 	public const MUSIC = 'music';
