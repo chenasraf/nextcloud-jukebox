@@ -287,7 +287,7 @@ class YouTubeController extends OCSController {
 	 * @param int|null $duration The video's length in seconds, as the player reports it
 	 * @return JSONResponse<Http::STATUS_OK, array{position: ?int}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
 	 *
-	 * 200: Saved; position is null when the video counts as watched
+	 * 200: Saved; position is null once the video counts as watched (most of it seen)
 	 * 401: Not signed in
 	 * 404: No such video
 	 */
@@ -307,8 +307,8 @@ class YouTubeController extends OCSController {
 			$video->setDuration($duration);
 		}
 		$length = (int)$video->getDuration();
-		$finished = $position <= 0 || ($length > 0 && (float)$position >= (float)$length * self::WATCHED_AT);
-		$video->setPosition($finished ? null : $position);
+		$finished = $length > 0 && (float)$position >= (float)$length * self::WATCHED_AT;
+		$video->setPosition($finished ? null : max(0, $position));
 		$video->setWatchedAt(time());
 		$this->mapper->update($video);
 		return new JSONResponse(['position' => $video->getPosition()]);

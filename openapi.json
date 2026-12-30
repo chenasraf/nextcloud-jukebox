@@ -12415,7 +12415,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Saved; position is null when the video counts as watched",
+                        "description": "Saved; position is null once the video counts as watched (most of it seen)",
                         "content": {
                             "application/json": {
                                 "schema": {
