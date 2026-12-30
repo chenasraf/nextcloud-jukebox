@@ -18,7 +18,7 @@
         </ul>
       </div>
 
-      <div v-if="album.tracks.length > 4" :class="['collapse-toggle', { expanded: !collapsed }]">
+      <div v-if="clipped" :class="['collapse-toggle', { expanded: !collapsed }]">
         <button class="button" @click="toggleCollapse">
           {{ collapsed ? 'Show more' : 'Show less' }}
         </button>
@@ -28,7 +28,7 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, ref, computed, onMounted, nextTick, type PropType, watch } from 'vue'
+  import { defineComponent, ref, computed, onMounted, onBeforeUnmount, type PropType } from 'vue'
   import type { Album } from '@/models/media'
   import { useRouter } from 'vue-router'
 
@@ -67,6 +67,9 @@
         }
       }
 
+      // Rows hidden below the cover's height: only then is there anything to fade or show more of
+      const clipped = computed(() => expandedHeight.value > collapsedHeight.value + 1)
+
       const toggleCollapse = () => {
         collapsed.value = !collapsed.value
       }
@@ -76,27 +79,33 @@
       }
 
       const trackListStyle = computed(() => {
+        const fade =
+          collapsed.value && clipped.value
+            ? 'linear-gradient(to bottom, black calc(100% - 3rem), transparent)'
+            : ''
         return {
           maxHeight: collapsed.value ? `${collapsedHeight.value}px` : `${expandedHeight.value}px`,
           transition: 'max-height 0.4s ease',
           overflow: 'hidden',
-          maskImage: collapsed.value ? 'linear-gradient(to bottom, black 70%, transparent)' : '',
-          WebkitMaskImage: collapsed.value
-            ? 'linear-gradient(to bottom, black 70%, transparent)'
-            : '',
+          maskImage: fade,
+          WebkitMaskImage: fade,
         }
       })
 
+      // The cover loads after the list and the window can resize, so heights are kept current
+      let observer: ResizeObserver | null = null
       onMounted(() => {
-        nextTick(() => updateHeights())
+        updateHeights()
+        observer = new ResizeObserver(updateHeights)
+        for (const el of [albumCardRef.value, trackListRef.value?.firstElementChild]) {
+          if (el) observer.observe(el)
+        }
       })
-
-      watch(collapsed, () => {
-        nextTick(() => updateHeights())
-      })
+      onBeforeUnmount(() => observer?.disconnect())
 
       return {
         collapsed,
+        clipped,
         toggleCollapse,
         playTrack,
         trackListRef,
