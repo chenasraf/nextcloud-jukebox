@@ -25,6 +25,7 @@ class MusicScannerService {
 		private LoggerInterface $logger,
 		private SettingsService $settings,
 		private TrackMapper $musicMapper,
+		private ScanProgress $progress,
 	) {
 	}
 
@@ -45,6 +46,10 @@ class MusicScannerService {
 	 * @return void
 	 */
 	public function scanUserByUID(string $uid): void {
+		if (!$this->progress->begin($uid, ScanProgress::MUSIC)) {
+			return;
+		}
+
 		// No transaction around the scan: on PostgreSQL one failed row aborts the
 		// whole transaction, and every file after it would fail too.
 		try {
@@ -74,6 +79,8 @@ class MusicScannerService {
 			}
 		} catch (\Throwable $e) {
 			$this->logger->error('Scan failed: ' . $e->getMessage());
+		} finally {
+			$this->progress->end($uid, ScanProgress::MUSIC);
 		}
 	}
 
@@ -96,6 +103,7 @@ class MusicScannerService {
 				if (str_starts_with($mimeType, 'audio/')) {
 					$this->logger->info('Found audio file: ' . $node->getPath() . " (MIME: $mimeType)");
 					$seenPaths[] = $node->getPath();
+					$this->progress->beat($uid, ScanProgress::MUSIC);
 					$this->processAudioFile($node, $uid);
 				}
 			} elseif ($node instanceof Folder) {

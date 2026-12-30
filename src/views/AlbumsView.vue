@@ -1,6 +1,7 @@
 <template>
   <Page placeholder="album" :loader="loader" :error-message="errorMessage">
     <template #title> Albums </template>
+    <template #title-actions><ScanButton kind="music" :loader="loader" /></template>
 
     <SelectableItem
       v-for="album in albums"
@@ -28,12 +29,13 @@
 
   import AlbumListItem from '@/components/media/AlbumListItem.vue'
   import Page from '@/components/Page.vue'
+  import ScanButton from '@/components/ScanButton.vue'
   import EmptyLibrary from '@/components/EmptyLibrary.vue'
   import playback, { trackToPlayable } from '@/composables/usePlayback'
 
   export default defineComponent({
     name: 'AlbumsView',
-    components: { SelectableItem, EmptyLibrary, AlbumListItem, Page },
+    components: { ScanButton, SelectableItem, EmptyLibrary, AlbumListItem, Page },
     setup() {
       const albums = ref<Album[]>([])
       const { overwriteQueue } = playback

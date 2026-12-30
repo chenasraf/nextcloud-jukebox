@@ -1,6 +1,7 @@
 <template>
   <Page placeholder="row" :loader="loader" :error-message="errorMessage">
     <template #title>{{ t('jukebox', 'Genres') }}</template>
+    <template #title-actions><ScanButton kind="music" :loader="loader" /></template>
 
     <SelectableItem
       v-for="genre in genres"
@@ -28,11 +29,12 @@
 
   import GenreListItem from '@/components/media/GenreListItem.vue'
   import Page from '@/components/Page.vue'
+  import ScanButton from '@/components/ScanButton.vue'
   import EmptyLibrary from '@/components/EmptyLibrary.vue'
 
   export default defineComponent({
     name: 'GenresView',
-    components: { SelectableItem, EmptyLibrary, GenreListItem, Page },
+    components: { ScanButton, SelectableItem, EmptyLibrary, GenreListItem, Page },
     setup() {
       const router = useRouter()
       const genres = ref<Genre[]>([])

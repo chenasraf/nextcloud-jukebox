@@ -25,6 +25,7 @@ class VideoScannerService {
 		private LoggerInterface $logger,
 		private SettingsService $settings,
 		private VideoMapper $videoMapper,
+		private ScanProgress $progress,
 	) {
 	}
 
@@ -45,6 +46,10 @@ class VideoScannerService {
 	 * @return void
 	 */
 	public function scanUserByUID(string $uid): void {
+		if (!$this->progress->begin($uid, ScanProgress::VIDEOS)) {
+			return;
+		}
+
 		// No transaction around the scan: on PostgreSQL one failed row aborts the
 		// whole transaction, and every file after it would fail too.
 		try {
@@ -74,6 +79,8 @@ class VideoScannerService {
 			}
 		} catch (\Throwable $e) {
 			$this->logger->error('Scan failed: ' . $e->getMessage());
+		} finally {
+			$this->progress->end($uid, ScanProgress::VIDEOS);
 		}
 	}
 
@@ -96,6 +103,7 @@ class VideoScannerService {
 				if (str_starts_with($mimeType, 'video/')) {
 					$this->logger->info('Found video file: ' . $node->getPath() . " (MIME: $mimeType)");
 					$seenPaths[] = $node->getPath();
+					$this->progress->beat($uid, ScanProgress::VIDEOS);
 					$this->processVideoFile($node, $uid);
 				}
 			} elseif ($node instanceof Folder) {

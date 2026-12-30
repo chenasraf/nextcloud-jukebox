@@ -1,7 +1,10 @@
 <template>
   <Page placeholder="video" :loader="loader" :error-message="errorMessage">
     <template #title> Videos </template>
-    <template #title-actions><PlayShuffleButtons :items="playAll" /></template>
+    <template #title-actions>
+      <PlayShuffleButtons :items="playAll" />
+      <ScanButton kind="videos" :loader="loader" />
+    </template>
 
     <template v-if="inProgress.length">
       <h4>{{ t('jukebox', 'Continue watching') }}</h4>
@@ -62,11 +65,13 @@
 
   import VideoGalleryItem from '@/components/media/VideoGalleryItem.vue'
   import Page from '@/components/Page.vue'
+  import ScanButton from '@/components/ScanButton.vue'
   import EmptyLibrary from '@/components/EmptyLibrary.vue'
 
   export default defineComponent({
     name: 'VideosView',
     components: {
+      ScanButton,
       PlayShuffleButtons,
       SelectableItem,
       EmptyLibrary,

@@ -51,6 +51,7 @@ class AudiobookScannerService {
 		private AudiobookGrouper $grouper,
 		private Mp4Chapters $mp4Chapters,
 		private ITimeFactory $time,
+		private ScanProgress $progress,
 	) {
 	}
 
@@ -64,6 +65,10 @@ class AudiobookScannerService {
 	}
 
 	public function scanUserByUID(string $uid): void {
+		if (!$this->progress->begin($uid, ScanProgress::AUDIOBOOKS)) {
+			return;
+		}
+
 		try {
 			$relativePath = $this->settings->getString($uid, 'audiobooks_folder_path', 'Audiobooks');
 			try {
@@ -92,6 +97,8 @@ class AudiobookScannerService {
 			}
 		} catch (\Throwable $e) {
 			$this->logger->error('Audiobook scan failed: ' . $e->getMessage(), ['exception' => $e]);
+		} finally {
+			$this->progress->end($uid, ScanProgress::AUDIOBOOKS);
 		}
 	}
 
@@ -100,6 +107,7 @@ class AudiobookScannerService {
 	 * @param list<string> $seenHashes
 	 */
 	private function scanFolder(string $uid, Folder $folder, array $existingByFolder, array &$seenHashes): void {
+		$this->progress->beat($uid, ScanProgress::AUDIOBOOKS);
 		$audio = [];
 		foreach ($folder->getDirectoryListing() as $node) {
 			if ($node instanceof Folder) {
@@ -123,6 +131,7 @@ class AudiobookScannerService {
 		$scanned = [];
 		$pictures = [];
 		foreach ($audio as $file) {
+			$this->progress->beat($uid, ScanProgress::AUDIOBOOKS);
 			$info = $this->analyze($file);
 			if ($info === null) {
 				continue;

@@ -1,6 +1,7 @@
 <template>
   <Page placeholder="row" :loader="loader" :error-message="errorMessage">
     <template #title> Artists </template>
+    <template #title-actions><ScanButton kind="music" :loader="loader" /></template>
 
     <SelectableItem
       v-for="artist in artists"
@@ -28,12 +29,13 @@
 
   import ArtistListItem from '@/components/media/ArtistListItem.vue'
   import Page from '@/components/Page.vue'
+  import ScanButton from '@/components/ScanButton.vue'
   import EmptyLibrary from '@/components/EmptyLibrary.vue'
   import playback, { trackToPlayable } from '@/composables/usePlayback'
 
   export default defineComponent({
     name: 'ArtistsView',
-    components: { SelectableItem, EmptyLibrary, ArtistListItem, Page },
+    components: { ScanButton, SelectableItem, EmptyLibrary, ArtistListItem, Page },
     setup() {
       const router = useRouter()
       const artists = ref<Artist[]>([])

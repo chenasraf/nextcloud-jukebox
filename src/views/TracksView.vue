@@ -1,7 +1,10 @@
 <template>
   <Page placeholder="row" :loader="loader" :error-message="errorMessage">
     <template #title> Tracks </template>
-    <template #title-actions><PlayShuffleButtons :items="playAll" /></template>
+    <template #title-actions>
+      <PlayShuffleButtons :items="playAll" />
+      <ScanButton kind="music" :loader="loader" />
+    </template>
 
     <SelectableItem
       v-for="track in tracks"
@@ -25,6 +28,7 @@
 
   import TrackListItem from '@/components/media/TrackListItem.vue'
   import Page from '@/components/Page.vue'
+  import ScanButton from '@/components/ScanButton.vue'
   import EmptyLibrary from '@/components/EmptyLibrary.vue'
   import playback, { trackToPlayable } from '@/composables/usePlayback'
   import SelectableItem from '@/components/SelectableItem.vue'
@@ -33,7 +37,14 @@
 
   export default defineComponent({
     name: 'TracksView',
-    components: { PlayShuffleButtons, EmptyLibrary, TrackListItem, Page, SelectableItem },
+    components: {
+      ScanButton,
+      PlayShuffleButtons,
+      EmptyLibrary,
+      TrackListItem,
+      Page,
+      SelectableItem,
+    },
     setup() {
       const tracks = ref<Track[]>([])
       const { overwriteQueue } = playback

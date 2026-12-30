@@ -7,6 +7,7 @@ namespace OCA\Jukebox\Tests\Unit\Service;
 use OCA\Jukebox\Db\Track;
 use OCA\Jukebox\Db\TrackMapper;
 use OCA\Jukebox\Service\MusicScannerService;
+use OCA\Jukebox\Service\ScanProgress;
 use OCA\Jukebox\Service\SettingsService;
 use OCP\Files\File;
 use OCP\Files\Folder;
@@ -35,12 +36,16 @@ class MusicScannerServiceTest extends TestCase {
 		$settings = $this->createMock(SettingsService::class);
 		$settings->method('getString')->willReturnArgument(2);
 
+		$progress = $this->createMock(ScanProgress::class);
+		$progress->method('begin')->willReturn(true);
+
 		$this->scanner = new MusicScannerService(
 			$this->rootFolder,
 			$this->userManager,
 			new NullLogger(),
 			$settings,
 			$this->mapper,
+			$progress,
 		);
 	}
 

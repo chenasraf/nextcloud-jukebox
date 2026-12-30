@@ -8,6 +8,8 @@ export interface Loader {
   notFound: boolean
   /** Run the load again, e.g. from a "Try again" button */
   reload: () => Promise<void>
+  /** Run the load again behind what's on screen: no loading state, and a failure changes nothing */
+  refresh: () => Promise<void>
 }
 
 interface LoaderOptions {
@@ -39,28 +41,32 @@ export function useLoader(
     loading: immediate && !quiet(),
     failed: false,
     notFound: false,
-    reload: async () => {
-      const background = quiet()
-      state.loading = !background
-      state.failed = false
-      state.notFound = false
-      try {
-        await load()
-      } catch (err) {
-        console.error(`Failed to load ${label}:`, err)
-        if (background) {
-          return
-        }
-        if (statusOf(err) === 404) {
-          state.notFound = true
-        } else {
-          state.failed = true
-        }
-      } finally {
-        state.loading = false
-      }
-    },
+    reload: () => run(quiet()),
+    refresh: () => run(true),
   })
+
+  async function run(background: boolean): Promise<void> {
+    if (!background) {
+      state.loading = true
+    }
+    state.failed = false
+    state.notFound = false
+    try {
+      await load()
+    } catch (err) {
+      console.error(`Failed to load ${label}:`, err)
+      if (background) {
+        return
+      }
+      if (statusOf(err) === 404) {
+        state.notFound = true
+      } else {
+        state.failed = true
+      }
+    } finally {
+      state.loading = false
+    }
+  }
 
   if (immediate) {
     onMounted(state.reload)

@@ -1,6 +1,7 @@
 <template>
   <Page placeholder="tile" :loader="loader" :error-message="errorMessage">
     <template #title>{{ t('jukebox', 'Audiobooks') }}</template>
+    <template #title-actions><ScanButton kind="audiobooks" :loader="loader" /></template>
 
     <div v-if="books.length" class="book-grid">
       <SelectableItem
@@ -52,12 +53,13 @@
   import { audiobookCoverUrl, progressFraction } from '@/utils/audiobooks'
 
   import Page from '@/components/Page.vue'
+  import ScanButton from '@/components/ScanButton.vue'
   import EmptyLibrary from '@/components/EmptyLibrary.vue'
   import BookOpenVariant from '@icons/BookOpenVariant.vue'
 
   export default defineComponent({
     name: 'AudiobooksView',
-    components: { SelectableItem, Page, EmptyLibrary, BookOpenVariant },
+    components: { ScanButton, SelectableItem, Page, EmptyLibrary, BookOpenVariant },
     setup() {
       const router = useRouter()
       const books = ref<AudiobookSummary[]>([])

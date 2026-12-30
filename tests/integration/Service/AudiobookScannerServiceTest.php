@@ -12,6 +12,7 @@ use OCA\Jukebox\Db\JukeboxEntityMapper;
 use OCA\Jukebox\Service\Audiobook\AudiobookGrouper;
 use OCA\Jukebox\Service\Audiobook\Mp4Chapters;
 use OCA\Jukebox\Service\AudiobookScannerService;
+use OCA\Jukebox\Service\ScanProgress;
 use OCA\Jukebox\Service\SettingsService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Files\File;
@@ -51,6 +52,9 @@ class AudiobookScannerServiceTest extends TestCase {
 		$settings = $this->createMock(SettingsService::class);
 		$settings->method('getString')->willReturnArgument(2);
 
+		$progress = $this->createMock(ScanProgress::class);
+		$progress->method('begin')->willReturn(true);
+
 		$this->scanner = new AudiobookScannerService(
 			$this->rootFolder,
 			$this->createMock(IUserManager::class),
@@ -62,6 +66,7 @@ class AudiobookScannerServiceTest extends TestCase {
 			new AudiobookGrouper(),
 			new Mp4Chapters(),
 			Server::get(ITimeFactory::class),
+			$progress,
 		);
 		$this->deleteBooks();
 	}
