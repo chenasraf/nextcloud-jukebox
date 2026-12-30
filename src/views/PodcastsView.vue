@@ -519,15 +519,19 @@
       // The next episode of that podcast takes its place
       // Each podcast shows one episode here, so only that one visibly changes
       const { whilePending } = usePendingEpisodes()
-      const markPlayed = async (episode: PodcastEpisode, upToHere: boolean) => {
+      const markPlayed = async (episode: PodcastEpisode, played: boolean, upToHere: boolean) => {
         try {
           await whilePending([episode.id], async () => {
-            await axios.post(`/podcasts/episodes/${episode.id}/played`, { played: true, upToHere })
+            await axios.post(`/podcasts/episodes/${episode.id}/played`, { played, upToHere })
             await fetchEpisodes()
           })
         } catch (err) {
           console.error('Failed to mark episode:', err)
-          showError(t('jukebox', 'Couldn’t mark the episode as played'))
+          showError(
+            played
+              ? t('jukebox', 'Couldn’t mark the episode as played')
+              : t('jukebox', 'Couldn’t mark the episode as unplayed'),
+          )
         }
       }
 

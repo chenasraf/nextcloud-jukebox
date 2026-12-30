@@ -65,13 +65,25 @@
           <template #icon><PlaylistPlus :size="20" /></template>
           {{ t('jukebox', 'Add to queue') }}
         </NcActionButton>
-        <NcActionButton :disabled="pending" close-after-click @click.stop="mark(false)">
+        <NcActionButton
+          v-if="!episode.played"
+          :disabled="pending"
+          close-after-click
+          @click.stop="mark(true, false)">
           <template #icon><Check :size="20" /></template>
           {{ t('jukebox', 'Mark as played') }}
         </NcActionButton>
-        <NcActionButton :disabled="pending" close-after-click @click.stop="mark(true)">
+        <NcActionButton :disabled="pending" close-after-click @click.stop="mark(true, true)">
           <template #icon><CheckAll :size="20" /></template>
           {{ t('jukebox', 'Mark as played up to here') }}
+        </NcActionButton>
+        <NcActionButton
+          v-if="started"
+          :disabled="pending"
+          close-after-click
+          @click.stop="mark(false, false)">
+          <template #icon><Undo :size="20" /></template>
+          {{ t('jukebox', 'Mark as unplayed') }}
         </NcActionButton>
       </NcActions>
     </div>
@@ -96,6 +108,7 @@
   import CheckAll from '@icons/CheckAll.vue'
   import Play from '@icons/Play.vue'
   import Podcast from '@icons/Podcast.vue'
+  import Undo from '@icons/Undo.vue'
   import type { PodcastEpisode } from '@/models/media'
   import { formatDuration, formatDate } from '@/utils/time'
   import { htmlToText } from '@/utils/text'
@@ -114,7 +127,7 @@
     },
     emits: {
       click: () => true,
-      mark: (_episode: PodcastEpisode, _upToHere: boolean) => true,
+      mark: (_episode: PodcastEpisode, _played: boolean, _upToHere: boolean) => true,
     },
     components: {
       PlayStateOverlay,
@@ -129,16 +142,21 @@
       SkipNext,
       PlaylistPlus,
       NcButton,
+      Undo,
     },
     setup(props, { emit }) {
       const onClick = () => emit('click')
       const { isPending } = usePendingEpisodes()
       const pending = computed(() => isPending(props.episode.id))
-      const mark = (upToHere: boolean) => emit('mark', props.episode, upToHere)
+      const mark = (played: boolean, upToHere: boolean) =>
+        emit('mark', props.episode, played, upToHere)
       const item = computed(() => ({ type: 'podcast', id: props.episode.id }))
       const playState = computed(() => playStateOf(item.value))
       // While it plays, how far in it is moves with the player
       const elapsed = computed(() => liveElapsed(item.value) ?? props.episode.position)
+      // Partway through counts too: marking it unplayed is the way to start it
+      // over and take it out of Continue listening
+      const started = computed(() => props.episode.played || (elapsed.value ?? 0) > 0)
       const progress = computed(() => {
         const { duration } = props.episode
         const position = elapsed.value
@@ -162,6 +180,7 @@
         playNext,
         addToQueue,
         pending,
+        started,
         progress,
         timeLeft,
         onClick,

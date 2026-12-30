@@ -435,6 +435,8 @@
           for (const ep of episodes.value) {
             if (changed.has(ep.id)) {
               ep.played = played
+              // The server starts an unplayed one over
+              if (!played) ep.position = 0
             }
           }
         } catch (err) {

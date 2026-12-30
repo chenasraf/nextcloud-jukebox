@@ -94,7 +94,7 @@
           {{ t('jukebox', 'Mark as played up to here') }}
         </NcActionButton>
         <NcActionButton
-          v-if="episode.played"
+          v-if="started"
           :disabled="pending"
           close-after-click
           @click.stop="mark(false, false)">
@@ -231,6 +231,9 @@
       const pending = computed(() => isPending(props.episode.id))
       const mark = (played: boolean, upToHere: boolean) =>
         emit('mark', props.episode, played, upToHere)
+      // Partway through counts too: marking it unplayed is the way to start it
+      // over and take it out of Continue listening
+      const started = computed(() => props.episode.played || (elapsed.value ?? 0) > 0)
       // How far the latest play got, for an episode started and not finished
       const progress = computed(() => {
         const { duration, played } = props.episode
@@ -252,6 +255,7 @@
         progress,
         timeLeft,
         pending,
+        started,
         addToPlaylist: useAddToPlaylist().addToPlaylist,
         detailsOpen,
         isActive,
