@@ -84,6 +84,27 @@ player, one queue and one search for all of it, and it remembers where you stopp
   files you delete leave the library
 - Open any song, album, audiobook or video in Files
 
+<!-- Companion Apps: uncomment once the apps are live in the stores.
+
+## Companion Apps
+
+Jukebox also has companion apps for mobile and desktop that play your music, podcasts, audiobooks,
+radio, videos and YouTube from your Nextcloud, with downloads for offline listening and background
+playback.
+
+- [Android (Google Play)](https://play.google.com/store/apps/details?id=dev.casraf.jukebox)
+- [Android (F-Droid)](https://f-droid.org/en/packages/dev.casraf.jukebox/)
+- [iOS/macOS (App Store)](https://apps.apple.com/us/app/jukebox-for-nextcloud/id6855270066)
+
+The apps collect no analytics and keep your data on your Nextcloud server — see the
+[privacy policy](https://casraf.dev/jukebox-privacy-policy).
+
+The repository for the companion apps is [here](https://github.com/chenasraf/jukebox-flutter). If
+you have issues that are specific to the apps and not the core Nextcloud app, please open an issue
+there.
+
+-->
+
 ## Installation
 
 Download the app from [Nextcloud's App Store](https://apps.nextcloud.com/apps/jukebox) through your
