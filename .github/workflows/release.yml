@@ -103,13 +103,24 @@ jobs:
     name: Release to Nextcloud Apps
     runs-on: ubuntu-latest
     needs: [build, release, upload]
+    if: ${{ needs.release.outputs.release_created }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Write Private Key to File
+        env:
+          NEXTCLOUD_APP_PRIVATE_KEY: ${{ secrets.NEXTCLOUD_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$NEXTCLOUD_APP_PRIVATE_KEY" ]; then
+            echo "Private key not provided"
+            exit 1
+          fi
+          mkdir -p ~/.nextcloud/certificates
+          printf '%s\n' "$NEXTCLOUD_APP_PRIVATE_KEY" > ~/.nextcloud/certificates/jukebox.key
+
       - name: Release to Nextcloud Apps
-        if: ${{ needs.release.outputs.release_created }}
         env:
           NEXTCLOUD_API_TOKEN: ${{ secrets.NEXTCLOUD_API_TOKEN }}
         run: |
