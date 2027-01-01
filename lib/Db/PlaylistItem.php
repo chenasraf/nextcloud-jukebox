@@ -24,6 +24,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setMediaId(string $id)
  * @method int getAdded()
  * @method void setAdded(int $added)
+ * @method string|null getMediaData()
+ * @method void setMediaData(?string $data)
  */
 class PlaylistItem extends Entity {
 	public const TYPES = ['track', 'podcast', 'video', 'youtube', 'radio', 'chapter'];
@@ -33,6 +35,8 @@ class PlaylistItem extends Entity {
 	protected string $mediaType = '';
 	protected string $mediaId = '';
 	protected int $added = 0;
+	/** A station's details as JSON, from when it was added, for when radio-browser stops listing it */
+	protected ?string $mediaData = null;
 
 	public function __construct() {
 		$this->addType('playlistId', 'integer');
@@ -40,5 +44,6 @@ class PlaylistItem extends Entity {
 		$this->addType('mediaType', 'string');
 		$this->addType('mediaId', 'string');
 		$this->addType('added', 'integer');
+		$this->addType('mediaData', 'string');
 	}
 }

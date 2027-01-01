@@ -45,7 +45,7 @@ class RadioBrowser {
 	 */
 	public function search(string $name): array {
 		// A path segment: urlencode's "+" for a space would be searched for literally
-		return $this->stations('/stations/byname/' . rawurlencode(trim($name)));
+		return $this->stationsAt('/stations/byname/' . rawurlencode(trim($name)));
 	}
 
 	/**
@@ -53,31 +53,57 @@ class RadioBrowser {
 	 * doesn't list it (or can't be reached)
 	 */
 	public function station(string $uuid): ?RadioStation {
-		$key = 'station-' . $uuid;
-		/** @var mixed $cached */
-		$cached = $this->cache->get($key);
-		if (is_array($cached)) {
-			return self::toStation($cached);
-		}
-		if ($cached === false) {
-			return null;
+		return $this->stations([$uuid])[$uuid] ?? null;
+	}
+
+	/**
+	 * Stations by radio-browser UUID, asking radio-browser once for every
+	 * station not already cached
+	 *
+	 * @param list<string> $uuids
+	 * @return array<string, ?RadioStation> Null for a station radio-browser doesn't list;
+	 *                                      none at all when it can't be reached
+	 */
+	public function stations(array $uuids): array {
+		$found = [];
+		$missing = [];
+		foreach (array_unique($uuids) as $uuid) {
+			/** @var mixed $cached */
+			$cached = $this->cache->get('station-' . $uuid);
+			if (is_array($cached)) {
+				$found[$uuid] = self::toStation($cached);
+			} elseif ($cached === false) {
+				$found[$uuid] = null;
+			} else {
+				$missing[] = $uuid;
+			}
 		}
 
-		try {
-			$items = $this->items('/stations/byuuid/' . rawurlencode($uuid));
-		} catch (\Throwable $e) {
-			// Not cached: radio-browser being down says nothing about the station
-			$this->logger->warning('Radio Browser lookup failed', ['uuid' => $uuid, 'exception' => $e]);
-			return null;
+		// Kept well short of the longest address servers accept
+		foreach (array_chunk($missing, 50) as $chunk) {
+			try {
+				$items = $this->items('/stations/byuuid?uuids=' . rawurlencode(implode(',', $chunk)));
+			} catch (\Throwable $e) {
+				// Not cached: radio-browser being down says nothing about the stations
+				$this->logger->warning('Radio Browser lookup failed', ['uuids' => $chunk, 'exception' => $e]);
+				continue;
+			}
+			foreach ($items as $item) {
+				$station = self::toStation($item);
+				$uuid = $station?->getRemoteUuid();
+				if ($station !== null && in_array($uuid, $chunk, true)) {
+					$found[$uuid] = $station;
+					$this->cache->set('station-' . $uuid, $item, self::STATION_CACHE_SECONDS);
+				}
+			}
+			foreach ($chunk as $uuid) {
+				if (!array_key_exists($uuid, $found)) {
+					$found[$uuid] = null;
+					$this->cache->set('station-' . $uuid, false, self::MISSING_CACHE_SECONDS);
+				}
+			}
 		}
-		$item = $items[0] ?? null;
-		$station = $item !== null ? self::toStation($item) : null;
-		if ($item !== null && $station !== null) {
-			$this->cache->set($key, $item, self::STATION_CACHE_SECONDS);
-		} else {
-			$this->cache->set($key, false, self::MISSING_CACHE_SECONDS);
-		}
-		return $station;
+		return $found;
 	}
 
 	/**
@@ -130,7 +156,7 @@ class RadioBrowser {
 	/**
 	 * @return list<RadioStation>
 	 */
-	private function stations(string $path): array {
+	private function stationsAt(string $path): array {
 		$stations = [];
 		foreach ($this->items($path) as $item) {
 			$station = self::toStation($item);

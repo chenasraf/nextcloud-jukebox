@@ -22,6 +22,7 @@ use OCA\Jukebox\Http\RangedFileResponse;
 use OCA\Jukebox\Http\RemoteMedia;
 use OCA\Jukebox\Service\PlaylistAccess;
 use OCA\Jukebox\Service\PodcastDownloader;
+use OCA\Jukebox\Service\RadioBrowser;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
@@ -79,6 +80,7 @@ class PlaylistShareController extends OCSController {
 		private IPreview $preview,
 		private IClientService $clientService,
 		private LoggerInterface $logger,
+		private RadioBrowser $radioBrowser,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -242,7 +244,8 @@ class PlaylistShareController extends OCSController {
 					}
 					break;
 				case 'radio':
-					$station = $this->stations->findByRemoteUuid($owner, $mediaId);
+					// A station the owner never saved is found on Radio Browser
+					$station = $this->stations->findByRemoteUuid($owner, $mediaId) ?? $this->radioBrowser->station($mediaId);
 					if ($station === null) {
 						break;
 					}

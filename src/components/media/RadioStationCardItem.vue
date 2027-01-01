@@ -65,7 +65,6 @@
           </NcActionButton>
 
           <NcActionButton
-            v-if="saved"
             close-after-click
             @click.stop="addToPlaylist([{ type: 'radio', id: station.remoteUuid }])">
             <template #icon>

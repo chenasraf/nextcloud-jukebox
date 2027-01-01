@@ -43,7 +43,7 @@ class RadioBrowserTest extends TestCase {
 		$response = $this->createMock(IResponse::class);
 		$response->method('getBody')->willReturn($body);
 		$this->client->expects($this->once())->method('get')
-			->with($this->stringEndsWith('/stations/byuuid/' . self::UUID))
+			->with($this->stringEndsWith('/stations/byuuid?uuids=' . self::UUID))
 			->willReturn($response);
 	}
 
@@ -93,5 +93,23 @@ class RadioBrowserTest extends TestCase {
 
 		$this->assertNull($this->radioBrowser->station(self::UUID));
 		$this->assertNull($this->radioBrowser->station(self::UUID));
+	}
+
+	public function testStationsAreAskedForTogetherAndOnlyWhenNotCached(): void {
+		$other = '11111111-2222-3333-4444-555555555555';
+		$gone = '99999999-9999-9999-9999-999999999999';
+		$this->cached['station-' . self::UUID] = ['stationuuid' => self::UUID, 'name' => 'Cached FM'];
+		$response = $this->createMock(IResponse::class);
+		$response->method('getBody')->willReturn(json_encode([['stationuuid' => $other, 'name' => 'Other FM']]));
+		$this->client->expects($this->once())->method('get')
+			->with($this->stringEndsWith('/stations/byuuid?uuids=' . rawurlencode($other . ',' . $gone)))
+			->willReturn($response);
+
+		$found = $this->radioBrowser->stations([self::UUID, $other, $gone]);
+
+		$this->assertSame('Cached FM', $found[self::UUID]?->getName());
+		$this->assertSame('Other FM', $found[$other]?->getName());
+		$this->assertArrayHasKey($gone, $found);
+		$this->assertNull($found[$gone]);
 	}
 }

@@ -8,11 +8,14 @@
     <template #title>{{ playlist?.name || t('jukebox', 'Playlist') }}</template>
 
     <div v-if="playlist" class="playlist-header">
-      <NcButton variant="primary" :disabled="!entries.length" @click="playFrom(resumeIndex)">
+      <NcButton
+        variant="primary"
+        :disabled="!entries.some(isAvailable)"
+        @click="playFrom(resumeIndex)">
         <template #icon><Play :size="20" /></template>
         {{ resumeIndex > 0 ? t('jukebox', 'Continue') : t('jukebox', 'Play') }}
       </NcButton>
-      <NcButton variant="secondary" :disabled="!entries.length" @click="shuffleAll">
+      <NcButton variant="secondary" :disabled="!entries.some(isAvailable)" @click="shuffleAll">
         <template #icon><ShuffleVariant :size="20" /></template>
         {{ t('jukebox', 'Shuffle') }}
       </NcButton>
@@ -87,17 +90,20 @@
           layout="card">
           <ul class="entry-list">
             <NcListItem
-              :class="{ 'entry--played': entry.media.played === true }"
+              :class="{
+                'entry--played': entry.media.played === true,
+                'entry--unavailable': !isAvailable(entry),
+              }"
               :name="entryTitle(entry)"
               :bold="false"
               :active="playStateOfEntry(entry, index) !== null"
-              @click.prevent="playFrom(index)">
+              @click.prevent="isAvailable(entry) && playFrom(index)">
               <template #icon>
                 <span class="entry-number">{{ index + 1 }}</span>
                 <MediaCover
                   :src="coverFor(entry)"
                   :state="playStateOfEntry(entry, index)"
-                  hover-play
+                  :hover-play="isAvailable(entry)"
                   :icon="iconFor(entry)"
                   :badge="iconFor(entry)"
                   :badge-label="kindFor(entry)" />
@@ -322,12 +328,25 @@
           playlistIndex: index,
         }) as Playable
 
+      const isAvailable = (entry: PlaylistEntry) => entry.media.unavailable !== true
+      // What can play, each keeping its place in the playlist
+      const playables = () =>
+        entries.value.flatMap((entry, index) =>
+          isAvailable(entry) ? [{ index, item: toPlayable(entry, index) }] : [],
+        )
+
+      /** Plays from the entry at this place, or the first one after it that can play */
       const playFrom = (index: number) => {
-        if (!entries.value.length) return
-        playback.overwriteQueue(entries.value.map(toPlayable), index)
+        const list = playables()
+        if (!list.length) return
+        const start = list.findIndex((p) => p.index >= index)
+        playback.overwriteQueue(
+          list.map((p) => p.item),
+          start === -1 ? 0 : start,
+        )
       }
       // Turns shuffle on and starts from a random entry
-      const shuffleAll = () => playback.playShuffled(entries.value.map(toPlayable))
+      const shuffleAll = () => playback.playShuffled(playables().map((p) => p.item))
 
       // Whatever list it was played from: a chapter by the stretch of the book playing
       const playStateOfEntry = (entry: PlaylistEntry, index: number) =>
@@ -343,7 +362,10 @@
             : entry.type === 'podcast'
               ? [t('jukebox', 'Podcast episode')]
               : entry.type === 'radio'
-                ? [t('jukebox', 'Radio station'), text(m.country)]
+                ? [
+                    t('jukebox', 'Radio station'),
+                    m.unavailable === true ? t('jukebox', 'No longer available') : text(m.country),
+                  ]
                 : entry.type === 'youtube'
                   ? [t('jukebox', 'YouTube'), text(m.channelName)]
                   : entry.type === 'chapter'
@@ -447,12 +469,16 @@
       const selection = useSelection(() => entries.value, entryKey)
       const toTarget = (entry: PlaylistEntry): PlaylistTarget => ({
         type: entry.type,
-        // A station goes in by its Radio Browser UUID
-        id: entry.type === 'radio' ? String(entry.media.remoteUuid) : entry.media.id,
+        // A station goes in by its Radio Browser UUID; only stations lack an id
+        id:
+          entry.type === 'radio' || entry.media.id === null
+            ? String(entry.media.remoteUuid)
+            : entry.media.id,
       })
       // Episodes and chapters keep whether they were played
       const toMark = (entry: PlaylistEntry): MarkTarget | null => {
-        if (entry.type === 'podcast') return { kind: 'episode', id: entry.media.id }
+        if (entry.type === 'podcast' && entry.media.id !== null)
+          return { kind: 'episode', id: entry.media.id }
         if (entry.type === 'chapter' && typeof entry.media.position === 'number') {
           return {
             kind: 'chapter',
@@ -652,6 +678,7 @@
         resumeIndex,
         loader,
         playFrom,
+        isAvailable,
         shuffleAll,
         playStateOfEntry,
         entryTitle,
@@ -758,6 +785,12 @@
   // Played entries look as they do on their podcast or book
   .entry--played {
     opacity: 0.6;
+  }
+
+  // Radio Browser stopped listing the station: it stays in the playlist but can't play
+  .entry--unavailable {
+    opacity: 0.6;
+    cursor: default;
   }
 
   .played-badge {

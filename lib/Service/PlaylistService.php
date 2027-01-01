@@ -29,7 +29,9 @@ use OCP\IURLGenerator;
 /**
  * Turns playlist items into the media they name, the way the player plays them.
  * Items whose media is gone (a deleted file, an unsubscribed podcast's episode
- * that was removed) are left out.
+ * that was removed) are left out. A station the owner never saved comes from
+ * radio-browser, and once radio-browser stops listing it, it shows as it was
+ * when it was added, marked unavailable.
  *
  * @psalm-import-type SmartRules from SmartPlaylistRules
  */
@@ -44,6 +46,7 @@ class PlaylistService {
 		private BookProgressMapper $progress,
 		private JukeboxEntityMapper $entities,
 		private IURLGenerator $urlGenerator,
+		private RadioBrowser $radioBrowser,
 	) {
 	}
 
@@ -64,12 +67,30 @@ class PlaylistService {
 
 		$resolved = [];
 		foreach ($items as $item) {
-			$media = $found[$item->getMediaType()][$item->getMediaId()] ?? null;
+			$media = $found[$item->getMediaType()][$item->getMediaId()] ?? self::unavailable($item);
 			if ($media !== null) {
 				$resolved[] = ['itemId' => $item->getId(), 'type' => $item->getMediaType(), 'media' => $media];
 			}
 		}
 		return $resolved;
+	}
+
+	/**
+	 * A station that can't be found any more, as it was when it was added
+	 *
+	 * @return array<string, mixed>|null
+	 */
+	private static function unavailable(PlaylistItem $item): ?array {
+		$data = $item->getMediaType() === 'radio' ? $item->getMediaData() : null;
+		/** @var mixed $media */
+		$media = $data !== null ? json_decode($data, true) : null;
+		if (!is_array($media)) {
+			return null;
+		}
+		/** @var array<string, mixed> $media */
+		$media['remoteUuid'] = $item->getMediaId();
+		$media['unavailable'] = true;
+		return $media;
 	}
 
 	/**
@@ -358,10 +379,13 @@ class PlaylistService {
 	}
 
 	/**
-	 * Whether the user has this media, so only real things go in a playlist
+	 * The media, when the user has it (or, for a station, radio-browser lists
+	 * it), so only real things go in a playlist
+	 *
+	 * @return array<string, mixed>|null
 	 */
-	public function exists(string $userId, string $type, string $id): bool {
-		return $this->lookUp($userId, $type, [$id]) !== [];
+	public function find(string $userId, string $type, string $id): ?array {
+		return $this->lookUp($userId, $type, [$id])[$id] ?? null;
 	}
 
 	/**
@@ -407,6 +431,15 @@ class PlaylistService {
 				}
 			}
 			$result->closeCursor();
+		}
+
+		if ($type === 'radio') {
+			$missing = array_values(array_filter($ids, fn (string $id) => !isset($found[$id])));
+			foreach ($missing === [] ? [] : $this->radioBrowser->stations($missing) as $uuid => $station) {
+				if ($station !== null) {
+					$found[$uuid] = $this->json($type, $station);
+				}
+			}
 		}
 
 		// Played, worked out from listening history as on the podcast's own page

@@ -144,7 +144,8 @@ export interface SmartRules {
 export interface PlaylistEntry {
   itemId: number
   type: 'track' | 'podcast' | 'video' | 'youtube' | 'radio' | 'chapter'
-  media: Record<string, unknown> & { id: number | string }
+  /** A station nobody saved has no id; one Radio Browser stopped listing is `unavailable` */
+  media: Record<string, unknown> & { id: number | string | null; unavailable?: boolean }
 }
 
 export interface AudiobookSummary {

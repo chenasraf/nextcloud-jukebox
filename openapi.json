@@ -4385,7 +4385,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The playlist; items whose media is gone are left out",
+                        "description": "The playlist; items whose media is gone are left out, except stations Radio Browser stopped listing, which come as they were added with `unavailable` set",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4868,7 +4868,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Added; things that aren't in your library are skipped",
+                        "description": "Added; things that aren't in your library are skipped, and so are stations Radio Browser doesn't list",
                         "content": {
                             "application/json": {
                                 "schema": {

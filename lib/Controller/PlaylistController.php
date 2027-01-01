@@ -208,7 +208,7 @@ class PlaylistController extends OCSController {
 	 * @param int $id Playlist ID
 	 * @return JSONResponse<Http::STATUS_OK, array{playlist: JukeboxPlaylistSummary, items: list<array{itemId: int, type: string, media: array<string, mixed>}>}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
 	 *
-	 * 200: The playlist; items whose media is gone are left out
+	 * 200: The playlist; items whose media is gone are left out, except stations Radio Browser stopped listing, which come as they were added with `unavailable` set
 	 * 401: Not signed in
 	 * 404: No such playlist
 	 */
@@ -318,7 +318,7 @@ class PlaylistController extends OCSController {
 	 * @param list<array{type: string, id: string|int}> $items Each by type (track, podcast, video, youtube, radio, chapter) and id (a station's Radio Browser UUID, a chapter's "bookId:position")
 	 * @return JSONResponse<Http::STATUS_OK, array{added: int, playlist: JukeboxPlaylistSummary}, array{}>|JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{error: string}, array{}>
 	 *
-	 * 200: Added; things that aren't in your library are skipped
+	 * 200: Added; things that aren't in your library are skipped, and so are stations Radio Browser doesn't list
 	 * 400: It's a smart playlist
 	 * 401: Not signed in
 	 * 404: No such playlist
@@ -445,7 +445,8 @@ class PlaylistController extends OCSController {
 			}
 			$type = is_string($item['type'] ?? null) ? $item['type'] : '';
 			$mediaId = is_scalar($item['id'] ?? null) ? (string)$item['id'] : '';
-			if (!in_array($type, PlaylistItem::TYPES, true) || $mediaId === '' || !$this->service->exists($userId, $type, $mediaId)) {
+			$media = in_array($type, PlaylistItem::TYPES, true) && $mediaId !== '' ? $this->service->find($userId, $type, $mediaId) : null;
+			if ($media === null) {
 				continue;
 			}
 			$entry = new PlaylistItem();
@@ -454,6 +455,10 @@ class PlaylistController extends OCSController {
 			$entry->setMediaType($type);
 			$entry->setMediaId($mediaId);
 			$entry->setAdded(time());
+			if ($type === 'radio') {
+				// What the playlist shows if the station is ever gone from radio-browser
+				$entry->setMediaData(json_encode(array_diff_key($media, array_flip(['id', 'userId', 'favorited', 'groups', 'unavailable'])), JSON_THROW_ON_ERROR));
+			}
 			$this->items->insert($entry);
 			$added++;
 		}
