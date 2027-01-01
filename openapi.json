@@ -1838,6 +1838,7 @@
                     {
                         "name": "range",
                         "in": "header",
+                        "description": "The part of the file to send, to seek or pick up where playback stopped",
                         "schema": {
                             "type": "string"
                         }
@@ -2543,6 +2544,7 @@
                     {
                         "name": "range",
                         "in": "header",
+                        "description": "The part of the file to send, to seek or pick up where playback stopped",
                         "schema": {
                             "type": "string"
                         }
@@ -5765,6 +5767,7 @@
                     {
                         "name": "range",
                         "in": "header",
+                        "description": "The part of the file to send, to seek or pick up where playback stopped",
                         "schema": {
                             "type": "string"
                         }
@@ -6252,7 +6255,8 @@
         "/ocs/v2.php/apps/jukebox/api/podcasts/opml": {
             "post": {
                 "operationId": "podcast-import-opml",
-                "summary": "Subscribe to every podcast an OPML file lists, as other podcast apps export. Podcasts already subscribed to are left as they are. Each new one shows right away under the file's name for it; its details and episodes are read in the background.",
+                "summary": "Subscribe to every podcast an OPML file lists",
+                "description": "Other podcast apps export their subscriptions as OPML files. Podcasts already subscribed to are left as they are. Each new one shows right away under the file's name for it; its details and episodes are read in the background.",
                 "tags": [
                     "podcast"
                 ],
@@ -8057,6 +8061,7 @@
                     {
                         "name": "range",
                         "in": "header",
+                        "description": "The part of the file to send, to seek or pick up where playback stopped",
                         "schema": {
                             "type": "string"
                         }
@@ -8634,7 +8639,9 @@
                         "schema": {
                             "type": "integer",
                             "format": "int64",
-                            "default": 50
+                            "default": 50,
+                            "minimum": 1,
+                            "maximum": 200
                         }
                     },
                     {
@@ -8903,7 +8910,9 @@
                         "schema": {
                             "type": "integer",
                             "format": "int64",
-                            "default": 50
+                            "default": 50,
+                            "minimum": 1,
+                            "maximum": 200
                         }
                     },
                     {
@@ -9826,11 +9835,13 @@
                     {
                         "name": "limit",
                         "in": "query",
-                        "description": "Most results per kind, up to 50",
+                        "description": "Most results per kind",
                         "schema": {
                             "type": "integer",
                             "format": "int64",
-                            "default": 10
+                            "default": 10,
+                            "minimum": 1,
+                            "maximum": 50
                         }
                     },
                     {
@@ -11337,6 +11348,7 @@
                     {
                         "name": "range",
                         "in": "header",
+                        "description": "The part of the file to send, to seek or pick up where playback stopped",
                         "schema": {
                             "type": "string"
                         }

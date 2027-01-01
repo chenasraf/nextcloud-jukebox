@@ -17,6 +17,7 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\Attribute\RequestHeader;
 use OCP\AppFramework\Http\DataDisplayResponse;
 use OCP\AppFramework\Http\FileDisplayResponse;
 use OCP\AppFramework\Http\JSONResponse;
@@ -285,9 +286,12 @@ class VideoController extends OCSController {
 	 * 401: User not authenticated
 	 * 404: Video not found
 	 * 416: Requested byte range is outside the file
+	 *
+	 * @psalm-suppress UndefinedAttributeClass RequestHeader is from Nextcloud 32; older servers ignore it
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	#[RequestHeader(name: 'range', description: 'The part of the file to send, to seek or pick up where playback stopped')]
 	#[ApiRoute(verb: 'GET', url: '/api/video/{id}/stream')]
 	public function streamVideo(int $id): StreamResponse|JSONResponse {
 		$user = $this->userSession->getUser();

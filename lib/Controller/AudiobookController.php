@@ -24,6 +24,7 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\Attribute\RequestHeader;
 use OCP\AppFramework\Http\DataDisplayResponse;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\StreamResponse;
@@ -461,9 +462,12 @@ class AudiobookController extends OCSController {
 	 * 401: Not signed in
 	 * 404: No such book or file
 	 * 416: Requested byte range is outside the file
+	 *
+	 * @psalm-suppress UndefinedAttributeClass RequestHeader is from Nextcloud 32; older servers ignore it
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	#[RequestHeader(name: 'range', description: 'The part of the file to send, to seek or pick up where playback stopped')]
 	#[ApiRoute(verb: 'GET', url: '/api/audiobooks/{id}/files/{index}/stream')]
 	public function streamFile(int $id, int $index): StreamResponse|JSONResponse {
 		$user = $this->userSession->getUser();

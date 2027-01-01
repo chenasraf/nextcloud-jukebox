@@ -36,7 +36,7 @@ class SearchController extends OCSController {
 	 *
 	 * @param string $q What to look for; at least 2 characters
 	 * @param string $types Comma-separated kinds to search (track, album, artist, podcast, episode, audiobook, video, radio); all when empty
-	 * @param int $limit Most results per kind, up to 50
+	 * @param int<1, 50> $limit Most results per kind
 	 * @return JSONResponse<Http::STATUS_OK, array{results: list<JukeboxSearchResult>}, array{}>
 	 *                                                                                           |JSONResponse<Http::STATUS_UNAUTHORIZED, array{error: string}, array{}>
 	 *

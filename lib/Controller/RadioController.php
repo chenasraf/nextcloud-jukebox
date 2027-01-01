@@ -49,7 +49,7 @@ class RadioController extends OCSController {
 	 * List all saved radio stations for current user, paginated
 	 *
 	 * @param int $offset Offset for pagination
-	 * @param int $limit Number of items to return
+	 * @param int<1, 200> $limit Number of items to return
 	 * @return JSONResponse<Http::STATUS_OK, array{stations: list<array<string, mixed>>}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
 	 *
 	 * 200: List of radio stations returned
@@ -63,7 +63,7 @@ class RadioController extends OCSController {
 			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
 		}
 
-		$stations = $this->stationMapper->findPaginatedByUserId($user->getUID(), $offset, $limit);
+		$stations = $this->stationMapper->findPaginatedByUserId($user->getUID(), $offset, max(1, min(200, $limit)));
 		return new JSONResponse(['stations' => array_values(array_map(fn (RadioStation $s) => $s->jsonSerialize(), $stations))]);
 	}
 
@@ -71,7 +71,7 @@ class RadioController extends OCSController {
 	 * List all favorited radio stations for current user, paginated
 	 *
 	 * @param int $offset Offset for pagination
-	 * @param int $limit Number of items to return
+	 * @param int<1, 200> $limit Number of items to return
 	 * @return JSONResponse<Http::STATUS_OK, array{stations: list<array<string, mixed>>}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED, array{message: string}, array{}>
 	 *
 	 * 200: List of radio stations returned
@@ -85,7 +85,7 @@ class RadioController extends OCSController {
 			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
 		}
 
-		$stations = $this->stationMapper->findFavoritesByUserId($user->getUID(), $offset, $limit);
+		$stations = $this->stationMapper->findFavoritesByUserId($user->getUID(), $offset, max(1, min(200, $limit)));
 		return new JSONResponse(['stations' => array_values(array_map(fn (RadioStation $s) => $s->jsonSerialize(), $stations))]);
 	}
 

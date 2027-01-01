@@ -32,6 +32,7 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\Attribute\RequestHeader;
 use OCP\AppFramework\Http\DataDisplayResponse;
 use OCP\AppFramework\Http\DataDownloadResponse;
 use OCP\AppFramework\Http\JSONResponse;
@@ -193,7 +194,9 @@ class PodcastController extends OCSController {
 	}
 
 	/**
-	 * Subscribe to every podcast an OPML file lists, as other podcast apps export.
+	 * Subscribe to every podcast an OPML file lists
+	 *
+	 * Other podcast apps export their subscriptions as OPML files.
 	 * Podcasts already subscribed to are left as they are. Each new one shows
 	 * right away under the file's name for it; its details and episodes are
 	 * read in the background.
@@ -950,9 +953,12 @@ class PodcastController extends OCSController {
 	 * 400: Invalid or missing media URL
 	 * 401: User is not authenticated
 	 * 404: Episode not found
+	 *
+	 * @psalm-suppress UndefinedAttributeClass RequestHeader is from Nextcloud 32; older servers ignore it
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	#[RequestHeader(name: 'range', description: 'The part of the file to send, to seek or pick up where playback stopped')]
 	#[ApiRoute(verb: 'GET', url: '/api/podcasts/episodes/{id}/stream')]
 	public function streamEpisode(
 		int $id,

@@ -27,6 +27,7 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\Attribute\RequestHeader;
 use OCP\AppFramework\Http\DataDisplayResponse;
 use OCP\AppFramework\Http\FileDisplayResponse;
 use OCP\AppFramework\Http\JSONResponse;
@@ -204,9 +205,12 @@ class PlaylistShareController extends OCSController {
 	 * 401: Not signed in
 	 * 404: No such playlist for you, it doesn't hold that, or the file is gone
 	 * 416: Requested byte range is outside the file
+	 *
+	 * @psalm-suppress UndefinedAttributeClass RequestHeader is from Nextcloud 32; older servers ignore it
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	#[RequestHeader(name: 'range', description: 'The part of the file to send, to seek or pick up where playback stopped')]
 	#[ApiRoute(verb: 'GET', url: '/api/playlists/{id}/media/{type}/{mediaId}/stream')]
 	public function stream(int $id, string $type, string $mediaId): StreamResponse|JSONResponse {
 		$owner = $this->ownerFor($id, $type, $mediaId);
