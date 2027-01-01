@@ -65,7 +65,7 @@
 - Your library follows your files: music, audiobooks and videos you add show up on their own, and files you delete leave the library
 - Open any song, album, audiobook or video in Files
 	]]></description>
-	<version>0.0.0</version>
+	<version>1.0.0</version>
 	<licence>agpl</licence>
 	<author mail="contact@casraf.dev" homepage="https://casraf.dev">Chen Asraf</author>
 	<namespace>Jukebox</namespace>
