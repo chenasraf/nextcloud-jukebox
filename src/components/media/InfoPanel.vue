@@ -30,7 +30,12 @@
         </template>
       </dl>
 
-      <div v-if="filesLink || pageLink" class="info-actions">
+      <div v-if="filesLink || pageLink || unsavedStation" class="info-actions">
+        <SaveStationButton
+          v-if="unsavedStation"
+          :station="unsavedStation"
+          variant="secondary"
+          with-label />
         <NcButton v-if="pageLink" variant="secondary" :to="pageLink.to">
           {{ pageLink.label }}
         </NcButton>
@@ -100,7 +105,9 @@
   import { axios } from '@/axios'
   import playback from '@/composables/usePlayback'
   import { useRadioNowPlaying } from '@/composables/useRadioNowPlaying'
-  import type { Album, Artist, AudiobookDetails } from '@/models/media'
+  import { useRadioStations } from '@/composables/useRadioStations'
+  import SaveStationButton from '@/components/media/SaveStationButton.vue'
+  import type { Album, Artist, AudiobookDetails, RadioStation } from '@/models/media'
   import { audiobookCoverUrl, audiobookToPlayables } from '@/utils/audiobooks'
   import { getAlbumPath, getArtistPath, getGenrePath } from '@/utils/routing'
   import { sanitizeShowNotes } from '@/utils/showNotes'
@@ -150,9 +157,29 @@
 
   export default defineComponent({
     name: 'InfoPanel',
-    components: { NcButton, NcEmptyContent, AccountMusic, FolderOpenOutline, MusicNoteOff },
+    components: {
+      NcButton,
+      NcEmptyContent,
+      AccountMusic,
+      FolderOpenOutline,
+      MusicNoteOff,
+      SaveStationButton,
+    },
     setup() {
       const media = playback.currentMedia
+      const radioStations = useRadioStations()
+
+      // A station the listener is trying out, offered to keep
+      watch(
+        () => media.value?.type === 'radio',
+        (isRadio) => isRadio && void radioStations.ensureLoaded().catch(() => {}),
+        { immediate: true },
+      )
+      const unsavedStation = computed(() => {
+        const item = media.value
+        if (item?.type !== 'radio' || !radioStations.loaded.value) return null
+        return radioStations.isSaved(item.remoteUuid) ? null : (item as unknown as RadioStation)
+      })
       const radio = useRadioNowPlaying()
 
       // Filled from the detail endpoints for the item showing
@@ -517,6 +544,7 @@
         rows,
         filesLink,
         pageLink,
+        unsavedStation,
         album,
         artist,
         book,

@@ -11,7 +11,7 @@ use OCA\Jukebox\Cron\FetchStationArtworkJob;
 use OCA\Jukebox\Db\RadioStation;
 use OCA\Jukebox\Db\RadioStationMapper;
 use OCA\Jukebox\Http\RemoteMedia;
-use OCA\Jukebox\Http\ResponseBody;
+use OCA\Jukebox\Service\RadioBrowser;
 use OCA\Jukebox\Service\RadioNowPlaying;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
@@ -41,6 +41,7 @@ class RadioController extends OCSController {
 		private LoggerInterface $logger,
 		private RadioNowPlaying $nowPlaying,
 		private IJobList $jobList,
+		private RadioBrowser $radioBrowser,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -102,48 +103,19 @@ class RadioController extends OCSController {
 	#[ApiRoute(verb: 'GET', url: '/api/radio/search/{name}')]
 	public function search(string $name): JSONResponse {
 		try {
-			$client = $this->httpClientService->newClient();
-			// A path segment: urlencode's "+" for a space would be searched for literally
-			$response = $client->get('http://de2.api.radio-browser.info/json/stations/byname/' . rawurlencode(trim($name)), [
-				'headers' => [
-					'User-Agent' => self::USER_AGENT
-				],
-			]);
-			/** @var mixed $data */
-			$data = json_decode(ResponseBody::text($response), true, 512, JSON_THROW_ON_ERROR);
-
-			$stations = [];
-			foreach (is_array($data) ? $data : [] as $item) {
-				if (!is_array($item) || !is_string($item['stationuuid'] ?? null)) {
-					continue;
-				}
-				$station = new RadioStation();
-				$station->setRemoteUuid($item['stationuuid']);
-				$station->setName('');
-				$station->setStreamUrl('');
-				// Radio Browser's names for the same fields
-				$station->fill([
-					'name' => $item['name'] ?? null,
-					'streamUrl' => $item['url_resolved'] ?? null,
-					'homepage' => $item['homepage'] ?? null,
-					'country' => $item['country'] ?? null,
-					'state' => $item['state'] ?? null,
-					'language' => $item['language'] ?? null,
-					'bitrate' => $item['bitrate'] ?? null,
-					'codec' => $item['codec'] ?? null,
-					'tags' => $item['tags'] ?? null,
-				]);
-				$station->setLastUpdated(time());
-				// The favicon URL rides along in rawData until the station is saved
-				$station->setRawData(json_encode($item, JSON_THROW_ON_ERROR));
-
-				$stations[] = $station->jsonSerialize();
-			}
-
+			$stations = array_map(fn (RadioStation $s) => $s->jsonSerialize(), $this->radioBrowser->search($name));
 			return new JSONResponse(['stations' => $stations]);
 		} catch (\Throwable $e) {
 			return new JSONResponse(['message' => 'Search failed'], Http::STATUS_INTERNAL_SERVER_ERROR);
 		}
+	}
+
+	/**
+	 * The user's saved station, or the station as radio-browser lists it, so
+	 * a station plays before anyone saves it
+	 */
+	private function findStation(string $userId, string $uuid): ?RadioStation {
+		return $this->stationMapper->findByRemoteUuid($userId, $uuid) ?? $this->radioBrowser->station($uuid);
 	}
 
 	/**
@@ -306,14 +278,14 @@ class RadioController extends OCSController {
 	}
 
 	/**
-	 * What a saved station is playing right now, when its stream says
+	 * What a station is playing right now, when its stream says
 	 *
 	 * @param string $uuid The station's Radio Browser UUID
 	 * @return JSONResponse<Http::STATUS_OK, array{title: ?string}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
 	 *
 	 * 200: The song ("Artist - Title" as the station sends it), or null when the station doesn't say
 	 * 401: Not signed in
-	 * 404: No such saved station
+	 * 404: The user hasn't saved the station and Radio Browser doesn't list it
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/radio/{uuid}/now-playing')]
@@ -322,7 +294,7 @@ class RadioController extends OCSController {
 		if (!$user) {
 			return new JSONResponse(['message' => 'Unauthenticated'], Http::STATUS_UNAUTHORIZED);
 		}
-		$station = $this->stationMapper->findByRemoteUuid($user->getUID(), $uuid);
+		$station = $this->findStation($user->getUID(), $uuid);
 		if (!$station) {
 			return new JSONResponse(['message' => 'Station not found'], Http::STATUS_NOT_FOUND);
 		}
@@ -341,7 +313,7 @@ class RadioController extends OCSController {
 	 * 416: The asked-for range is past what the station has
 	 * 400: The station has no stream address
 	 * 401: Not signed in
-	 * 404: No such saved station
+	 * 404: The user hasn't saved the station and Radio Browser doesn't list it
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
@@ -356,7 +328,7 @@ class RadioController extends OCSController {
 			);
 		}
 
-		$station = $this->stationMapper->findByRemoteUuid($user->getUID(), $uuid);
+		$station = $this->findStation($user->getUID(), $uuid);
 		if (!$station) {
 			return new JSONResponse(
 				['message' => 'Station not found'],
@@ -374,18 +346,7 @@ class RadioController extends OCSController {
 			);
 		}
 
-		// Count the play on Radio Browser; it's courtesy, so it gets little time
-		try {
-			$client = $this->httpClientService->newClient();
-			$client->post('http://de2.api.radio-browser.info/json/url/' . urlencode($uuid), [
-				'timeout' => 2,
-				'headers' => [
-					'User-Agent' => self::USER_AGENT,
-				],
-			]);
-		} catch (\Throwable $e) {
-			$this->logger->warning('Failed to notify RadioBrowser click counter', ['uuid' => $uuid, 'exception' => $e]);
-		}
+		$this->radioBrowser->countClick($uuid);
 
 		// Cache-busting, so no cache between here and the station replays old audio
 		$separator = str_contains($streamUrl, '?') ? '&' : '?';

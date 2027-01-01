@@ -9529,7 +9529,7 @@
         "/ocs/v2.php/apps/jukebox/api/radio/{uuid}/now-playing": {
             "get": {
                 "operationId": "radio-now-playing",
-                "summary": "What a saved station is playing right now, when its stream says",
+                "summary": "What a station is playing right now, when its stream says",
                 "tags": [
                     "radio"
                 ],
@@ -9626,7 +9626,7 @@
                         }
                     },
                     "404": {
-                        "description": "No such saved station",
+                        "description": "The user hasn't saved the station and Radio Browser doesn't list it",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -9778,7 +9778,7 @@
                         }
                     },
                     "404": {
-                        "description": "No such saved station",
+                        "description": "The user hasn't saved the station and Radio Browser doesn't list it",
                         "content": {
                             "application/json": {
                                 "schema": {

@@ -23,7 +23,9 @@ export function podcastEpisodeToPlayable(episode: PodcastEpisode): Playable {
 }
 
 export function radioStationToPlayable(station: RadioStation): Playable {
-  return { type: 'radio', ...station }
+  // A station nobody saved has no id of its own; its radio-browser id keeps it
+  // apart from other unsaved stations in the queue
+  return { type: 'radio', ...station, id: station.id ?? station.remoteUuid }
 }
 
 export function toPlayable<T extends Track | PodcastEpisode | RadioStation | Playable>(
@@ -1049,8 +1051,42 @@ onActive('canplay', () => {
   })
 })
 
+/**
+ * A station nobody saved plays from radio-browser's listing, which can drop it.
+ * Retrying that would take minutes to end in "Lost the connection", so the
+ * first failure asks whether the station is still there at all.
+ */
+async function stopIfStationGone(media: Playable) {
+  try {
+    await axios.get(`/radio/${media.remoteUuid}/now-playing`)
+  } catch (err) {
+    const status = (err as { response?: { status?: number } }).response?.status
+    if (status !== 404 || currentMedia.value !== media) return
+    stopReconnecting()
+    pausedByListener = true
+    loading.value = false
+    isPlaying.value = false
+    showError(
+      t(
+        'jukebox',
+        '{station} isn’t available any more',
+        { station: String(media.name ?? '') },
+        { escape: false },
+      ),
+    )
+  }
+}
+
+/** The station last asked about, so a run of retries asks only once */
+let checkedStation: Playable | null = null
+
 onActive('error', () => {
   // console.log('[audio event] error');
+  const media = currentMedia.value
+  if (media?.type === 'radio' && checkedStation !== media) {
+    checkedStation = media
+    void stopIfStationGone(media)
+  }
   if (reconnect()) return
   loading.value = false
 })

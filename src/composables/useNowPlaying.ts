@@ -6,6 +6,7 @@ export type PlayState = 'playing' | 'paused' | null
 export interface PlayableRef {
   type: string
   id: unknown
+  remoteUuid?: unknown
   bookId?: unknown
   fileIndex?: unknown
   startAt?: unknown
@@ -33,6 +34,10 @@ export function isNowPlaying(item: PlayableRef | null | undefined): boolean {
     }
     const at = playback.currentTime.value
     return at >= item.startAt && at < item.endAt
+  }
+  // A station keeps its radio-browser id when it's saved while playing; its own id changes
+  if (item.type === 'radio' && item.remoteUuid != null) {
+    return String(media.remoteUuid) === String(item.remoteUuid)
   }
   return String(media.id) === String(item.id)
 }

@@ -2,89 +2,160 @@
   <Page placeholder="card" :loader="stationsLoader" :error-message="errorMessage">
     <template #title> Radio Stations </template>
 
-    <SearchRadioStationModal
-      v-if="isSearchModalOpen"
-      @add-station="addStation"
-      @close="isSearchModalOpen = false"
-      :stations="stations" />
-
-    <NcNoteCard v-if="favoritesLoader.failed" type="error" class="section-error">
-      <p>{{ t('jukebox', 'Couldn’t load your favorite stations.') }}</p>
-      <NcButton @click="favoritesLoader.reload">
-        <template #icon><Refresh :size="20" /></template>
-        {{ t('jukebox', 'Try again') }}
-      </NcButton>
-    </NcNoteCard>
-
-    <div v-else-if="favorites.length">
-      <h4>Favorites</h4>
-      <div class="radio-station-list">
-        <SelectableItem
-          v-for="station in favorites"
-          :key="station.remoteUuid"
-          :selection="selection"
-          :item-key="station.remoteUuid"
-          layout="card">
-          <RadioStationCardItem
-            :station="station"
-            @click="playStation(station)"
-            @unfavorite="setFavorite(station, false)"
-            @remove="removeStation(station)"
-            @play-next="playNext(station)"
-            @add-to-queue="addToQueue(station)"
-            @edit-groups="editingGroups = station" />
-        </SelectableItem>
-      </div>
+    <div class="station-search" @keydown.esc="searchTerm = ''">
+      <NcTextField
+        ref="searchField"
+        v-model="searchTerm"
+        :label="t('jukebox', 'Search stations')"
+        :placeholder="t('jukebox', 'Station name, city or genre')"
+        trailing-button-icon="close"
+        :show-trailing-button="searchTerm !== ''"
+        @trailing-button-click="searchTerm = ''">
+        <template #icon><Magnify :size="20" /></template>
+      </NcTextField>
     </div>
 
-    <div v-if="stations.length">
-      <h4>
-        My Stations
+    <!-- A station the listener is trying out, so coming back here shows what's on and how to keep it -->
+    <section v-if="tryingStation">
+      <h4>{{ t('jukebox', 'Now playing') }}</h4>
+      <div class="radio-station-list">
+        <RadioStationCardItem
+          :station="tryingStation"
+          disable-play
+          @click="playback.togglePlay"
+          @play-next="playNext(tryingStation)"
+          @add-to-queue="addToQueue(tryingStation)" />
+      </div>
+    </section>
 
-        <NcButton @click="isSearchModalOpen = true">
-          <template #icon>
-            <Plus />
-          </template>
-          Add
+    <section v-if="searching">
+      <h4>{{ t('jukebox', 'Stations') }}</h4>
+
+      <LoadingPlaceholder v-if="searchLoading" variant="card" :count="4" />
+
+      <NcEmptyContent
+        v-else-if="searchFailed"
+        :name="t('jukebox', 'Couldn’t search stations')"
+        :description="t('jukebox', 'Check your connection, or try again in a moment.')">
+        <template #icon><AlertCircleOutline /></template>
+        <template #action>
+          <NcButton @click="performSearch">
+            <template #icon><Refresh :size="20" /></template>
+            {{ t('jukebox', 'Try again') }}
+          </NcButton>
+        </template>
+      </NcEmptyContent>
+
+      <NcEmptyContent
+        v-else-if="!shownResults.length"
+        :name="t('jukebox', 'No stations found')"
+        :description="t('jukebox', 'Try a station name, a city or a genre.')">
+        <template #icon><MagnifyRemoveOutline /></template>
+      </NcEmptyContent>
+
+      <div v-else class="radio-station-list">
+        <RadioStationCardItem
+          v-for="station in shownResults"
+          :key="station.remoteUuid"
+          :station="station"
+          @click="playStation(station)"
+          @favorite="setFavorite(station, true)"
+          @unfavorite="setFavorite(station, false)"
+          @remove="removeStation(station)"
+          @play-next="playNext(station)"
+          @add-to-queue="addToQueue(station)"
+          @edit-groups="editingGroups = station" />
+      </div>
+    </section>
+
+    <template v-else>
+      <NcNoteCard v-if="favoritesLoader.failed" type="error" class="section-error">
+        <p>{{ t('jukebox', 'Couldn’t load your favorite stations.') }}</p>
+        <NcButton @click="favoritesLoader.reload">
+          <template #icon><Refresh :size="20" /></template>
+          {{ t('jukebox', 'Try again') }}
         </NcButton>
-      </h4>
-      <div
-        v-if="allGroups.length"
-        class="group-filter"
-        role="group"
-        :aria-label="t('jukebox', 'Show stations in')">
-        <NcCheckboxRadioSwitch
-          v-for="option in groupOptions"
-          :key="option.value"
-          :model-value="groupFilter"
-          :value="option.value"
-          name="station-group"
-          type="radio"
-          button-variant
-          button-variant-grouped="horizontal"
-          @update:model-value="groupFilter = option.value">
-          {{ option.label }}
-        </NcCheckboxRadioSwitch>
+      </NcNoteCard>
+
+      <div v-else-if="favorites.length">
+        <h4>Favorites</h4>
+        <div class="radio-station-list">
+          <SelectableItem
+            v-for="station in favorites"
+            :key="station.remoteUuid"
+            :selection="selection"
+            :item-key="station.remoteUuid"
+            layout="card">
+            <RadioStationCardItem
+              :station="station"
+              @click="playStation(station)"
+              @unfavorite="setFavorite(station, false)"
+              @remove="removeStation(station)"
+              @play-next="playNext(station)"
+              @add-to-queue="addToQueue(station)"
+              @edit-groups="editingGroups = station" />
+          </SelectableItem>
+        </div>
       </div>
-      <div class="radio-station-list">
-        <SelectableItem
-          v-for="station in shownStations"
-          :key="station.remoteUuid"
-          :selection="selection"
-          :item-key="station.remoteUuid"
-          layout="card">
-          <RadioStationCardItem
-            :station="station"
-            @click="playStation(station)"
-            @favorite="setFavorite(station, true)"
-            @unfavorite="setFavorite(station, false)"
-            @remove="removeStation(station)"
-            @play-next="playNext(station)"
-            @add-to-queue="addToQueue(station)"
-            @edit-groups="editingGroups = station" />
-        </SelectableItem>
+
+      <div v-if="stations.length">
+        <h4>My Stations</h4>
+        <div
+          v-if="allGroups.length"
+          class="group-filter"
+          role="group"
+          :aria-label="t('jukebox', 'Show stations in')">
+          <NcCheckboxRadioSwitch
+            v-for="option in groupOptions"
+            :key="option.value"
+            :model-value="groupFilter"
+            :value="option.value"
+            name="station-group"
+            type="radio"
+            button-variant
+            button-variant-grouped="horizontal"
+            @update:model-value="groupFilter = option.value">
+            {{ option.label }}
+          </NcCheckboxRadioSwitch>
+        </div>
+        <div class="radio-station-list">
+          <SelectableItem
+            v-for="station in shownStations"
+            :key="station.remoteUuid"
+            :selection="selection"
+            :item-key="station.remoteUuid"
+            layout="card">
+            <RadioStationCardItem
+              :station="station"
+              @click="playStation(station)"
+              @favorite="setFavorite(station, true)"
+              @unfavorite="setFavorite(station, false)"
+              @remove="removeStation(station)"
+              @play-next="playNext(station)"
+              @add-to-queue="addToQueue(station)"
+              @edit-groups="editingGroups = station" />
+          </SelectableItem>
+        </div>
       </div>
-    </div>
+
+      <NcEmptyContent
+        v-if="!favorites.length && !stations.length && !favoritesLoader.loading"
+        :name="t('jukebox', 'No stations yet')"
+        :description="
+          t(
+            'jukebox',
+            'Search for radio stations from around the world, listen to any of them, and save the ones you like.',
+          )
+        ">
+        <template #icon><Radio /></template>
+        <template #action>
+          <NcButton variant="primary" @click="focusSearch">
+            <template #icon><Magnify :size="20" /></template>
+            {{ t('jukebox', 'Search stations') }}
+          </NcButton>
+        </template>
+      </NcEmptyContent>
+    </template>
 
     <GroupsDialog
       v-if="editingGroups"
@@ -103,26 +174,11 @@
       :save="storeGroups"
       @saved="saveGroups"
       @close="editingGroups = null" />
-
-    <NcEmptyContent
-      v-if="!favorites.length && !stations.length && !favoritesLoader.loading"
-      :name="t('jukebox', 'No stations yet')"
-      :description="
-        t('jukebox', 'Find radio stations from around the world and keep the ones you like here.')
-      ">
-      <template #icon><Radio /></template>
-      <template #action>
-        <NcButton variant="primary" @click="isSearchModalOpen = true">
-          <template #icon><Magnify :size="20" /></template>
-          {{ t('jukebox', 'Search stations') }}
-        </NcButton>
-      </template>
-    </NcEmptyContent>
   </Page>
 </template>
 
 <script lang="ts">
-  import { computed, defineComponent, markRaw, ref } from 'vue'
+  import { computed, defineComponent, markRaw, ref, watch } from 'vue'
   import SelectableItem from '@/components/SelectableItem.vue'
   import { registerSelection, useSelection, type SelectionAction } from '@/composables/useSelection'
   import { forEachItem, playlistAction, queueActions } from '@/utils/selectionActions'
@@ -132,18 +188,21 @@
   import { t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
   import { useLoader } from '@/composables/useLoader'
+  import { allPages, useRadioStations } from '@/composables/useRadioStations'
   import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
+  import NcTextField from '@nextcloud/vue/components/NcTextField'
   import GroupsDialog from '@/components/GroupsDialog.vue'
+  import LoadingPlaceholder from '@/components/LoadingPlaceholder.vue'
   import Page from '@/components/Page.vue'
   import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+  import AlertCircleOutline from '@icons/AlertCircleOutline.vue'
+  import MagnifyRemoveOutline from '@icons/MagnifyRemoveOutline.vue'
   import Radio from '@icons/Radio.vue'
   import Magnify from '@icons/Magnify.vue'
   import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
   import Refresh from '@icons/Refresh.vue'
   import RadioStationCardItem from '@/components/media/RadioStationCardItem.vue'
   import NcButton from '@nextcloud/vue/components/NcButton'
-  import SearchRadioStationModal from '@/components/media/SearchRadioStationModal.vue'
-  import Plus from '@icons/Plus.vue'
   import type { RadioStation } from '@/models/media'
   import playback, { radioStationToPlayable, toPlayable } from '@/composables/usePlayback'
 
@@ -152,22 +211,24 @@
     components: {
       SelectableItem,
       NcCheckboxRadioSwitch,
+      NcTextField,
       GroupsDialog,
+      LoadingPlaceholder,
       NcEmptyContent,
+      AlertCircleOutline,
+      MagnifyRemoveOutline,
       Radio,
       Magnify,
       Page,
       NcButton,
       RadioStationCardItem,
-      SearchRadioStationModal,
-      Plus,
       NcNoteCard,
       Refresh,
     },
     setup() {
-      const stations = ref<RadioStation[]>([])
+      const radio = useRadioStations()
+      const stations = radio.stations
       const favorites = ref<RadioStation[]>([])
-      const isSearchModalOpen = ref(false)
 
       const playStation = (station: RadioStation) => {
         playback.playMedia(toPlayable(station))
@@ -181,25 +242,8 @@
         playback.addAsNext(toPlayable(station))
       }
 
-      // The API pages its lists; the page shows every saved station
-      const allPages = async (url: string): Promise<RadioStation[]> => {
-        const limit = 200
-        const all: RadioStation[] = []
-        for (let offset = 0; ; offset += limit) {
-          const res = await axios.get(url, { params: { offset, limit } })
-          const page: RadioStation[] = res.data.stations
-          all.push(...page)
-          if (page.length < limit) return all
-        }
-      }
-
       const errorMessage = t('jukebox', 'Couldn’t load your radio stations')
-      const stationsLoader = useLoader(
-        async () => {
-          stations.value = await allPages('/radio/stations')
-        },
-        { label: 'stations' },
-      )
+      const stationsLoader = useLoader(() => radio.load(), { label: 'stations' })
       // Loaded on its own so a failure here leaves the station list usable
       const favoritesLoader = useLoader(
         async () => {
@@ -208,9 +252,60 @@
         { label: 'favorite stations' },
       )
 
-      const addStation = async (station: RadioStation) => {
-        stations.value.unshift(station)
+      // The station playing, while the listener hasn't saved it
+      const tryingStation = computed<RadioStation | null>(() => {
+        const media = playback.currentMedia.value
+        if (media?.type !== 'radio' || !radio.loaded.value || radio.isSaved(media.remoteUuid)) {
+          return null
+        }
+        return media as unknown as RadioStation
+      })
+
+      // Searching radio-browser; results take the place of the saved stations
+      const searchField = ref<InstanceType<typeof NcTextField> | null>(null)
+      const searchTerm = ref('')
+      const searchResults = ref<RadioStation[]>([])
+      const searchLoading = ref(false)
+      const searchFailed = ref(false)
+      const searching = computed(() => searchTerm.value.trim() !== '')
+      // A result the listener saved shows as their saved copy, with its star and groups
+      const shownResults = computed(() =>
+        searchResults.value.map((station) => radio.savedCopy(station.remoteUuid) ?? station),
+      )
+
+      // Typing fires overlapping searches; only the latest one may write results
+      let latestSearch = 0
+      const performSearch = async () => {
+        const search = ++latestSearch
+        searchFailed.value = false
+        const term = searchTerm.value.trim()
+        if (!term) {
+          searchResults.value = []
+          searchLoading.value = false
+          return
+        }
+        searchLoading.value = true
+        try {
+          const res = await axios.get(`/radio/search/${encodeURIComponent(term)}`)
+          if (search !== latestSearch) return
+          searchResults.value = res.data.stations
+        } catch (err) {
+          if (search !== latestSearch) return
+          console.error('Search failed:', err)
+          searchResults.value = []
+          searchFailed.value = true
+        } finally {
+          if (search === latestSearch) searchLoading.value = false
+        }
       }
+      let debounceTimeout: number | undefined
+      watch(searchTerm, (term) => {
+        window.clearTimeout(debounceTimeout)
+        // Shows straight away, rather than the last search's results, while the new one waits
+        if (term.trim()) searchLoading.value = true
+        debounceTimeout = window.setTimeout(performSearch, 400)
+      })
+      const focusSearch = () => searchField.value?.focus()
 
       // The favorites row and the station list each hold their own copy of a
       // station: the star changes on both
@@ -264,17 +359,10 @@
           groupFilter.value = ''
       }
 
-      const removeStation = async (station: RadioStation) => {
-        try {
-          const index = stations.value.findIndex((s) => s.remoteUuid === station.remoteUuid)
-          if (index !== -1) {
-            stations.value.splice(index, 1)
-          }
-          if (station.favorited) {
-            setFavorite(station, false)
-          }
-        } catch (err) {
-          console.error('Failed to remove station:', err)
+      const removeStation = (station: RadioStation) => {
+        radio.forget(station.remoteUuid)
+        if (station.favorited) {
+          setFavorite(station, false)
         }
       }
 
@@ -331,6 +419,7 @@
       )
 
       return {
+        playback,
         selection,
         groupFilter,
         allGroups,
@@ -345,9 +434,16 @@
         t,
         stations,
         favorites,
-        isSearchModalOpen,
+        tryingStation,
+        searchField,
+        searchTerm,
+        searching,
+        searchLoading,
+        searchFailed,
+        shownResults,
+        performSearch,
+        focusSearch,
         playStation,
-        addStation,
         removeStation,
         setFavorite,
         playNext,
@@ -360,6 +456,11 @@
 <style scoped>
   .section-error p {
     margin-bottom: 0.5rem;
+  }
+
+  .station-search {
+    max-width: 480px;
+    margin-bottom: 1rem;
   }
 
   .radio-station-list {

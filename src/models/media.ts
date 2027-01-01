@@ -84,7 +84,8 @@ export interface PodcastEpisode {
 }
 
 export interface RadioStation {
-  id: number
+  /** Null for a station from radio-browser the listener hasn't saved */
+  id: number | null
   remoteUuid: string
   name: string
   streamUrl: string

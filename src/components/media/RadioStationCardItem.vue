@@ -22,8 +22,9 @@
           {{ [station.country, station.language].filter(Boolean).join(' · ') }}
         </div>
       </div>
-      <div v-if="station.id != null">
+      <div>
         <NcButton
+          v-if="saved"
           :aria-label="
             station.favorited
               ? t('jukebox', 'Remove from favorites')
@@ -37,6 +38,7 @@
             <StarOutline v-else :size="20" />
           </template>
         </NcButton>
+        <SaveStationButton v-else :station="station" />
 
         <NcActions class="actions-button" @click.stop="null">
           <slot name="actions-start" />
@@ -63,7 +65,7 @@
           </NcActionButton>
 
           <NcActionButton
-            v-if="station.id != null"
+            v-if="saved"
             close-after-click
             @click.stop="addToPlaylist([{ type: 'radio', id: station.remoteUuid }])">
             <template #icon>
@@ -74,7 +76,7 @@
           </NcActionButton>
 
           <NcActionButton
-            v-if="station.id != null"
+            v-if="saved"
             close-after-click
             @click.stop="$emit('edit-groups', station)">
             <template #icon><TagMultipleOutline :size="20" /></template>
@@ -82,7 +84,7 @@
           </NcActionButton>
 
           <NcActionButton
-            v-if="!disableDelete"
+            v-if="saved && !disableDelete"
             :disabled="busy !== null"
             @click.stop="remove(station)">
             <template #icon>
@@ -94,17 +96,6 @@
 
           <slot name="actions-end" />
         </NcActions>
-      </div>
-      <div v-else>
-        <NcButton
-          :aria-label="t('jukebox', 'Add station')"
-          :disabled="busy !== null"
-          @click.stop="addStation(station)">
-          <template #icon>
-            <NcLoadingIcon v-if="busy === 'add'" :size="20" />
-            <Plus v-else :size="20" />
-          </template>
-        </NcButton>
       </div>
     </div>
   </div>
@@ -130,11 +121,12 @@
   import SkipNext from '@icons/SkipNext.vue'
   import Play from '@icons/Play.vue'
   import PlaylistPlus from '@icons/PlaylistPlus.vue'
-  import Plus from '@icons/Plus.vue'
   import Delete from '@icons/Delete.vue'
   import type { RadioStation } from '@/models/media'
   import { playStateOf } from '@/composables/useNowPlaying'
+  import { useRadioStations } from '@/composables/useRadioStations'
   import PlayStateOverlay from '@/components/media/PlayStateOverlay.vue'
+  import SaveStationButton from '@/components/media/SaveStationButton.vue'
 
   export default defineComponent({
     name: 'RadioStationCardItem',
@@ -166,7 +158,6 @@
     },
     emits: [
       'click',
-      'add',
       'remove',
       'favorite',
       'unfavorite',
@@ -183,7 +174,7 @@
       Star,
       StarOutline,
       NcButton,
-      Plus,
+      SaveStationButton,
       Play,
       SkipNext,
       PlaylistPlus,
@@ -194,7 +185,16 @@
     },
     setup(props, { emit }) {
       const onPlay = () => emit('click')
-      const playState = computed(() => playStateOf({ type: 'radio', id: props.station.id }))
+      const radioStations = useRadioStations()
+      // A search result has no id of its own, and a queued unsaved station goes by
+      // its radio-browser id; a station saved elsewhere shows as saved
+      const saved = computed(
+        () =>
+          typeof props.station.id === 'number' || radioStations.isSaved(props.station.remoteUuid),
+      )
+      const playState = computed(() =>
+        playStateOf({ type: 'radio', id: props.station.id, remoteUuid: props.station.remoteUuid }),
+      )
       const radio = useRadioNowPlaying()
       // The song, on the card of the station that's playing
       const nowPlaying = computed(() =>
@@ -204,24 +204,8 @@
       const onAddToQueue = () => emit('add-to-queue', props.station)
 
       // One request at a time per card, so a double click can't send twice
-      const busy = ref<'add' | 'favorite' | 'remove' | null>(null)
+      const busy = ref<'favorite' | 'remove' | null>(null)
       const nameOf = (station: RadioStation) => station.name || t('jukebox', 'this station')
-
-      const addStation = async (station: RadioStation) => {
-        if (busy.value) return
-        busy.value = 'add'
-        try {
-          const res = await axios.post('/radio/stations', { station })
-          emit('add', res.data.station)
-        } catch (err) {
-          console.error('Failed to add radio station:', err)
-          showError(
-            t('jukebox', 'Couldn’t add {name}', { name: nameOf(station) }, { escape: false }),
-          )
-        } finally {
-          busy.value = null
-        }
-      }
 
       // The star flips straight away and flips back if the server says no
       const setFavorite = async (station: RadioStation, favorited: boolean) => {
@@ -261,6 +245,7 @@
         busy.value = 'remove'
         try {
           await axios.delete(`/radio/stations/${station.remoteUuid}`)
+          radioStations.forget(station.remoteUuid)
           emit('remove', station)
         } catch (err) {
           console.error('Failed to remove radio station:', err)
@@ -273,6 +258,7 @@
       }
 
       return {
+        saved,
         playState,
         addToPlaylist: useAddToPlaylist().addToPlaylist,
         nowPlaying,
@@ -280,7 +266,6 @@
         onPlay,
         onPlayNext,
         onAddToQueue,
-        addStation,
         setFavorite,
         remove,
         t,

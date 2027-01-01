@@ -1,0 +1,97 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Jukebox\Tests\Unit\Service;
+
+use OCA\Jukebox\Service\RadioBrowser;
+use OCP\Http\Client\IClient;
+use OCP\Http\Client\IClientService;
+use OCP\Http\Client\IResponse;
+use OCP\ICache;
+use OCP\ICacheFactory;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
+
+class RadioBrowserTest extends TestCase {
+	private const UUID = '96062a7b-0601-11e8-ae97-52543be04c81';
+
+	private IClient&MockObject $client;
+	/** @var array<string, mixed> */
+	private array $cached = [];
+	private RadioBrowser $radioBrowser;
+
+	protected function setUp(): void {
+		$this->client = $this->createMock(IClient::class);
+		$clientService = $this->createMock(IClientService::class);
+		$clientService->method('newClient')->willReturn($this->client);
+
+		$cache = $this->createMock(ICache::class);
+		$cache->method('get')->willReturnCallback(fn (string $key): mixed => $this->cached[$key] ?? null);
+		$cache->method('set')->willReturnCallback(function (string $key, mixed $value): bool {
+			$this->cached[$key] = $value;
+			return true;
+		});
+		$cacheFactory = $this->createMock(ICacheFactory::class);
+		$cacheFactory->method('createDistributed')->willReturn($cache);
+
+		$this->radioBrowser = new RadioBrowser($clientService, $cacheFactory, $this->createMock(LoggerInterface::class));
+	}
+
+	private function respond(string $body): void {
+		$response = $this->createMock(IResponse::class);
+		$response->method('getBody')->willReturn($body);
+		$this->client->expects($this->once())->method('get')
+			->with($this->stringEndsWith('/stations/byuuid/' . self::UUID))
+			->willReturn($response);
+	}
+
+	public function testToStationMapsRadioBrowserFields(): void {
+		$station = RadioBrowser::toStation([
+			'stationuuid' => self::UUID,
+			'name' => 'BBC Radio 1',
+			'url_resolved' => 'https://stream.example/radio1',
+			'country' => 'The United Kingdom',
+			'bitrate' => 128,
+			'tags' => 'pop,chart',
+		]);
+
+		$this->assertNotNull($station);
+		$this->assertNull($station->getId());
+		$this->assertSame(self::UUID, $station->getRemoteUuid());
+		$this->assertSame('BBC Radio 1', $station->getName());
+		$this->assertSame('https://stream.example/radio1', $station->getStreamUrl());
+		$this->assertSame('The United Kingdom', $station->getCountry());
+		$this->assertSame(128, $station->getBitrate());
+	}
+
+	public function testToStationSkipsItemsWithoutUuid(): void {
+		$this->assertNull(RadioBrowser::toStation(['name' => 'No id']));
+		$this->assertNull(RadioBrowser::toStation(['stationuuid' => '']));
+	}
+
+	public function testStationIsLookedUpOnceThenCached(): void {
+		$this->respond(json_encode([['stationuuid' => self::UUID, 'name' => 'Jazz FM', 'url_resolved' => 'https://stream.example/jazz']]));
+
+		$first = $this->radioBrowser->station(self::UUID);
+		$second = $this->radioBrowser->station(self::UUID);
+
+		$this->assertSame('Jazz FM', $first?->getName());
+		$this->assertSame('https://stream.example/jazz', $second?->getStreamUrl());
+	}
+
+	public function testUnknownStationIsRememberedAsMissing(): void {
+		$this->respond('[]');
+
+		$this->assertNull($this->radioBrowser->station(self::UUID));
+		$this->assertNull($this->radioBrowser->station(self::UUID));
+	}
+
+	public function testUnreachableRadioBrowserIsNotCached(): void {
+		$this->client->expects($this->exactly(2))->method('get')->willThrowException(new \RuntimeException('down'));
+
+		$this->assertNull($this->radioBrowser->station(self::UUID));
+		$this->assertNull($this->radioBrowser->station(self::UUID));
+	}
+}

@@ -11,9 +11,12 @@
         <component :is="fallbackIcon" v-else :size="28" />
       </button>
       <div class="now-text">
-        <button type="button" class="now-title" :title="title" @click="openInfo">{{
-          title
-        }}</button>
+        <div class="now-title-row">
+          <button type="button" class="now-title" :title="title" @click="openInfo">{{
+            title
+          }}</button>
+          <SaveStationButton v-if="station" class="now-save" :station="station" size="small" />
+        </div>
         <div
           v-if="secondLine.length"
           class="now-second"
@@ -44,6 +47,8 @@
   import Music from '@icons/Music.vue'
   import Podcast from '@icons/Podcast.vue'
   import RadioTower from '@icons/RadioTower.vue'
+  import SaveStationButton from '@/components/media/SaveStationButton.vue'
+  import type { RadioStation } from '@/models/media'
 
   interface Part {
     text: string
@@ -64,8 +69,12 @@
 
   export default defineComponent({
     name: 'NowPlaying',
+    components: { SaveStationButton },
     setup() {
       const media = playback.currentMedia
+      const station = computed(() =>
+        media.value?.type === 'radio' ? (media.value as unknown as RadioStation) : null,
+      )
       const radio = useRadioNowPlaying()
       const sidebar = useSidebar()
 
@@ -162,7 +171,7 @@
         { immediate: true },
       )
 
-      return { media, cover, coverFailed, title, secondLine, fallbackIcon, openInfo, t }
+      return { media, station, cover, coverFailed, title, secondLine, fallbackIcon, openInfo, t }
     },
   })
 </script>
@@ -204,6 +213,23 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
+  }
+
+  // The player bar places this component's parts in its own grid, so the
+  // button rides in the title's row rather than taking a cell of its own
+  .now-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  .now-title-row .now-title {
+    min-width: 0;
+  }
+
+  .now-save {
+    flex-shrink: 0;
   }
 
   .now-title,
