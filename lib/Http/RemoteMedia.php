@@ -30,10 +30,16 @@ use Psr\Log\LoggerInterface;
  * redirects are followed here, each hop a request of its own that the client
  * checks.
  *
+ * An HLS playlist, which stations that stream in segments serve, isn't passed
+ * through as it arrives: its relative addresses would resolve against Jukebox.
+ * It's fetched whole and sent with every address pointing at the station.
+ *
  * @template-extends StreamResponse<Http::STATUS_OK|Http::STATUS_PARTIAL_CONTENT|Http::STATUS_REQUEST_RANGE_NOT_SATISFIABLE, array{}>
  */
 final class RemoteMedia extends StreamResponse {
 	private const MAX_REDIRECTS = 15;
+	/** Far more than a live playlist's few dozen lines */
+	private const MAX_PLAYLIST_BYTES = 1048576;
 
 	/**
 	 * @param array<string, string> $requestHeaders Sent to the remote server
@@ -65,6 +71,7 @@ final class RemoteMedia extends StreamResponse {
 		try {
 			for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
 				$next = null;
+				$playlist = false;
 				// The client closes its sink when a request ends, redirects included
 				/** @psalm-suppress ForbiddenCode Writes to this response, not a remote URL */
 				$sink = fopen('php://output', 'wb');
@@ -80,13 +87,17 @@ final class RemoteMedia extends StreamResponse {
 						// Relaying lasts as long as the media plays: only connecting is timed
 						'timeout' => 0,
 						'connect_timeout' => 15,
-						'on_headers' => function (ResponseInterface $response) use ($output, $url, &$next): void {
+						'on_headers' => function (ResponseInterface $response) use ($output, $url, &$next, &$playlist): void {
 							$location = $response->getHeaderLine('Location');
 							$status = $response->getStatusCode();
 							if ($status >= 300 && $status < 400 && $location !== '') {
 								$next = self::resolve($url, $location);
 								// Stops this request before its body reaches the browser
 								throw new \RuntimeException('Redirected');
+							}
+							if ($status >= 200 && $status < 300 && HlsPlaylist::is($response->getHeaderLine('Content-Type'), $url)) {
+								$playlist = true;
+								throw new \RuntimeException('HLS playlist');
 							}
 							$output->setHttpResponseCode($status);
 							// Nextcloud has already set a "200 OK" status line, and under PHP-FPM
@@ -105,9 +116,13 @@ final class RemoteMedia extends StreamResponse {
 						},
 					]);
 				} catch (\Throwable $e) {
-					if ($next === null) {
+					if ($next === null && !$playlist) {
 						throw $e;
 					}
+				}
+				if ($playlist) {
+					$this->sendPlaylist($output, $url, $headers);
+					return;
 				}
 				if ($next === null) {
 					return;
@@ -121,6 +136,25 @@ final class RemoteMedia extends StreamResponse {
 				$output->setHttpResponseCode(Http::STATUS_BAD_GATEWAY);
 			}
 		}
+	}
+
+	/**
+	 * @param array<string, string> $headers
+	 */
+	private function sendPlaylist(IOutput $output, string $url, array $headers): void {
+		$response = $this->clientService->newClient()->get($url, [
+			'headers' => $headers,
+			'allow_redirects' => false,
+			'timeout' => 15,
+		]);
+		$body = HlsPlaylist::absolute(ResponseBody::text($response, self::MAX_PLAYLIST_BYTES), $url);
+		$output->setHttpResponseCode(Http::STATUS_OK);
+		$output->setHeader(sprintf('%s 200 OK', $_SERVER['SERVER_PROTOCOL'] ?? 'HTTP/1.1'));
+		$output->setHeader('Content-Type: application/vnd.apple.mpegurl');
+		$output->setHeader('Content-Length: ' . strlen($body));
+		// A live playlist changes every few seconds and the player fetches it again
+		$output->setHeader('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+		$output->setOutput($body);
 	}
 
 	/**

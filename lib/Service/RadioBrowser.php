@@ -171,6 +171,13 @@ class RadioBrowser {
 	 * courtesy, so it gets little time and failures are only logged.
 	 */
 	public function countClick(string $uuid): void {
+		// Radio Browser counts one play per listener a day, and a station that
+		// streams in segments asks for its playlist every few seconds
+		$key = 'clicked-' . $uuid;
+		if ($this->cache->get($key) !== null) {
+			return;
+		}
+		$this->cache->set($key, true, 3600);
 		try {
 			$this->clientService->newClient()->post(self::API_URL . '/url/' . rawurlencode($uuid), [
 				'timeout' => 2,
