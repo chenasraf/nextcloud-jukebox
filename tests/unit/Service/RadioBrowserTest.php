@@ -112,4 +112,36 @@ class RadioBrowserTest extends TestCase {
 		$this->assertArrayHasKey($gone, $found);
 		$this->assertNull($found[$gone]);
 	}
+
+	public function testPopularListsAreCachedAndPrimeStationLookups(): void {
+		$response = $this->createMock(IResponse::class);
+		$response->method('getBody')->willReturn(json_encode([['stationuuid' => self::UUID, 'name' => 'Top FM']]));
+		$this->client->expects($this->once())->method('get')
+			->with($this->logicalAnd($this->stringContains('order=clickcount'), $this->stringContains('countrycode=DE')))
+			->willReturn($response);
+
+		$this->assertSame('Top FM', $this->radioBrowser->popular('DE')[0]->getName());
+		$this->assertSame('Top FM', $this->radioBrowser->popular('DE')[0]->getName());
+		$this->assertSame('Top FM', $this->radioBrowser->station(self::UUID)?->getName());
+	}
+
+	public function testGenresAreSearchedAsExactLowercaseTags(): void {
+		$this->client->expects($this->once())->method('get')
+			->with($this->logicalAnd($this->stringContains('tag=hip+hop'), $this->stringContains('tagExact=true')))
+			->willReturn($this->createConfiguredMock(IResponse::class, ['getBody' => '[]']));
+
+		$this->assertSame([], $this->radioBrowser->byTag(' Hip Hop '));
+	}
+
+	public function testAFailedListIsNotCached(): void {
+		$this->client->expects($this->exactly(2))->method('get')->willThrowException(new \RuntimeException('down'));
+
+		foreach ([1, 2] as $_) {
+			try {
+				$this->radioBrowser->popular();
+				$this->fail('expected the failure to surface');
+			} catch (\RuntimeException) {
+			}
+		}
+	}
 }

@@ -24,6 +24,7 @@ use OCP\BackgroundJob\IJobList;
 use OCP\Http\Client\IClientService;
 use OCP\IRequest;
 use OCP\IUserSession;
+use OCP\L10N\IFactory;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -42,6 +43,7 @@ class RadioController extends OCSController {
 		private RadioNowPlaying $nowPlaying,
 		private IJobList $jobList,
 		private RadioBrowser $radioBrowser,
+		private IFactory $l10nFactory,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -108,6 +110,60 @@ class RadioController extends OCSController {
 		} catch (\Throwable $e) {
 			return new JSONResponse(['message' => 'Search failed'], Http::STATUS_INTERNAL_SERVER_ERROR);
 		}
+	}
+
+	/**
+	 * Popular stations to browse: the most played in the user's country, from
+	 * their locale, and the most played worldwide
+	 *
+	 * @return JSONResponse<Http::STATUS_OK, array{country: ?string, nearby: list<array<string, mixed>>, worldwide: list<array<string, mixed>>}, array{}>|JSONResponse<Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
+	 *
+	 * 200: The stations; `nearby` is empty when the user's locale names no country
+	 * 500: Radio Browser couldn't be reached
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/radio/browse/popular')]
+	public function popular(): JSONResponse {
+		$country = self::countryOf($this->l10nFactory->findLocale());
+		try {
+			$json = fn (RadioStation $s): array => $s->jsonSerialize();
+			return new JSONResponse([
+				'country' => $country,
+				'nearby' => $country !== null ? array_map($json, $this->radioBrowser->popular($country)) : [],
+				'worldwide' => array_map($json, $this->radioBrowser->popular()),
+			]);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Radio Browser popular stations failed', ['exception' => $e]);
+			return new JSONResponse(['message' => 'Radio Browser couldn’t be reached'], Http::STATUS_INTERNAL_SERVER_ERROR);
+		}
+	}
+
+	/**
+	 * The most played stations in a genre
+	 *
+	 * @param string $tag A genre as Radio Browser tags stations, such as "jazz"
+	 * @return JSONResponse<Http::STATUS_OK, array{stations: list<array<string, mixed>>}, array{}>|JSONResponse<Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
+	 *
+	 * 200: The stations
+	 * 500: Radio Browser couldn't be reached
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/radio/browse/tags/{tag}')]
+	public function byTag(string $tag): JSONResponse {
+		try {
+			return new JSONResponse(['stations' => array_map(fn (RadioStation $s) => $s->jsonSerialize(), $this->radioBrowser->byTag($tag))]);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Radio Browser genre search failed', ['tag' => $tag, 'exception' => $e]);
+			return new JSONResponse(['message' => 'Radio Browser couldn’t be reached'], Http::STATUS_INTERNAL_SERVER_ERROR);
+		}
+	}
+
+	/**
+	 * The country in a locale such as "de_DE" or "pt_BR", or null for one
+	 * that names none, such as "de"
+	 */
+	public static function countryOf(string $locale): ?string {
+		return preg_match('/^[a-z]{2,3}(?:_[A-Za-z]{4})?_([A-Z]{2})\b/', $locale, $m) === 1 ? $m[1] : null;
 	}
 
 	/**

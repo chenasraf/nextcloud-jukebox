@@ -28,6 +28,10 @@ class RadioBrowser {
 	private const STATION_CACHE_SECONDS = 3600;
 	/** Remembering a station radio-browser doesn't know spares asking again on each retry */
 	private const MISSING_CACHE_SECONDS = 600;
+	/** Popular and genre lists shift slowly, and every Radio page visit shows them */
+	private const LIST_CACHE_SECONDS = 1800;
+	/** How many stations a browse list holds */
+	private const LIST_SIZE = 24;
 
 	private ICache $cache;
 
@@ -46,6 +50,62 @@ class RadioBrowser {
 	public function search(string $name): array {
 		// A path segment: urlencode's "+" for a space would be searched for literally
 		return $this->stationsAt('/stations/byname/' . rawurlencode(trim($name)));
+	}
+
+	/**
+	 * The most played stations, in one country (an ISO 3166 code such as "DE")
+	 * or worldwide
+	 *
+	 * @return list<RadioStation>
+	 * @throws \Throwable When radio-browser can't be reached or answers nonsense
+	 */
+	public function popular(?string $countryCode = null): array {
+		$query = ['order' => 'clickcount', 'reverse' => 'true', 'hidebroken' => 'true', 'limit' => self::LIST_SIZE];
+		if ($countryCode !== null) {
+			$query['countrycode'] = $countryCode;
+		}
+		return $this->cachedList('/stations/search?' . http_build_query($query));
+	}
+
+	/**
+	 * The most played stations with this tag, such as "jazz"
+	 *
+	 * @return list<RadioStation>
+	 * @throws \Throwable When radio-browser can't be reached or answers nonsense
+	 */
+	public function byTag(string $tag): array {
+		return $this->cachedList('/stations/search?' . http_build_query([
+			'tag' => mb_strtolower(trim($tag)),
+			'tagExact' => 'true',
+			'order' => 'clickcount',
+			'reverse' => 'true',
+			'hidebroken' => 'true',
+			'limit' => 100,
+		]));
+	}
+
+	/**
+	 * @return list<RadioStation>
+	 */
+	private function cachedList(string $path): array {
+		$key = 'list-' . hash('xxh128', $path);
+		/** @var mixed $items */
+		$items = $this->cache->get($key);
+		if (!is_array($items)) {
+			$items = $this->items($path);
+			$this->cache->set($key, $items, self::LIST_CACHE_SECONDS);
+		}
+		$stations = [];
+		/** @var mixed $item */
+		foreach ($items as $item) {
+			$station = is_array($item) ? self::toStation($item) : null;
+			if ($station !== null) {
+				$stations[] = $station;
+				// Someone browsing is about to play one of these
+				$this->cache->set('station-' . $station->getRemoteUuid(), $item, self::STATION_CACHE_SECONDS);
+			}
+		}
+		return $stations;
 	}
 
 	/**

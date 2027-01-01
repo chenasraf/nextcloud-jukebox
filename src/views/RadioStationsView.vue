@@ -2,15 +2,15 @@
   <Page placeholder="card" :loader="stationsLoader" :error-message="errorMessage">
     <template #title> Radio Stations </template>
 
-    <div class="station-search" @keydown.esc="searchTerm = ''">
+    <div class="station-search" @keydown.esc="clearSearch">
       <NcTextField
         ref="searchField"
         v-model="searchTerm"
         :label="t('jukebox', 'Search stations')"
         :placeholder="t('jukebox', 'Station name, city or genre')"
         trailing-button-icon="close"
-        :show-trailing-button="searchTerm !== ''"
-        @trailing-button-click="searchTerm = ''">
+        :show-trailing-button="searching"
+        @trailing-button-click="clearSearch">
         <template #icon><Magnify :size="20" /></template>
       </NcTextField>
     </div>
@@ -29,7 +29,7 @@
     </section>
 
     <section v-if="searching">
-      <h4>{{ t('jukebox', 'Stations') }}</h4>
+      <h4>{{ activeGenre ? activeGenre.label : t('jukebox', 'Stations') }}</h4>
 
       <LoadingPlaceholder v-if="searchLoading" variant="card" :count="4" />
 
@@ -69,6 +69,48 @@
     </section>
 
     <template v-else>
+      <!-- Something to play for someone who doesn't know a station's name -->
+      <NcNoteCard v-if="browseFailed" type="warning" class="section-error">
+        <p>{{ t('jukebox', 'Couldn’t load popular stations.') }}</p>
+        <NcButton @click="loadBrowse">
+          <template #icon><Refresh :size="20" /></template>
+          {{ t('jukebox', 'Try again') }}
+        </NcButton>
+      </NcNoteCard>
+      <LoadingPlaceholder v-else-if="browseLoading" variant="card" :count="4" />
+      <template v-else>
+        <section v-for="row in browseRows" :key="row.key">
+          <h4>{{ row.title }}</h4>
+          <div class="station-row">
+            <RadioStationCardItem
+              v-for="station in row.stations"
+              :key="station.remoteUuid"
+              :station="station"
+              @click="playStation(station)"
+              @favorite="setFavorite(station, true)"
+              @unfavorite="setFavorite(station, false)"
+              @remove="removeStation(station)"
+              @play-next="playNext(station)"
+              @add-to-queue="addToQueue(station)"
+              @edit-groups="editingGroups = station" />
+          </div>
+        </section>
+      </template>
+
+      <section>
+        <h4>{{ t('jukebox', 'Genres') }}</h4>
+        <div class="genres">
+          <NcButton
+            v-for="genre in genres"
+            :key="genre.tag"
+            variant="secondary"
+            size="small"
+            @click="browseGenre(genre)">
+            {{ genre.label }}
+          </NcButton>
+        </div>
+      </section>
+
       <NcNoteCard v-if="favoritesLoader.failed" type="error" class="section-error">
         <p>{{ t('jukebox', 'Couldn’t load your favorite stations.') }}</p>
         <NcButton @click="favoritesLoader.reload">
@@ -261,17 +303,73 @@
         return media as unknown as RadioStation
       })
 
+      // Popular stations, near the listener (by their locale's country) and worldwide
+      const nearby = ref<RadioStation[]>([])
+      const worldwide = ref<RadioStation[]>([])
+      const browseLoading = ref(false)
+      const browseFailed = ref(false)
+      const loadBrowse = async () => {
+        browseLoading.value = true
+        browseFailed.value = false
+        try {
+          const res = await axios.get('/radio/browse/popular')
+          nearby.value = res.data.nearby
+          worldwide.value = res.data.worldwide
+        } catch (err) {
+          console.error('Failed to load popular stations:', err)
+          browseFailed.value = true
+        } finally {
+          browseLoading.value = false
+        }
+      }
+      loadBrowse()
+      const asSaved = (list: RadioStation[]) =>
+        list.map((station) => radio.savedCopy(station.remoteUuid) ?? station)
+      const browseRows = computed(() =>
+        [
+          {
+            key: 'nearby',
+            title: t('jukebox', 'Popular near you'),
+            stations: asSaved(nearby.value),
+          },
+          {
+            key: 'worldwide',
+            title: t('jukebox', 'Popular stations'),
+            stations: asSaved(worldwide.value),
+          },
+        ].filter((row) => row.stations.length),
+      )
+
+      // Radio Browser's tags, which are lowercase English whatever the language
+      interface Genre {
+        tag: string
+        label: string
+      }
+      const genres: Genre[] = [
+        { tag: 'pop', label: t('jukebox', 'Pop') },
+        { tag: 'rock', label: t('jukebox', 'Rock') },
+        { tag: 'jazz', label: t('jukebox', 'Jazz') },
+        { tag: 'classical', label: t('jukebox', 'Classical') },
+        { tag: 'news', label: t('jukebox', 'News') },
+        { tag: 'talk', label: t('jukebox', 'Talk') },
+        { tag: 'electronic', label: t('jukebox', 'Electronic') },
+        { tag: 'hip hop', label: t('jukebox', 'Hip hop') },
+        { tag: 'country', label: t('jukebox', 'Country') },
+        { tag: 'oldies', label: t('jukebox', 'Oldies') },
+        { tag: 'ambient', label: t('jukebox', 'Ambient') },
+        { tag: 'chillout', label: t('jukebox', 'Chillout') },
+      ]
+      const activeGenre = ref<Genre | null>(null)
+
       // Searching radio-browser; results take the place of the saved stations
       const searchField = ref<InstanceType<typeof NcTextField> | null>(null)
       const searchTerm = ref('')
       const searchResults = ref<RadioStation[]>([])
       const searchLoading = ref(false)
       const searchFailed = ref(false)
-      const searching = computed(() => searchTerm.value.trim() !== '')
+      const searching = computed(() => searchTerm.value.trim() !== '' || activeGenre.value !== null)
       // A result the listener saved shows as their saved copy, with its star and groups
-      const shownResults = computed(() =>
-        searchResults.value.map((station) => radio.savedCopy(station.remoteUuid) ?? station),
-      )
+      const shownResults = computed(() => asSaved(searchResults.value))
 
       // Typing fires overlapping searches; only the latest one may write results
       let latestSearch = 0
@@ -279,14 +377,19 @@
         const search = ++latestSearch
         searchFailed.value = false
         const term = searchTerm.value.trim()
-        if (!term) {
+        const genre = activeGenre.value
+        if (!term && !genre) {
           searchResults.value = []
           searchLoading.value = false
           return
         }
         searchLoading.value = true
         try {
-          const res = await axios.get(`/radio/search/${encodeURIComponent(term)}`)
+          const res = await axios.get(
+            genre
+              ? `/radio/browse/tags/${encodeURIComponent(genre.tag)}`
+              : `/radio/search/${encodeURIComponent(term)}`,
+          )
           if (search !== latestSearch) return
           searchResults.value = res.data.stations
         } catch (err) {
@@ -301,11 +404,24 @@
       let debounceTimeout: number | undefined
       watch(searchTerm, (term) => {
         window.clearTimeout(debounceTimeout)
+        // Typing a name replaces the genre being browsed; emptying the field
+        // for a genre leaves its search alone
+        if (term.trim()) activeGenre.value = null
+        else if (activeGenre.value) return
         // Shows straight away, rather than the last search's results, while the new one waits
         if (term.trim()) searchLoading.value = true
         debounceTimeout = window.setTimeout(performSearch, 400)
       })
       const focusSearch = () => searchField.value?.focus()
+      const browseGenre = (genre: Genre) => {
+        activeGenre.value = genre
+        searchTerm.value = ''
+        performSearch()
+      }
+      const clearSearch = () => {
+        activeGenre.value = null
+        searchTerm.value = ''
+      }
 
       // The favorites row and the station list each hold their own copy of a
       // station: the star changes on both
@@ -435,6 +551,14 @@
         stations,
         favorites,
         tryingStation,
+        browseRows,
+        browseLoading,
+        browseFailed,
+        loadBrowse,
+        genres,
+        activeGenre,
+        browseGenre,
+        clearSearch,
         searchField,
         searchTerm,
         searching,
@@ -453,7 +577,7 @@
   })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
   .section-error p {
     margin-bottom: 0.5rem;
   }
@@ -472,6 +596,24 @@
     display: flex;
     gap: 1rem;
     align-items: center;
+  }
+
+  // One row each, scrolled sideways, so the saved stations stay near the top
+  .station-row {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: thin;
+
+    > * {
+      flex: 0 0 auto;
+    }
+  }
+
+  .genres {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
   }
 
   .group-filter {
