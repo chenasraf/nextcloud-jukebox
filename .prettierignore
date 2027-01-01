@@ -1,2 +1,4 @@
 templates/
 scaffolds/
+release-notes/**/*.md
+!release-notes/README.md
