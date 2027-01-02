@@ -44,7 +44,7 @@
     "simplepie/simplepie": "^1.8"
   },
   "require-dev": {
-    "doctrine/dbal": "^3.10",
+    "doctrine/dbal": "^4.6",
     "nextcloud/ocp": "dev-stable32",
     "phpunit/phpunit": "^11.0"
   },
