@@ -8,14 +8,36 @@
         <NcAppNavigationSearch v-model="searchValue" :label="t('jukebox', 'Search…')" />
       </template>
       <template #list>
-        <template v-for="section in sections" :key="section.caption || 'top'">
-          <NcAppNavigationCaption v-if="section.caption" :name="section.caption" />
+        <template v-for="(section, si) in sections" :key="section.id">
+          <NcAppNavigationCaption
+            v-if="section.caption"
+            :name="section.caption"
+            draggable="true"
+            :data-nav-section="si"
+            :class="navClasses(si, -1)"
+            @dragstart="startDrag({ section: si }, $event)"
+            @dragover="onDragOver(si, -1, $event)"
+            @drop.prevent="onDrop"
+            @dragend="endDrag" />
+          <!-- A section without a caption has nothing else to grab it by, so its page moves it -->
           <NcAppNavigationItem
-            v-for="item in section.items"
+            v-for="(item, ii) in section.items"
             :key="item.path"
             :name="item.name"
             :to="{ path: item.path }"
-            :active="isSection(item.path)">
+            :active="isSection(item.path)"
+            draggable="true"
+            :data-nav-section="si"
+            :class="[
+              navClasses(si, ii),
+              { 'nav-section-start': !section.caption && !!sections[si - 1]?.caption },
+            ]"
+            @dragstart="
+              startDrag(section.caption ? { section: si, item: ii } : { section: si }, $event)
+            "
+            @dragover="onDragOver(si, ii, $event)"
+            @drop.prevent="onDrop"
+            @dragend="endDrag">
             <template #icon>
               <component :is="item.icon" :size="20" />
             </template>
@@ -118,6 +140,7 @@
   import TextBoxOutline from '@icons/TextBoxOutline.vue'
   import { useSidebar } from '@/composables/useSidebar'
   import { useRadioNowPlaying } from '@/composables/useRadioNowPlaying'
+  import { useNavigationOrder } from '@/composables/useNavigationOrder'
 
   import MediaControls from '@/components/media/MediaControls.vue'
   import SelectionBar from '@/components/SelectionBar.vue'
@@ -227,17 +250,18 @@
         route.path === root || route.meta.parent === root || route.path.startsWith(`${root}/`)
 
       const item = (name: string, path: string, icon: Component) => ({
+        id: path.slice(1),
         name,
         path,
         icon: markRaw(icon),
       })
-      const sections = [
+      /** A page of its own at the navigation's root: a section with no caption */
+      const root = (page: ReturnType<typeof item>) => ({ id: page.id, caption: '', items: [page] })
+      const navigation = useNavigationOrder([
         // Playlists hold any kind of media, so they sit above the sections for each kind
+        root(item(t('jukebox', 'Playlists'), '/playlists', PlaylistPlay)),
         {
-          caption: '',
-          items: [item(t('jukebox', 'Playlists'), '/playlists', PlaylistPlay)],
-        },
-        {
+          id: 'music',
           caption: t('jukebox', 'Music'),
           items: [
             item(t('jukebox', 'Tracks'), '/tracks', Music),
@@ -247,21 +271,96 @@
           ],
         },
         {
+          id: 'videos',
           caption: t('jukebox', 'Videos'),
           items: [
             item(t('jukebox', 'Videos'), '/videos', Filmstrip),
             item(t('jukebox', 'YouTube'), '/youtube', Youtube),
           ],
         },
-        {
-          caption: t('jukebox', 'More'),
-          items: [
-            item(t('jukebox', 'Podcasts'), '/podcasts', Podcast),
-            item(t('jukebox', 'Audiobooks'), '/audiobooks', Book),
-            item(t('jukebox', 'Radio'), '/radio', RadioTower),
-          ],
-        },
-      ]
+        root(item(t('jukebox', 'Podcasts'), '/podcasts', Podcast)),
+        root(item(t('jukebox', 'Audiobooks'), '/audiobooks', Book)),
+        root(item(t('jukebox', 'Radio'), '/radio', RadioTower)),
+      ])
+      const sections = navigation.sections
+
+      // Sections move as a whole; a page moves only within its own section
+      type Drag = { section: number; item?: number }
+      const drag = ref<Drag | null>(null)
+      /** The gap the dragged entry would land in: among sections, or among its section's pages */
+      const dropAt = ref<number | null>(null)
+
+      const startDrag = (from: Drag, event: DragEvent) => {
+        drag.value = from
+        if (!event.dataTransfer) return
+        event.dataTransfer.effectAllowed = 'move'
+        // Drop the link's own address, so the page can't be dropped elsewhere as a URL;
+        // Firefox starts no drag without some data
+        event.dataTransfer.clearData()
+        event.dataTransfer.setData('text/plain', '')
+        event.dataTransfer.setDragImage(event.currentTarget as HTMLElement, 16, 16)
+      }
+      const onDragOver = (si: number, ii: number, event: DragEvent) => {
+        const from = drag.value
+        if (!from) return
+        const target = event.currentTarget as HTMLElement
+        let box: { top: number; bottom: number }
+        let index: number
+        if (from.item === undefined) {
+          // A section lands above or below the whole section under the pointer
+          const rows = target.parentElement!.querySelectorAll(`[data-nav-section="${si}"]`)
+          box = {
+            top: rows[0]!.getBoundingClientRect().top,
+            bottom: rows[rows.length - 1]!.getBoundingClientRect().bottom,
+          }
+          index = si
+        } else {
+          if (from.section !== si || ii < 0) return
+          box = target.getBoundingClientRect()
+          index = ii
+        }
+        event.preventDefault()
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+        const gap = event.clientY < (box.top + box.bottom) / 2 ? index : index + 1
+        const origin = from.item ?? from.section
+        // The gaps on either side of the dragged entry leave it where it is
+        dropAt.value = gap === origin || gap === origin + 1 ? null : gap
+      }
+      const endDrag = () => {
+        drag.value = null
+        dropAt.value = null
+      }
+      const onDrop = () => {
+        const from = drag.value
+        const gap = dropAt.value
+        endDrag()
+        if (!from || gap === null) return
+        if (from.item === undefined) navigation.moveSection(from.section, gap)
+        else navigation.moveItem(from.section, from.item, gap)
+      }
+
+      /** Classes for a section's caption (`ii` -1) or one of its pages, showing the drag */
+      const navClasses = (si: number, ii: number) => {
+        const from = drag.value
+        const gap = dropAt.value
+        const section = sections.value[si]!
+        const first = section.caption ? -1 : 0
+        const last = section.items.length - 1
+        const classes = {
+          'nav-dragging': from?.section === si && (from.item === undefined || from.item === ii),
+          'nav-drop-before': false,
+          'nav-drop-after': false,
+        }
+        if (!from || gap === null) return classes
+        if (from.item === undefined) {
+          classes['nav-drop-before'] = gap === si && ii === first
+          classes['nav-drop-after'] = gap === sections.value.length && si === gap - 1 && ii === last
+        } else if (from.section === si && ii >= 0) {
+          classes['nav-drop-before'] = gap === ii
+          classes['nav-drop-after'] = gap === last + 1 && ii === last
+        }
+        return classes
+      }
 
       router.beforeEach(() => {
         isRouterLoading.value = true
@@ -315,6 +414,11 @@
         isRouterLoading,
         isSection,
         sections,
+        startDrag,
+        onDragOver,
+        onDrop,
+        endDrag,
+        navClasses,
         settingsOpen,
         openSettings,
         t,
@@ -326,6 +430,39 @@
 <style scoped lang="scss">
   .navigation-footer {
     padding: var(--app-navigation-padding, 8px);
+  }
+
+  // A root page right after a captioned section keeps the gap a caption would
+  // give it, so it doesn't read as part of that section
+  .nav-section-start {
+    margin-top: calc(var(--default-clickable-area) / 2);
+  }
+
+  .nav-dragging {
+    opacity: 0.4;
+  }
+
+  .nav-drop-before,
+  .nav-drop-after {
+    position: relative;
+  }
+
+  .nav-drop-before::before,
+  .nav-drop-after::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    height: 2px;
+    background: var(--color-primary-element);
+    z-index: 1;
+  }
+
+  .nav-drop-before::before {
+    top: -1px;
+  }
+
+  .nav-drop-after::after {
+    bottom: -1px;
   }
 
   #jukebox-main {

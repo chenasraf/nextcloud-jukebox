@@ -65,6 +65,12 @@ class SettingsController extends OCSController {
 				$this->settings->setString($uid, $key, $value);
 			}
 		}
+		/** @var mixed $navigation */
+		$navigation = $data['navigation_order'] ?? null;
+		if (is_string($navigation) && strlen($navigation) <= 1000
+			&& preg_match(SettingsService::NAVIGATION_ORDER_PATTERN, $navigation) === 1) {
+			$this->settings->setString($uid, 'navigation_order', $navigation);
+		}
 
 		return new JSONResponse(['status' => 'OK']);
 	}
@@ -96,6 +102,8 @@ class SettingsController extends OCSController {
 		foreach (SettingsService::CHOICES as $key => $allowed) {
 			$result[$key] = $this->settings->getString($uid, $key, $allowed[0]);
 		}
+		// Empty means the default order
+		$result['navigation_order'] = $this->settings->getString($uid, 'navigation_order', '');
 
 		return new JSONResponse($result);
 	}

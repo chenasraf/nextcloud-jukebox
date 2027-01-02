@@ -45,7 +45,15 @@ class SettingsService {
 		'sort_videos',
 		'sort_youtube',
 		'sort_podcasts',
+		'navigation_order',
 	];
+
+	/**
+	 * The navigation's sections and the pages in each, as the listener dragged
+	 * them: `section:page,page;section:page`. The web app drops names it doesn't
+	 * know and puts back any it misses, so only the shape is checked here.
+	 */
+	public const NAVIGATION_ORDER_PATTERN = '/^(?:[a-z]+:[a-z]+(?:,[a-z]+)*(?:;|$))*$/';
 
 	/**
 	 * Settings that take one of a few values, the first being the default.
