@@ -17,7 +17,7 @@
         <div
           v-if="subscription.last_fetch_error"
           class="status status--error"
-          :title="subscription.last_fetch_error">
+          :title="feedErrorText(subscription.last_fetch_error_reason)">
           <AlertCircleOutline :size="16" />
           {{ t('jukebox', 'Couldn’t read this feed') }}
         </div>
@@ -87,6 +87,7 @@
   import Delete from '@icons/Delete.vue'
   import type { PodcastSubscription } from '@/models/media'
   import { htmlToText } from '@/utils/text'
+  import { feedErrorText } from '@/utils/feedErrors'
 
   export default defineComponent({
     name: 'PodcastSubCardItem',
@@ -143,6 +144,7 @@
 
       return {
         t,
+        feedErrorText,
         onClick,
         remove,
         htmlToText,

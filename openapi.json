@@ -361,6 +361,7 @@
                     "episode_order",
                     "last_fetched_at",
                     "last_fetch_error",
+                    "last_fetch_error_reason",
                     "auto_download",
                     "keep_latest",
                     "skip_intro",
@@ -419,6 +420,10 @@
                         "nullable": true
                     },
                     "last_fetch_error": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "last_fetch_error_reason": {
                         "type": "string",
                         "nullable": true
                     },
@@ -6199,7 +6204,7 @@
                         }
                     },
                     "400": {
-                        "description": "Invalid URL, or the feed could not be read",
+                        "description": "Invalid URL, or the feed could not be read; `reason` then says why, as `last_fetch_error_reason` does",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -6209,6 +6214,9 @@
                                     ],
                                     "properties": {
                                         "error": {
+                                            "type": "string"
+                                        },
+                                        "reason": {
                                             "type": "string"
                                         }
                                     }
@@ -6229,6 +6237,9 @@
                                             ],
                                             "properties": {
                                                 "error": {
+                                                    "type": "string"
+                                                },
+                                                "reason": {
                                                     "type": "string"
                                                 }
                                             }

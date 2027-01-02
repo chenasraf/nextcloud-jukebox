@@ -41,6 +41,8 @@ export interface PodcastSubscription {
   last_fetched_at: number | null
   /** Why the last check failed, null after a good one */
   last_fetch_error: string | null
+  /** The kind of failure in `last_fetch_error`, to explain it in plain words */
+  last_fetch_error_reason: FeedErrorReason | null
   /** Episodes published from when this was turned on download by themselves */
   auto_download: boolean
   /** Played downloads past the newest this many are removed; 0 keeps them all */
@@ -55,6 +57,17 @@ export interface PodcastSubscription {
   /** The podcast's page leaves out played episodes */
   hide_played: boolean
 }
+
+export type FeedErrorReason =
+  | 'unreachable'
+  | 'timeout'
+  | 'host_not_found'
+  | 'not_found'
+  | 'denied'
+  | 'server_error'
+  | 'not_a_feed'
+  | 'secure_connection'
+  | 'other'
 
 /** The order a podcast's episodes are listed in, which also decides its next episode */
 export type EpisodeOrder = 'newest' | 'oldest'

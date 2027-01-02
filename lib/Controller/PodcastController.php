@@ -24,6 +24,7 @@ use OCA\Jukebox\Service\NextEpisodePicker;
 use OCA\Jukebox\Service\Opml;
 use OCA\Jukebox\Service\PodcastChapters;
 use OCA\Jukebox\Service\PodcastDownloader;
+use OCA\Jukebox\Service\PodcastFeedError;
 use OCA\Jukebox\Service\PodcastFeedParserService;
 use OCA\Jukebox\Service\PodcastNotifications;
 use OCA\Jukebox\Service\PodcastRefresher;
@@ -121,11 +122,11 @@ class PodcastController extends OCSController {
 	 *
 	 * @param string $url The podcast feed URL
 	 * @return JSONResponse<Http::STATUS_CREATED|Http::STATUS_OK, array{subscription: JukeboxPodcastSubscription}, array{}>
-	 *                                                                                                                      |JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED, array{error: string}, array{}>
+	 *                                                                                                                      |JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED, array{error: string, reason?: string}, array{}>
 	 *
 	 * 201: Subscription created
 	 * 200: Already subscribed
-	 * 400: Invalid URL, or the feed could not be read
+	 * 400: Invalid URL, or the feed could not be read; `reason` then says why, as `last_fetch_error_reason` does
 	 * 401: Not signed in
 	 */
 	#[NoAdminRequired]
@@ -167,7 +168,10 @@ class PodcastController extends OCSController {
 				'userId' => $userId,
 				'error' => $e->getMessage(),
 			]);
-			return new JSONResponse(['error' => 'Failed to parse feed'], Http::STATUS_BAD_REQUEST);
+			return new JSONResponse([
+				'error' => 'Failed to parse feed',
+				'reason' => PodcastFeedError::reason($e->getMessage()) ?? PodcastFeedError::OTHER,
+			], Http::STATUS_BAD_REQUEST);
 		}
 
 		$imageBase64 = $this->parser->fetchImageBase64($feed['imageUrl'] ?? '');
@@ -893,6 +897,7 @@ class PodcastController extends OCSController {
 			'episode_order' => $sub->getEpisodeOrder(),
 			'last_fetched_at' => $sub->getLastFetchedAt(),
 			'last_fetch_error' => $sub->getLastFetchError(),
+			'last_fetch_error_reason' => PodcastFeedError::reason($sub->getLastFetchError()),
 			'auto_download' => $sub->getAutoDownloadSince() !== null,
 			'keep_latest' => $sub->getKeepLatest(),
 			'skip_intro' => $sub->getSkipIntro(),

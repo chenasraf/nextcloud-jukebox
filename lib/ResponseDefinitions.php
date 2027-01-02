@@ -73,6 +73,7 @@ namespace OCA\Jukebox;
  *   episode_order: string,
  *   last_fetched_at: ?int,
  *   last_fetch_error: ?string,
+ *   last_fetch_error_reason: ?string,
  *   auto_download: bool,
  *   keep_latest: int,
  *   skip_intro: int,

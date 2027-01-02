@@ -98,14 +98,11 @@
       @close="editingGroups = false" />
 
     <NcNoteCard v-if="podcast?.last_fetch_error" type="warning">
-      {{
-        t(
-          'jukebox',
-          'The feed couldn’t be checked: {error}',
-          { error: podcast.last_fetch_error },
-          { escape: false },
-        )
-      }}
+      <p>{{ feedErrorText(podcast.last_fetch_error_reason) }}</p>
+      <details class="fetch-error-details">
+        <summary>{{ t('jukebox', 'Details') }}</summary>
+        <code>{{ podcast.last_fetch_error }}</code>
+      </details>
     </NcNoteCard>
 
     <div v-if="podcast" class="episode-order">
@@ -284,6 +281,7 @@
   import playback, { podcastEpisodeToPlayable } from '@/composables/usePlayback'
   import type { EpisodeOrder, PodcastSubscription, PodcastEpisode } from '@/models/media'
   import { htmlToText } from '@/utils/text'
+  import { feedErrorText } from '@/utils/feedErrors'
   import { formatRelativeTime } from '@/utils/time'
 
   const byDate = (order: EpisodeOrder) => (a: PodcastEpisode, b: PodcastEpisode) => {
@@ -593,6 +591,7 @@
       const playAll = computed(() => shownEpisodes.value.map(podcastEpisodeToPlayable))
 
       return {
+        feedErrorText,
         playAll,
         editingGroups,
         allGroups,
@@ -633,6 +632,22 @@
 </script>
 
 <style scoped lang="scss">
+  .fetch-error-details {
+    margin-top: 0.25rem;
+    color: var(--color-text-maxcontrast);
+
+    summary {
+      cursor: pointer;
+    }
+
+    code {
+      display: block;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 0.85em;
+    }
+  }
+
   .freshness {
     display: flex;
     flex-wrap: wrap;
