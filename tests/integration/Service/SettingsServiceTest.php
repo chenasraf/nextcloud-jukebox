@@ -15,6 +15,7 @@ use PHPUnit\Framework\TestCase;
 
 class SettingsServiceTest extends TestCase {
 	private const USER = 'jukebox_test_user';
+	private const APP_WIDE_KEY = 'test_app_wide_setting';
 
 	private SettingsService $settings;
 	private IConfig $config;
@@ -59,8 +60,10 @@ class SettingsServiceTest extends TestCase {
 		$this->appConfig->setValueString(Application::APP_ID, 'music_folder_path_' . self::USER, 'Old/Music');
 		$this->appConfig->setValueString(Application::APP_ID, 'videos_folder_path_' . self::USER, 'Old/Videos');
 		$this->appConfig->setValueBool(Application::APP_ID, 'download_podcast_episodes_' . self::USER, true);
-		// An app-wide key that only shares a prefix shape must survive
-		$this->appConfig->setValueString(Application::APP_ID, 'installed_version', '0.0.0');
+		// An app-wide key that only shares a prefix shape must survive. It's a key
+		// of the test's own: the tests run against a real instance, and rewriting
+		// one Nextcloud owns (installed_version) with a type breaks its updates
+		$this->appConfig->setValueString(Application::APP_ID, self::APP_WIDE_KEY, '0.0.0');
 
 		$this->runMigration();
 
@@ -70,7 +73,7 @@ class SettingsServiceTest extends TestCase {
 		$this->assertFalse($this->appConfig->hasKey(Application::APP_ID, 'music_folder_path_' . self::USER));
 		$this->assertFalse($this->appConfig->hasKey(Application::APP_ID, 'videos_folder_path_' . self::USER));
 		$this->assertFalse($this->appConfig->hasKey(Application::APP_ID, 'download_podcast_episodes_' . self::USER));
-		$this->assertTrue($this->appConfig->hasKey(Application::APP_ID, 'installed_version'));
+		$this->assertTrue($this->appConfig->hasKey(Application::APP_ID, self::APP_WIDE_KEY));
 	}
 
 	public function testMigrationKeepsAPreferenceTheUserAlreadySet(): void {
@@ -90,6 +93,7 @@ class SettingsServiceTest extends TestCase {
 
 	private function cleanUp(): void {
 		$this->config->deleteAllUserValues(self::USER);
+		$this->appConfig->deleteKey(Application::APP_ID, self::APP_WIDE_KEY);
 		foreach (SettingsService::USER_KEYS as $name) {
 			$this->appConfig->deleteKey(Application::APP_ID, $name . '_' . self::USER);
 		}
