@@ -152,6 +152,7 @@ source:
 		--exclude="build" \
 		--exclude="tests" \
 		--exclude="src" \
+		--exclude="/website" \
 		--exclude="js/node_modules" \
 		--exclude="node_modules" \
 		--exclude="*.log" \
@@ -195,6 +196,7 @@ appstore:
 		--exclude="/.*" \
 		--exclude="/src" \
 		--exclude="/screenshots" \
+		--exclude="/website" \
 		--exclude="/release-notes" \
 		--exclude="/CHANGELOG.md" \
 		$(CURDIR)/ $(app_intermediate_directory)
@@ -424,3 +426,52 @@ release:
 	fi; \
 	rm -f "$$RESPONSE"; \
 	echo "\x1b[32m🎉 Release successful!\x1b[0m";
+
+# website-dev:
+#   - Start a local development server for the website/ directory
+#   - Resolve the jukebox-flutter release the download links point at, the same
+#     way the deploy workflow does, so the preview shows real, current links
+website-dev:
+	@echo "\x1b[33mStarting local development server for website/...\x1b[0m"
+	@VER="$${PUBLIC_JUKEBOX_APP_VERSION:-}"; \
+	if [ -z "$$VER" ]; then \
+		if command -v gh >/dev/null 2>&1; then \
+			VER="$$(gh api repos/chenasraf/jukebox-flutter/releases/latest --jq .tag_name 2>/dev/null)" || VER=""; \
+		else \
+			VER="$$(curl -fsSL https://api.github.com/repos/chenasraf/jukebox-flutter/releases/latest 2>/dev/null \
+				| sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')"; \
+		fi; \
+	fi; \
+	VER="$${VER#v}"; \
+	if [ -n "$$VER" ]; then \
+		echo "\x1b[32mDownload links use app version $$VER\x1b[0m"; \
+	else \
+		echo "\x1b[33mCould not resolve the app version, falling back to the default in website/src/config.ts\x1b[0m"; \
+	fi; \
+	cd website && PUBLIC_JUKEBOX_APP_VERSION="$$VER" $(pnpm_cmd) dev
+
+# deploy-website:
+#   - Publish website/ to GitHub Pages by dispatching the deploy workflow
+#   - APP_VERSION pins the version the download links embed; left unset, the
+#     workflow resolves jukebox-flutter's latest release itself
+#   - Runs against the pushed branch, not the working tree: the workflow checks
+#     the ref out on the runner, so unpushed edits are not in what goes live
+.PHONY: deploy-website
+deploy-website:
+	@command -v gh >/dev/null 2>&1 || { \
+		echo "\x1b[31m❌ gh CLI is required — https://cli.github.com\x1b[0m"; exit 1; \
+	}
+	@REF="$${REF:-$$(git rev-parse --abbrev-ref HEAD)}"; \
+	if [ -n "$$(git status --porcelain website/)" ]; then \
+		echo "\x1b[33m⚠️  website/ has uncommitted changes — they will not be deployed\x1b[0m"; \
+	fi; \
+	if ! git diff --quiet "origin/$$REF" -- website/ 2>/dev/null; then \
+		echo "\x1b[33m⚠️  website/ differs from origin/$$REF — push first to deploy your changes\x1b[0m"; \
+	fi; \
+	echo "\x1b[33mDispatching website deploy for $$REF...\x1b[0m"; \
+	if [ -n "$(APP_VERSION)" ]; then \
+		gh workflow run deploy-website.yml --ref "$$REF" -f app_version="$(APP_VERSION)"; \
+	else \
+		gh workflow run deploy-website.yml --ref "$$REF"; \
+	fi; \
+	echo "\x1b[32m🚀 Dispatched. Follow it with: gh run watch\x1b[0m"

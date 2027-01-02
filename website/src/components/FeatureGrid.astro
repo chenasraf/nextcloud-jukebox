@@ -1,0 +1,109 @@
+---
+const features = [
+	{
+		icon: 'library_music',
+		name: 'Music',
+		body: 'The music in your files by track, album, artist or genre. Gapless or crossfaded playback at even loudness with ReplayGain, and lyrics that follow along line by line.',
+	},
+	{
+		icon: 'podcasts',
+		name: 'Podcasts',
+		body: 'Subscribe to any feed or bring your OPML. Continue listening and Up next keep your place, and gPodder Sync carries subscriptions and progress to apps like AntennaPod.',
+	},
+	{
+		icon: 'auto_stories',
+		name: 'Audiobooks',
+		body: '.m4b books or folders of audio files, with chapters, series, bookmarks with notes, playback speed and a sleep timer. Every book picks up where you left off.',
+	},
+	{
+		icon: 'movie',
+		name: 'Videos',
+		body: 'The videos in your files, MKV included, with posters and subtitles. Episodes of a show gather by season, and Continue watching picks up where you stopped.',
+	},
+	{
+		icon: 'smart_display',
+		name: 'YouTube',
+		body: 'Add videos by link and follow channels to get their uploads — with no Google account and no API key.',
+	},
+	{
+		icon: 'radio',
+		name: 'Internet radio',
+		body: 'Stations from around the world through radio-browser.info, with the song that is on. Favorites sort into groups, and dropped streams reconnect by themselves.',
+	},
+	{
+		icon: 'queue_music',
+		name: 'Playlists',
+		body: 'Mix songs, episodes, chapters, videos and stations in one playlist. Smart playlists fill themselves from rules, and M3U files open in other players over WebDAV.',
+	},
+	{
+		icon: 'playlist_play',
+		name: 'One player, one queue',
+		body: 'Play next, add to the end, drag to reorder — for everything at once. One search covers the whole library, and the queue is still there when you come back.',
+	},
+	{
+		icon: 'cloud_sync',
+		name: 'Companion apps',
+		body: 'Mobile and desktop apps play it all from your Nextcloud, with downloads for offline listening, background playback and lock-screen controls.',
+	},
+]
+---
+
+<section id="features" class="features">
+	<div class="shell">
+		<p class="eyebrow">What&apos;s inside</p>
+		<h2 class="features__title">Everything you listen to and watch, in one place.</h2>
+		<div class="features__grid">
+			{
+				features.map((f) => (
+					<article class="feature">
+						<span class="feature__icon material-symbols-outlined">{f.icon}</span>
+						<h3 class="feature__name">{f.name}</h3>
+						<p class="feature__body">{f.body}</p>
+					</article>
+				))
+			}
+		</div>
+	</div>
+</section>
+
+<style>
+	.features {
+		padding: 80px 0;
+	}
+	.features__title {
+		margin: 0 0 40px;
+		font-family: var(--font-display);
+		font-size: var(--step-h2);
+		font-weight: 600;
+		letter-spacing: -0.02em;
+		max-width: 22ch;
+	}
+	.features__grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+		gap: 20px;
+	}
+	.feature {
+		background: var(--bg-card);
+		border: 1px solid var(--rule);
+		border-radius: var(--r-lg);
+		padding: 26px;
+	}
+	.feature__icon {
+		font-size: 26px;
+		color: var(--jukebox-blue-300);
+	}
+	.feature__name {
+		margin: 14px 0 6px;
+		font-family: var(--font-display);
+		font-size: var(--step-h3);
+		font-weight: 500;
+		letter-spacing: -0.01em;
+	}
+	.feature__body {
+		margin: 0;
+		font-size: 14.5px;
+		line-height: 1.6;
+		color: var(--text-muted);
+	}
+</style>

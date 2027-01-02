@@ -1,0 +1,120 @@
+---
+import { Image } from 'astro:assets'
+import webPodcasts from '../assets/web-podcasts.png'
+import webPlaylist from '../assets/web-playlist.png'
+import webAudiobook from '../assets/web-audiobook.png'
+import webAlbum from '../assets/web-album.png'
+import webPodcast from '../assets/web-podcast.png'
+import webYoutube from '../assets/web-youtube.png'
+import webRadio from '../assets/web-radio.png'
+
+const shots = [
+	{ src: webPlaylist, caption: 'A playlist of songs, episodes, a chapter and a station' },
+	{ src: webAudiobook, caption: 'An audiobook with a bookmark and its chapters' },
+	{ src: webAlbum, caption: "An album, with details about the song that's playing" },
+	{ src: webPodcast, caption: "A podcast episode's show notes" },
+	{ src: webYoutube, caption: 'The videos of a followed YouTube channel' },
+	{ src: webRadio, caption: 'Radio stations, with the song one is playing' },
+]
+---
+
+<section id="web" class="web">
+	<div class="shell">
+		<div class="web__head">
+			<div>
+				<p class="eyebrow">In your browser</p>
+				<h2 class="web__title">A full player inside Nextcloud.</h2>
+			</div>
+			<p class="web__lead">
+				Open Jukebox from your Nextcloud and everything is there — with a sidebar for the queue,
+				lyrics and what's playing that stays open while you browse, and keyboard shortcuts for the
+				rest.
+			</p>
+		</div>
+		<figure class="web__main">
+			<Image
+				src={webPodcasts}
+				alt="Podcasts, with the episodes to continue and the ones up next"
+				widths={[640, 1280]}
+				sizes="(max-width: 1240px) 100vw, 1176px"
+				class="web__shot"
+			/>
+		</figure>
+		<div class="web__grid">
+			{
+				shots.map((s) => (
+					<figure class="web__item">
+						<Image
+							src={s.src}
+							alt={s.caption}
+							widths={[400, 800]}
+							sizes="(max-width: 900px) 100vw, 380px"
+							class="web__shot"
+						/>
+						<figcaption class="web__caption">{s.caption}</figcaption>
+					</figure>
+				))
+			}
+		</div>
+	</div>
+</section>
+
+<style>
+	.web {
+		padding: 80px 0;
+		border-top: 1px solid var(--rule);
+	}
+	.web__head {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+		gap: 40px;
+		align-items: end;
+		margin-bottom: 40px;
+	}
+	.web__title {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: var(--step-h2);
+		font-weight: 600;
+		letter-spacing: -0.02em;
+	}
+	.web__lead {
+		margin: 0;
+		font-size: 15px;
+		line-height: 1.6;
+		color: var(--text-muted);
+	}
+	figure {
+		margin: 0;
+	}
+	.web__shot {
+		width: 100%;
+		height: auto;
+		border-radius: var(--r-lg);
+		border: 1px solid var(--rule);
+		box-shadow: var(--e2);
+	}
+	.web__main .web__shot {
+		border-color: var(--border);
+	}
+	.web__grid {
+		margin-top: 28px;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+		gap: 24px;
+	}
+	.web__item .web__shot {
+		box-shadow: var(--e1);
+	}
+	.web__caption {
+		margin-top: 10px;
+		font-size: 13px;
+		color: var(--text-muted);
+	}
+	@media (max-width: 900px) {
+		.web__head {
+			grid-template-columns: 1fr;
+			gap: 16px;
+		}
+	}
+</style>
