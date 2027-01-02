@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.1.0](https://github.com/chenasraf/nextcloud-jukebox/compare/v1.0.0...v1.1.0) (2027-01-02)
+
+
+### Features
+
+* **library:** allow sorting every library page ([7be1d9a](https://github.com/chenasraf/nextcloud-jukebox/commit/7be1d9abeba2cced0c2e6ccab14768077f328aed))
+* **navigation:** allow reordering the sidebar by dragging ([98eaff7](https://github.com/chenasraf/nextcloud-jukebox/commit/98eaff7c57ad68d2e2fac6de677797aab4acad7a))
+* **podcasts:** allow searching for podcasts by name, topic or genre ([3e17212](https://github.com/chenasraf/nextcloud-jukebox/commit/3e17212a07804c6ff98e3c7f2b478ece97f78e8d))
+* **podcasts:** allow subscribing from an Apple Podcasts or podcast page link ([b4dcbaf](https://github.com/chenasraf/nextcloud-jukebox/commit/b4dcbaf4437969d9727cb8789236c06ea508ddb4))
+* **radio:** allow adding a station by its stream link ([c45b3e4](https://github.com/chenasraf/nextcloud-jukebox/commit/c45b3e4b71d3f1ae1ed63f3e05a0c4f5d30d11b0))
+
+
+### Bug Fixes
+
+* **podcasts:** podcasts added while their feed was down now get their name and cover once it works ([ed27b25](https://github.com/chenasraf/nextcloud-jukebox/commit/ed27b251f48e08c7efb8f81e288836b2d6c63634))
+* **podcasts:** podcasts that fail to update now explain why ([5c573a1](https://github.com/chenasraf/nextcloud-jukebox/commit/5c573a1b2bf40b984984ae26da5667c9a3c38b78))
+
 ## 1.0.0 (2027-01-01)
 
 
