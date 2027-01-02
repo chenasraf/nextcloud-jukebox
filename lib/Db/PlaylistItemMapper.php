@@ -33,6 +33,21 @@ class PlaylistItemMapper extends QBMapper {
 	}
 
 	/**
+	 * A playlist's first items, in order
+	 *
+	 * @return list<PlaylistItem>
+	 */
+	public function findFirstForPlaylist(int $playlistId, int $limit): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from($this->getTableName())
+			->where($qb->expr()->eq('playlist_id', $qb->createNamedParameter($playlistId, IQueryBuilder::PARAM_INT)))
+			->orderBy('position', 'ASC')
+			->addOrderBy('id', 'ASC')
+			->setMaxResults($limit);
+		return array_values($this->findEntities($qb));
+	}
+
+	/**
 	 * Item counts per playlist
 	 *
 	 * @param list<int> $playlistIds

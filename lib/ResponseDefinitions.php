@@ -40,6 +40,7 @@ namespace OCA\Jukebox;
  * }
  *
  * @psalm-type JukeboxPlaylistSummary = array{
+ *   covers: list<string>,
  *   id: int,
  *   name: string,
  *   description: ?string,

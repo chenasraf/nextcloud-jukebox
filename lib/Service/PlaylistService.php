@@ -76,6 +76,34 @@ class PlaylistService {
 	}
 
 	/**
+	 * Up to four different pictures from the items, in order, for the
+	 * playlist's mosaic. Each item's picture is the first of these fields it
+	 * has, as the apps pick it.
+	 *
+	 * @param list<array{itemId: int, type: string, media: array<string, mixed>}> $items
+	 * @return list<string>
+	 */
+	public static function coversIn(array $items): array {
+		$covers = [];
+		foreach ($items as $item) {
+			foreach (['albumArt', 'thumbnail', 'image', 'favicon', 'cover'] as $key) {
+				/** @var mixed $url */
+				$url = $item['media'][$key] ?? null;
+				if (is_string($url) && $url !== '') {
+					if (!in_array($url, $covers, true)) {
+						$covers[] = $url;
+					}
+					break;
+				}
+			}
+			if (count($covers) === 4) {
+				break;
+			}
+		}
+		return $covers;
+	}
+
+	/**
 	 * A station that can't be found any more, as it was when it was added
 	 *
 	 * @return array<string, mixed>|null

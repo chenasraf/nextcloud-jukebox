@@ -39,6 +39,8 @@ use OCP\IUserSession;
 class PlaylistController extends OCSController {
 	private const MAX_NAME = 255;
 	private const MAX_ITEMS_PER_ADD = 500;
+	/** Items read for a playlist's covers: tracks of one album share a picture, so four take more */
+	private const COVER_ITEMS = 24;
 	/** Thousands of lines fit; anything bigger isn't a playlist */
 	private const MAX_M3U_BYTES = 2 * 1024 * 1024;
 
@@ -231,7 +233,7 @@ class PlaylistController extends OCSController {
 		if ($playlist->getUserId() !== $userId) {
 			$items = array_map(fn (array $item) => $this->throughShare($id, $item), $items);
 		}
-		return new JSONResponse(['playlist' => $this->summary($playlist, count($items), $userId), 'items' => $items]);
+		return new JSONResponse(['playlist' => $this->summary($playlist, count($items), $userId, $items), 'items' => $items]);
 	}
 
 	/**
@@ -500,11 +502,14 @@ class PlaylistController extends OCSController {
 	}
 
 	/**
+	 * @param list<array{itemId: int, type: string, media: array<string, mixed>}>|null $resolved
+	 *                                                                                           The playlist's items as the viewer gets them, when already at hand
 	 * @return JukeboxPlaylistSummary
 	 */
-	private function summary(Playlist $playlist, int $items, ?string $viewer = null): array {
+	private function summary(Playlist $playlist, int $items, ?string $viewer = null, ?array $resolved = null): array {
 		$shared = $viewer !== null && $playlist->getUserId() !== $viewer;
 		return [
+			'covers' => PlaylistService::coversIn($resolved ?? $this->firstItems($playlist, $shared)),
 			'id' => $playlist->getId(),
 			'name' => $playlist->getName(),
 			'description' => $playlist->getDescription(),
@@ -515,6 +520,24 @@ class PlaylistController extends OCSController {
 			'shared' => $shared,
 			'ownerName' => $shared ? $this->access->ownerName($playlist) : null,
 		];
+	}
+
+	/**
+	 * The playlist's first items, enough to find four covers among, as the
+	 * viewer gets them
+	 *
+	 * @return list<array{itemId: int, type: string, media: array<string, mixed>}>
+	 */
+	private function firstItems(Playlist $playlist, bool $shared): array {
+		$owner = $playlist->getUserId();
+		$rules = $this->rulesOf($playlist);
+		$items = $rules !== null
+			? array_slice($this->service->evaluate($owner, $rules), 0, self::COVER_ITEMS)
+			: $this->service->resolve($owner, $this->items->findFirstForPlaylist($playlist->getId(), self::COVER_ITEMS));
+		if ($shared) {
+			$items = array_map(fn (array $item) => $this->throughShare($playlist->getId(), $item), $items);
+		}
+		return $items;
 	}
 
 	/**

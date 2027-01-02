@@ -252,6 +252,7 @@
             "PlaylistSummary": {
                 "type": "object",
                 "required": [
+                    "covers",
                     "id",
                     "name",
                     "description",
@@ -263,6 +264,12 @@
                     "ownerName"
                 ],
                 "properties": {
+                    "covers": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
                     "id": {
                         "type": "integer",
                         "format": "int64"
