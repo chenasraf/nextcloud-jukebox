@@ -129,6 +129,17 @@ namespace OCA\Jukebox;
  *   lastError: ?string,
  *   notifyNewVideos: bool,
  * }
+ *
+ * @psalm-type JukeboxDirectoryPodcast = array{
+ *   id: int,
+ *   title: string,
+ *   author: ?string,
+ *   feed_url: string,
+ *   image: ?string,
+ *   genres: list<string>,
+ *   episode_count: ?int,
+ *   subscribed: bool,
+ * }
  */
 class ResponseDefinitions {
 }

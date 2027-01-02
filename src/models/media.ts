@@ -69,6 +69,18 @@ export type FeedErrorReason =
   | 'secure_connection'
   | 'other'
 
+/** A podcast from the podcast directory, which may not be subscribed to */
+export interface DirectoryPodcast {
+  id: number
+  title: string
+  author: string | null
+  feed_url: string
+  image: string | null
+  genres: string[]
+  episode_count: number | null
+  subscribed: boolean
+}
+
 /** The order a podcast's episodes are listed in, which also decides its next episode */
 export type EpisodeOrder = 'newest' | 'oldest'
 

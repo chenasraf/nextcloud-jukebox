@@ -51,6 +51,8 @@ class PageController extends Controller {
 		// Channel pictures
 		$policy->addAllowedImageDomain('https://yt3.googleusercontent.com');
 		$policy->addAllowedImageDomain('https://yt3.ggpht.com');
+		// Podcast directory covers
+		$policy->addAllowedImageDomain('https://*.mzstatic.com');
 		$response->setContentSecurityPolicy($policy);
 		return $response;
 	}
