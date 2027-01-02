@@ -388,10 +388,12 @@ class MusicController extends OCSController {
 	 * @return JSONResponse<Http::STATUS_OK, array{artists: list<array{
 	 *   name: string,
 	 *   cover: string|null,
-	 *   genre: string|null
+	 *   genre: string|null,
+	 *   trackCount: int,
+	 *   added: int
 	 * }>}, array{}>|JSONResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
 	 *
-	 * 200: List of unique artists
+	 * 200: List of unique artists; `added` is when its newest file last changed (Unix seconds)
 	 * 401: Not signed in
 	 * 500: The artists couldn't be read
 	 */

@@ -167,7 +167,7 @@ class TrackMapper extends QBMapper {
 	 * Group media entries by artist name for the current user.
 	 *
 	 * @param string $userId
-	 * @return list<array{name: string, cover: string|null, genre: string|null}>
+	 * @return list<array{name: string, cover: string|null, genre: string|null, trackCount: int, added: int}>
 	 */
 	public function listGroupedArtists(string $userId): array {
 		$qb = $this->db->getQueryBuilder();
@@ -182,6 +182,8 @@ class TrackMapper extends QBMapper {
 			// so pick a row id here and load the covers in a second query
 			->selectAlias($qb->createFunction('MIN(CASE WHEN `album_art` IS NOT NULL THEN `id` END)'), 'art_id')
 			->selectAlias($qb->createFunction('MIN(`genre`)'), 'genre')
+			->selectAlias($qb->func()->count('id'), 'track_count')
+			->selectAlias($qb->createFunction('MAX(`mtime`)'), 'added')
 			->from($this->getTableName())
 			->where(
 				$qb->expr()->andX(
@@ -204,6 +206,8 @@ class TrackMapper extends QBMapper {
 			'name' => (string)$row['name'],
 			'cover' => $row['art_id'] === null ? null : Track::artUrl((int)$row['art_id'], $covers[(int)$row['art_id']] ?? null),
 			'genre' => is_string($row['genre'] ?? null) ? $row['genre'] : null,
+			'trackCount' => (int)$row['track_count'],
+			'added' => (int)$row['added'],
 		], $rows);
 	}
 

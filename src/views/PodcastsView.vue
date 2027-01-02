@@ -2,6 +2,7 @@
   <Page placeholder="podcasts" :loader="subscriptionsLoader" :error-message="errorMessage">
     <template #title> Podcasts </template>
     <template v-if="subscriptions.length" #title-actions>
+      <SortMenu :sort="sort" />
       <NcActions :aria-label="t('jukebox', 'View options')" :title="t('jukebox', 'View options')">
         <template #icon><ViewSplitVertical :size="20" /></template>
         <NcActionCaption :name="t('jukebox', 'Layout on wide screens')" />
@@ -246,11 +247,17 @@
   import playback, { podcastEpisodeToPlayable } from '@/composables/usePlayback'
   import { showError, showSuccess } from '@nextcloud/dialogs'
   import { t } from '@nextcloud/l10n'
+  import SortMenu from '@/components/SortMenu.vue'
+  import { useSort } from '@/composables/useSort'
+  import { byText, thenBy } from '@/utils/sorting'
+
+  const byTitle = byText((sub: PodcastSubscription) => sub.title)
 
   export default defineComponent({
     name: 'PodcastsView',
     components: {
       SelectableItem,
+      SortMenu,
       LoadingPlaceholder,
       NcEmptyContent,
       Podcast,
@@ -306,7 +313,19 @@
         get: () => cache.subscriptions.value ?? [],
         set: (value) => (cache.subscriptions.value = value),
       })
-      const favorites = computed(() => subscriptions.value.filter((s) => s.favorited))
+      const sort = useSort<PodcastSubscription>('sort_podcasts', [
+        { value: 'title', label: t('jukebox', 'Title'), compare: byTitle },
+        {
+          value: 'author',
+          label: t('jukebox', 'Author'),
+          compare: thenBy(
+            byText((sub) => sub.author),
+            byTitle,
+          ),
+        },
+      ])
+      const sorted = computed(() => sort.apply(subscriptions.value))
+      const favorites = computed(() => sorted.value.filter((s) => s.favorited))
 
       // The listener's own groups, and which one the list is narrowed to ('' for all)
       const groupFilter = ref('')
@@ -317,8 +336,8 @@
       ])
       const shownSubscriptions = computed(() =>
         groupFilter.value === ''
-          ? subscriptions.value
-          : subscriptions.value.filter((s) => (s.groups ?? []).includes(groupFilter.value)),
+          ? sorted.value
+          : sorted.value.filter((s) => (s.groups ?? []).includes(groupFilter.value)),
       )
       // A group that's now empty can't stay selected
       watch(allGroups, (groups) => {
@@ -417,7 +436,7 @@
 
       // Podcasts, picked from either grid, and episodes are selected apart
       const podcastSelection = useSelection(
-        () => subscriptions.value,
+        () => sorted.value,
         (sub) => String(sub.id),
       )
       registerSelection(
@@ -562,6 +581,7 @@
       }
 
       return {
+        sort,
         subscriptionsLoader,
         continueListening,
         upNext,

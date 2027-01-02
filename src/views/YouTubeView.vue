@@ -1,7 +1,10 @@
 <template>
   <Page placeholder="video" :loader="loader" :error-message="errorMessage">
     <template #title>{{ t('jukebox', 'YouTube') }}</template>
-    <template #title-actions><PlayShuffleButtons :items="playAll" /></template>
+    <template #title-actions>
+      <PlayShuffleButtons :items="playAll" />
+      <SortMenu v-if="videos.length" :sort="sort" />
+    </template>
 
     <form class="add-form" @submit.prevent="add">
       <NcTextField
@@ -155,6 +158,15 @@
   import Page from '@/components/Page.vue'
   import YouTubeVideoItem from '@/components/media/YouTubeVideoItem.vue'
   import type { YouTubeChannel, YouTubeVideo } from '@/models/media'
+  import SortMenu from '@/components/SortMenu.vue'
+  import { useSort } from '@/composables/useSort'
+  import { byNumber, byText, thenBy } from '@/utils/sorting'
+
+  // A video added by link has no publish date from a feed; when it was added stands in
+  const newest = thenBy(
+    byNumber((video: YouTubeVideo) => video.published ?? video.added, true),
+    byNumber((video) => video.id, true),
+  )
 
   /** Links that name a channel rather than a video */
   const CHANNEL_LINK =
@@ -171,6 +183,7 @@
     components: {
       PlayShuffleButtons,
       SelectableItem,
+      SortMenu,
       Page,
       NcButton,
       NcTextField,
@@ -317,13 +330,39 @@
         const channel = channels.value.find((c) => c.id === selectedChannel.value)
         return channel ? (channel.title ?? channel.channelId) : null
       })
-      // A channel's videos newest first; all videos as they came in
+      const sort = useSort<YouTubeVideo>('sort_youtube', [
+        { value: 'newest', label: t('jukebox', 'Newest first'), compare: newest },
+        {
+          value: 'added',
+          label: t('jukebox', 'Recently added'),
+          compare: thenBy(
+            byNumber((video) => video.added, true),
+            byNumber((video) => video.id, true),
+          ),
+        },
+        {
+          value: 'title',
+          label: t('jukebox', 'Title'),
+          compare: thenBy(
+            byText((video) => video.title),
+            newest,
+          ),
+        },
+        {
+          value: 'channel',
+          label: t('jukebox', 'Channel'),
+          compare: thenBy(
+            byText((video) => video.channelName),
+            newest,
+          ),
+        },
+      ])
       const shown = computed(() =>
-        selectedChannel.value === null
-          ? videos.value
-          : videos.value
-              .filter((v) => v.channel === selectedChannel.value)
-              .sort((a, b) => (b.published ?? 0) - (a.published ?? 0)),
+        sort.apply(
+          selectedChannel.value === null
+            ? videos.value
+            : videos.value.filter((v) => v.channel === selectedChannel.value),
+        ),
       )
       const isNew = (video: YouTubeVideo) => video.channel !== null && video.watchedAt === null
       const newCount = (channelId: number) =>
@@ -340,7 +379,7 @@
       )
 
       const selection = useSelection(
-        () => videos.value,
+        () => shown.value,
         (video: YouTubeVideo) => String(video.id),
       )
       registerSelection(
@@ -372,6 +411,7 @@
       return {
         playAll,
         selection,
+        sort,
         t,
         videos,
         channels,

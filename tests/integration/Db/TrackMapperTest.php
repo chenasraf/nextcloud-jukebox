@@ -77,7 +77,19 @@ class TrackMapperTest extends TestCase {
 
 		$artists = $this->mapper->listGroupedArtists(self::USER);
 
-		$this->assertSame([['name' => 'Only Track Artist', 'cover' => null, 'genre' => null]], $artists);
+		$this->assertSame([['name' => 'Only Track Artist', 'cover' => null, 'genre' => null, 'trackCount' => 1, 'added' => 1_700_000_000]], $artists);
+	}
+
+	public function testGroupedArtistsCountTheirTracksAndTheNewest(): void {
+		$this->mapper->insert($this->track('/' . self::USER . '/files/Music/a.mp3'));
+		$newer = $this->track('/' . self::USER . '/files/Music/b.mp3');
+		$newer->setMtime(1_800_000_000);
+		$this->mapper->insert($newer);
+
+		$artists = $this->mapper->listGroupedArtists(self::USER);
+
+		$this->assertSame(2, $artists[0]['trackCount']);
+		$this->assertSame(1_800_000_000, $artists[0]['added']);
 	}
 
 	public function testGenresAreSplitCountedAndCarryACover(): void {

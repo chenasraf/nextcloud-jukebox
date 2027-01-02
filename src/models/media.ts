@@ -206,6 +206,16 @@ export interface GenreDetails {
   tracks: Track[]
 }
 
+/** An artist as the Artists page lists it */
+export interface ArtistSummary {
+  name: string
+  cover: string | null
+  genre: string | null
+  trackCount: number
+  /** When the artist's newest file last changed (Unix seconds) */
+  added: number
+}
+
 export interface Artist {
   name: string
   cover: string | null

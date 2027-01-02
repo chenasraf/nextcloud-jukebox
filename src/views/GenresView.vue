@@ -1,10 +1,13 @@
 <template>
   <Page placeholder="row" :loader="loader" :error-message="errorMessage">
     <template #title>{{ t('jukebox', 'Genres') }}</template>
-    <template #title-actions><ScanButton kind="music" :loader="loader" /></template>
+    <template #title-actions>
+      <SortMenu v-if="genres.length" :sort="sort" />
+      <ScanButton kind="music" :loader="loader" />
+    </template>
 
     <SelectableItem
-      v-for="genre in genres"
+      v-for="genre in sorted"
       :key="genre.name"
       :selection="selection"
       :item-key="genre.name">
@@ -31,10 +34,15 @@
   import Page from '@/components/Page.vue'
   import ScanButton from '@/components/ScanButton.vue'
   import EmptyLibrary from '@/components/EmptyLibrary.vue'
+  import SortMenu from '@/components/SortMenu.vue'
+  import { useSort } from '@/composables/useSort'
+  import { byNumber, byText, thenBy } from '@/utils/sorting'
+
+  const byName = byText((genre: Genre) => genre.name)
 
   export default defineComponent({
     name: 'GenresView',
-    components: { ScanButton, SelectableItem, EmptyLibrary, GenreListItem, Page },
+    components: { ScanButton, SelectableItem, EmptyLibrary, GenreListItem, Page, SortMenu },
     setup() {
       const router = useRouter()
       const genres = ref<Genre[]>([])
@@ -48,12 +56,25 @@
       )
       const errorMessage = t('jukebox', 'Couldn’t load your genres')
 
+      const sort = useSort<Genre>('sort_genres', [
+        { value: 'name', label: t('jukebox', 'Name'), compare: byName },
+        {
+          value: 'tracks',
+          label: t('jukebox', 'Most songs'),
+          compare: thenBy(
+            byNumber((genre) => genre.trackCount, true),
+            byName,
+          ),
+        },
+      ])
+      const sorted = computed(() => sort.apply(genres.value))
+
       const openGenre = (genre: Genre) => {
         router.push(getGenrePath(genre.name))
       }
 
       const selection = useSelection(
-        () => genres.value,
+        () => sorted.value,
         (genre: Genre) => genre.name,
       )
       registerSelection(
@@ -64,6 +85,8 @@
       return {
         selection,
         genres,
+        sorted,
+        sort,
         loader,
         errorMessage,
         openGenre,

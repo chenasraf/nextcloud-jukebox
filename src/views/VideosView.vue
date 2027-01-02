@@ -3,6 +3,7 @@
     <template #title> Videos </template>
     <template #title-actions>
       <PlayShuffleButtons :items="playAll" />
+      <SortMenu v-if="videos.length" :sort="sort" />
       <ScanButton kind="videos" :loader="loader" />
     </template>
 
@@ -67,10 +68,41 @@
   import Page from '@/components/Page.vue'
   import ScanButton from '@/components/ScanButton.vue'
   import EmptyLibrary from '@/components/EmptyLibrary.vue'
+  import SortMenu from '@/components/SortMenu.vue'
+  import { useSort } from '@/composables/useSort'
+  import { byNumber, byText, thenBy } from '@/utils/sorting'
+
+  /** What a video or a whole show is ordered by */
+  interface Sortable {
+    title: string
+    added: number
+    year: number | null
+  }
+
+  const byTitle = byText((item: Sortable) => item.title)
+  const compares: Record<string, (a: Sortable, b: Sortable) => number> = {
+    title: byTitle,
+    added: thenBy(
+      byNumber((item) => item.added, true),
+      byTitle,
+    ),
+    'year-newest': thenBy(
+      byNumber((item) => item.year, true),
+      byTitle,
+    ),
+  }
+  const inShow = (a: Video, b: Video) =>
+    (a.season ?? 0) - (b.season ?? 0) || (a.episode ?? 0) - (b.episode ?? 0)
+  const asSortable = (video: Video): Sortable => ({
+    title: video.title || video.path.split('/').pop() || '',
+    added: video.mtime,
+    year: video.year,
+  })
 
   export default defineComponent({
     name: 'VideosView',
     components: {
+      SortMenu,
       ScanButton,
       PlayShuffleButtons,
       SelectableItem,
@@ -91,6 +123,19 @@
       )
       const errorMessage = t('jukebox', 'Couldn’t load your videos')
 
+      // The same choice orders the shows and the videos outside them; a show
+      // counts as added when its newest episode was, and as from its latest year
+      const sort = useSort<Sortable>('sort_videos', [
+        { value: 'title', label: t('jukebox', 'Title'), compare: compares.title! },
+        { value: 'added', label: t('jukebox', 'Recently added'), compare: compares.added! },
+        {
+          value: 'year-newest',
+          label: t('jukebox', 'Year, newest first'),
+          compare: compares['year-newest']!,
+        },
+      ])
+      const compare = computed(() => compares[sort.value.value] ?? byTitle)
+
       // Episodes gather under their show; everything else is listed on its own
       const shows = computed(() => {
         const byShow = new Map<string, Video[]>()
@@ -98,24 +143,33 @@
           if (video.series) byShow.set(video.series, [...(byShow.get(video.series) ?? []), video])
         }
         return [...byShow]
-          .sort(([a], [b]) => a.localeCompare(b))
-          .map(([name, episodes]) => {
+          .map(([name, unordered]) => {
+            const episodes = [...unordered].sort(inShow)
             const seasons = new Set(episodes.map((e) => e.season)).size
-            const first = [...episodes].sort(
-              (a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.episode ?? 0) - (b.episode ?? 0),
-            )[0]
+            const years = episodes.flatMap((e) => (e.year === null ? [] : [e.year]))
             return {
               name,
+              episodes,
+              order: {
+                title: name,
+                added: Math.max(...episodes.map((e) => e.mtime)),
+                year: years.length ? Math.max(...years) : null,
+              },
               to: `/videos/series/${hashedPath(name)}`,
-              poster: episodes.find((e) => e.thumbnail)?.thumbnail ?? first?.thumbnail ?? null,
+              poster: episodes.find((e) => e.thumbnail)?.thumbnail ?? null,
               summary: [
                 n('jukebox', '%n season', '%n seasons', seasons),
                 n('jukebox', '%n episode', '%n episodes', episodes.length),
               ].join(' · '),
             }
           })
+          .sort((a, b) => compare.value(a.order, b.order))
       })
-      const otherVideos = computed(() => videos.value.filter((v) => !v.series))
+      const otherVideos = computed(() =>
+        videos.value
+          .filter((v) => !v.series)
+          .sort((a, b) => compare.value(asSortable(a), asSortable(b))),
+      )
 
       // Started and not finished, the most recently watched first; the list
       // above already has every video, so no second request
@@ -126,8 +180,14 @@
           .slice(0, 12),
       )
 
+      // Every video, in the order the page lists them
+      const listed = computed(() => [
+        ...shows.value.flatMap((show) => show.episodes),
+        ...otherVideos.value,
+      ])
+
       const selection = useSelection(
-        () => videos.value,
+        () => listed.value,
         (video: Video) => String(video.id),
       )
       registerSelection(
@@ -139,10 +199,11 @@
       )
 
       // Everything the page lists, in its order, for Play all and Shuffle all
-      const playAll = computed(() => videos.value.map((v): Playable => ({ type: 'video', ...v })))
+      const playAll = computed(() => listed.value.map((v): Playable => ({ type: 'video', ...v })))
 
       return {
         playAll,
+        sort,
         selection,
         inProgress,
         shows,

@@ -33,6 +33,18 @@ class SettingsService {
 		'podcast_skip_forward',
 		'audiobook_skip_back',
 		'audiobook_skip_forward',
+		'sort_albums',
+		'sort_artists',
+		'sort_artist',
+		'sort_tracks',
+		'sort_genres',
+		'sort_genre',
+		'sort_playlists',
+		'sort_audiobooks',
+		'sort_stations',
+		'sort_videos',
+		'sort_youtube',
+		'sort_podcasts',
 	];
 
 	/**
@@ -53,6 +65,20 @@ class SettingsService {
 		'podcast_skip_forward' => ['30', '5', '10', '15', '45', '60'],
 		'audiobook_skip_back' => ['15', '5', '10', '30', '45', '60'],
 		'audiobook_skip_forward' => ['30', '5', '10', '15', '45', '60'],
+		// The order each library page lists its items in; `sort_artist` and
+		// `sort_genre` are the song lists on one artist's or one genre's page
+		'sort_albums' => ['title', 'artist', 'year-newest', 'year-oldest', 'added'],
+		'sort_artists' => ['name', 'tracks', 'added'],
+		'sort_artist' => ['album', 'title', 'year-newest', 'year-oldest', 'added'],
+		'sort_tracks' => ['artist', 'title', 'album', 'year-newest', 'year-oldest', 'added'],
+		'sort_genres' => ['name', 'tracks'],
+		'sort_genre' => ['artist', 'title', 'album', 'year-newest', 'year-oldest', 'added'],
+		'sort_playlists' => ['name', 'updated', 'items'],
+		'sort_audiobooks' => ['title', 'author', 'series'],
+		'sort_stations' => ['name', 'country'],
+		'sort_videos' => ['title', 'added', 'year-newest'],
+		'sort_youtube' => ['newest', 'added', 'title', 'channel'],
+		'sort_podcasts' => ['title', 'author'],
 	];
 
 	public function __construct(

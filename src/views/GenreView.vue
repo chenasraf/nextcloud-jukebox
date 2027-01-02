@@ -6,14 +6,17 @@
     back-to="/genres"
     :back-label="backLabel">
     <template #title>{{ genre?.name || t('jukebox', 'Genre') }}</template>
-    <template #title-actions><PlayShuffleButtons :items="playAll" /></template>
+    <template #title-actions>
+      <PlayShuffleButtons :items="playAll" />
+      <SortMenu v-if="genre?.tracks.length" :sort="sort" />
+    </template>
 
     <div v-if="genre">
       <p class="summary">
         {{ n('jukebox', '%n track', '%n tracks', genre.tracks.length) }}
       </p>
       <SelectableItem
-        v-for="track in genre.tracks"
+        v-for="track in tracks"
         :key="track.id"
         :selection="selection"
         :item-key="String(track.id)">
@@ -38,10 +41,13 @@
   import SelectableItem from '@/components/SelectableItem.vue'
   import { registerSelection, useSelection } from '@/composables/useSelection'
   import { playlistAction, queueActions } from '@/utils/selectionActions'
+  import SortMenu from '@/components/SortMenu.vue'
+  import { useSort } from '@/composables/useSort'
+  import { trackSortOptions } from '@/utils/trackSort'
 
   export default defineComponent({
     name: 'GenreView',
-    components: { PlayShuffleButtons, SelectableItem, Page, TrackListItem },
+    components: { PlayShuffleButtons, SelectableItem, Page, TrackListItem, SortMenu },
     setup() {
       const route = useRoute()
       const genre = ref<GenreDetails | null>(null)
@@ -57,18 +63,21 @@
       const errorMessage = t('jukebox', 'Couldn’t load this genre')
       const backLabel = t('jukebox', 'Back to genres')
 
+      const sort = useSort(
+        'sort_genre',
+        trackSortOptions(['artist', 'title', 'album', 'year-newest', 'year-oldest', 'added']),
+      )
+      const tracks = computed(() => sort.apply(genre.value?.tracks ?? []))
+
       const handlePlay = (track: Track) => {
-        if (!genre.value) {
-          return
-        }
-        const index = genre.value.tracks.findIndex((t) => t.id === track.id)
+        const index = tracks.value.findIndex((t) => t.id === track.id)
         if (index !== -1) {
-          overwriteQueue(genre.value.tracks.map(trackToPlayable), index)
+          overwriteQueue(tracks.value.map(trackToPlayable), index)
         }
       }
 
       const selection = useSelection(
-        () => genre.value?.tracks ?? [],
+        () => tracks.value,
         (track: Track) => String(track.id),
       )
       registerSelection(
@@ -80,12 +89,14 @@
       )
 
       // Everything the page lists, in its order, for Play all and Shuffle all
-      const playAll = computed(() => (genre.value?.tracks ?? []).map(trackToPlayable))
+      const playAll = computed(() => tracks.value.map(trackToPlayable))
 
       return {
         playAll,
         selection,
         genre,
+        tracks,
+        sort,
         loader,
         errorMessage,
         backLabel,

@@ -1,11 +1,14 @@
 <template>
   <Page placeholder="tile" :loader="loader" :error-message="errorMessage">
     <template #title>{{ t('jukebox', 'Audiobooks') }}</template>
-    <template #title-actions><ScanButton kind="audiobooks" :loader="loader" /></template>
+    <template #title-actions>
+      <SortMenu v-if="books.length" :sort="sort" />
+      <ScanButton kind="audiobooks" :loader="loader" />
+    </template>
 
     <div v-if="books.length" class="book-grid">
       <SelectableItem
-        v-for="book in books"
+        v-for="book in sorted"
         :key="book.id"
         :selection="selection"
         :item-key="String(book.id)"
@@ -56,10 +59,21 @@
   import ScanButton from '@/components/ScanButton.vue'
   import EmptyLibrary from '@/components/EmptyLibrary.vue'
   import BookOpenVariant from '@icons/BookOpenVariant.vue'
+  import SortMenu from '@/components/SortMenu.vue'
+  import { useSort } from '@/composables/useSort'
+  import { byText, thenBy } from '@/utils/sorting'
+
+  const byTitle = byText((book: AudiobookSummary) => book.title)
+  // Series numbers can be "1.5" or "2a", so they compare as text, naturally
+  const inSeries = thenBy(
+    byText((book: AudiobookSummary) => book.series),
+    byText((book) => book.seriesIndex),
+    byTitle,
+  )
 
   export default defineComponent({
     name: 'AudiobooksView',
-    components: { ScanButton, SelectableItem, Page, EmptyLibrary, BookOpenVariant },
+    components: { ScanButton, SelectableItem, Page, EmptyLibrary, BookOpenVariant, SortMenu },
     setup() {
       const router = useRouter()
       const books = ref<AudiobookSummary[]>([])
@@ -73,10 +87,24 @@
       )
       const errorMessage = t('jukebox', 'Couldn’t load your audiobooks')
 
+      const sort = useSort<AudiobookSummary>('sort_audiobooks', [
+        { value: 'title', label: t('jukebox', 'Title'), compare: byTitle },
+        {
+          value: 'author',
+          label: t('jukebox', 'Author'),
+          compare: thenBy(
+            byText((book) => book.author),
+            inSeries,
+          ),
+        },
+        { value: 'series', label: t('jukebox', 'Series'), compare: inSeries },
+      ])
+      const sorted = computed(() => sort.apply(books.value))
+
       const openBook = (book: AudiobookSummary) => router.push(`/audiobooks/${book.id}`)
 
       const selection = useSelection(
-        () => books.value,
+        () => sorted.value,
         (book: AudiobookSummary) => String(book.id),
       )
       registerSelection(
@@ -89,6 +117,8 @@
       return {
         selection,
         books,
+        sorted,
+        sort,
         loader,
         errorMessage,
         openBook,

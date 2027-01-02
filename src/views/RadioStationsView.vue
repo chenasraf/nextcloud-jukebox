@@ -1,6 +1,9 @@
 <template>
   <Page placeholder="card" :loader="stationsLoader" :error-message="errorMessage">
     <template #title> Radio Stations </template>
+    <template v-if="!searching && (favorites.length || stations.length)" #title-actions>
+      <SortMenu :sort="sort" />
+    </template>
 
     <div class="station-search" @keydown.esc="clearSearch">
       <NcTextField
@@ -123,7 +126,7 @@
         <h4>Favorites</h4>
         <div class="radio-station-list">
           <SelectableItem
-            v-for="station in favorites"
+            v-for="station in sortedFavorites"
             :key="station.remoteUuid"
             :selection="selection"
             :item-key="station.remoteUuid"
@@ -247,11 +250,17 @@
   import NcButton from '@nextcloud/vue/components/NcButton'
   import type { RadioStation } from '@/models/media'
   import playback, { radioStationToPlayable, toPlayable } from '@/composables/usePlayback'
+  import SortMenu from '@/components/SortMenu.vue'
+  import { useSort } from '@/composables/useSort'
+  import { byText, thenBy } from '@/utils/sorting'
+
+  const byName = byText((station: RadioStation) => station.name)
 
   export default defineComponent({
     name: 'RadioStationsView',
     components: {
       SelectableItem,
+      SortMenu,
       NcCheckboxRadioSwitch,
       NcTextField,
       GroupsDialog,
@@ -451,10 +460,23 @@
         { value: '', label: t('jukebox', 'All') },
         ...allGroups.value.map((group) => ({ value: group, label: group })),
       ])
+      const sort = useSort<RadioStation>('sort_stations', [
+        { value: 'name', label: t('jukebox', 'Name'), compare: byName },
+        {
+          value: 'country',
+          label: t('jukebox', 'Country'),
+          compare: thenBy(
+            byText((station) => station.country),
+            byName,
+          ),
+        },
+      ])
+      const sortedStations = computed(() => sort.apply(stations.value))
+      const sortedFavorites = computed(() => sort.apply(favorites.value))
       const shownStations = computed(() =>
         groupFilter.value === ''
-          ? stations.value
-          : stations.value.filter((s) => (s.groups ?? []).includes(groupFilter.value)),
+          ? sortedStations.value
+          : sortedStations.value.filter((s) => (s.groups ?? []).includes(groupFilter.value)),
       )
       const editingGroups = ref<RadioStation | null>(null)
       const storeGroups = async (groups: string[]): Promise<string[]> => {
@@ -484,7 +506,7 @@
 
       // The favorites row and the station list share one selection
       const selection = useSelection(
-        () => stations.value,
+        () => sortedStations.value,
         (station) => station.remoteUuid,
       )
       const favoriteAll = (favorited: boolean) => (items: RadioStation[]) =>
@@ -550,6 +572,8 @@
         t,
         stations,
         favorites,
+        sortedFavorites,
+        sort,
         tryingStation,
         browseRows,
         browseLoading,

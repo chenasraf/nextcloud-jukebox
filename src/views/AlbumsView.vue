@@ -1,10 +1,13 @@
 <template>
   <Page placeholder="album" :loader="loader" :error-message="errorMessage">
     <template #title> Albums </template>
-    <template #title-actions><ScanButton kind="music" :loader="loader" /></template>
+    <template #title-actions>
+      <SortMenu v-if="albums.length" :sort="sort" />
+      <ScanButton kind="music" :loader="loader" />
+    </template>
 
     <SelectableItem
-      v-for="album in albums"
+      v-for="album in sorted"
       :key="album.album + '|' + album.albumArtist"
       :selection="selection"
       :item-key="album.albumArtist + '|' + album.album"
@@ -32,10 +35,19 @@
   import ScanButton from '@/components/ScanButton.vue'
   import EmptyLibrary from '@/components/EmptyLibrary.vue'
   import playback, { trackToPlayable } from '@/composables/usePlayback'
+  import SortMenu from '@/components/SortMenu.vue'
+  import { useSort } from '@/composables/useSort'
+  import { byNumber, byText, thenBy } from '@/utils/sorting'
+
+  const byTitle = thenBy(
+    byText((album: Album) => album.album),
+    byText((album) => album.albumArtist),
+  )
+  const addedAt = (album: Album) => Math.max(0, ...album.tracks.map((track) => track.mtime))
 
   export default defineComponent({
     name: 'AlbumsView',
-    components: { ScanButton, SelectableItem, EmptyLibrary, AlbumListItem, Page },
+    components: { ScanButton, SelectableItem, EmptyLibrary, AlbumListItem, Page, SortMenu },
     setup() {
       const albums = ref<Album[]>([])
       const { overwriteQueue } = playback
@@ -49,6 +61,41 @@
       )
       const errorMessage = t('jukebox', 'Couldn’t load your albums')
 
+      const sort = useSort<Album>('sort_albums', [
+        { value: 'title', label: t('jukebox', 'Title'), compare: byTitle },
+        {
+          value: 'artist',
+          label: t('jukebox', 'Artist'),
+          compare: thenBy(
+            byText((album) => album.albumArtist),
+            byNumber((album) => album.year),
+            byTitle,
+          ),
+        },
+        {
+          value: 'year-newest',
+          label: t('jukebox', 'Year, newest first'),
+          compare: thenBy(
+            byNumber((album) => album.year, true),
+            byTitle,
+          ),
+        },
+        {
+          value: 'year-oldest',
+          label: t('jukebox', 'Year, oldest first'),
+          compare: thenBy(
+            byNumber((album) => album.year),
+            byTitle,
+          ),
+        },
+        {
+          value: 'added',
+          label: t('jukebox', 'Recently added'),
+          compare: thenBy(byNumber(addedAt, true), byTitle),
+        },
+      ])
+      const sorted = computed(() => sort.apply(albums.value))
+
       const handlePlay = (track: Track) => {
         for (const album of albums.value) {
           const index = album.tracks.findIndex((t) => t.id === track.id)
@@ -61,7 +108,7 @@
       }
 
       const selection = useSelection(
-        () => albums.value,
+        () => sorted.value,
         (album: Album) => album.albumArtist + '|' + album.album,
       )
       registerSelection(
@@ -77,6 +124,8 @@
       return {
         selection,
         albums,
+        sorted,
+        sort,
         loader,
         errorMessage,
         handlePlay,

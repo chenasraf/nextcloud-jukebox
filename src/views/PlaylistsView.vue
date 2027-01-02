@@ -4,6 +4,7 @@
     :loader="loader"
     :error-message="t('jukebox', 'Couldn’t load your playlists')">
     <template #title>{{ t('jukebox', 'Playlists') }}</template>
+    <template v-if="playlists.length" #title-actions><SortMenu :sort="sort" /></template>
 
     <form class="new-playlist" @submit.prevent="create">
       <NcTextField
@@ -118,11 +119,17 @@
   import AutoFix from '@icons/AutoFix.vue'
   import SmartRulesDialog from '@/components/media/SmartRulesDialog.vue'
   import Page from '@/components/Page.vue'
+  import SortMenu from '@/components/SortMenu.vue'
+  import { useSort } from '@/composables/useSort'
+  import { byNumber, byText, thenBy } from '@/utils/sorting'
+
+  const byName = byText((playlist: PlaylistSummary) => playlist.name)
 
   export default defineComponent({
     name: 'PlaylistsView',
     components: {
       SelectableItem,
+      SortMenu,
       FileUploadOutline,
       AutoFix,
       SmartRulesDialog,
@@ -138,8 +145,28 @@
     setup() {
       const router = useRouter()
       const playlists = ref<PlaylistSummary[]>([])
-      const ownPlaylists = computed(() => playlists.value.filter((p) => !p.shared))
-      const sharedPlaylists = computed(() => playlists.value.filter((p) => p.shared))
+      const sort = useSort<PlaylistSummary>('sort_playlists', [
+        { value: 'name', label: t('jukebox', 'Name'), compare: byName },
+        {
+          value: 'updated',
+          label: t('jukebox', 'Recently changed'),
+          compare: thenBy(
+            byNumber((playlist) => playlist.updated, true),
+            byName,
+          ),
+        },
+        {
+          value: 'items',
+          label: t('jukebox', 'Most items'),
+          compare: thenBy(
+            byNumber((playlist) => playlist.items, true),
+            byName,
+          ),
+        },
+      ])
+      const sorted = computed(() => sort.apply(playlists.value))
+      const ownPlaylists = computed(() => sorted.value.filter((p) => !p.shared))
+      const sharedPlaylists = computed(() => sorted.value.filter((p) => p.shared))
       const loader = useLoader(
         async () => {
           const res = await axios.get('/playlists')
@@ -232,6 +259,7 @@
         sharedPlaylists,
         davAddress,
         playlists,
+        sort,
         loader,
         newName,
         creating,

@@ -3,11 +3,12 @@
     <template #title> Tracks </template>
     <template #title-actions>
       <PlayShuffleButtons :items="playAll" />
+      <SortMenu v-if="tracks.length" :sort="sort" />
       <ScanButton kind="music" :loader="loader" />
     </template>
 
     <SelectableItem
-      v-for="track in tracks"
+      v-for="track in sorted"
       :key="track.id"
       :selection="selection"
       :item-key="String(track.id)">
@@ -34,6 +35,9 @@
   import SelectableItem from '@/components/SelectableItem.vue'
   import { registerSelection, useSelection } from '@/composables/useSelection'
   import { playlistAction, queueActions } from '@/utils/selectionActions'
+  import SortMenu from '@/components/SortMenu.vue'
+  import { useSort } from '@/composables/useSort'
+  import { trackSortOptions } from '@/utils/trackSort'
 
   export default defineComponent({
     name: 'TracksView',
@@ -44,6 +48,7 @@
       TrackListItem,
       Page,
       SelectableItem,
+      SortMenu,
     },
     setup() {
       const tracks = ref<Track[]>([])
@@ -58,15 +63,21 @@
       )
       const errorMessage = t('jukebox', 'Couldn’t load your tracks')
 
+      const sort = useSort(
+        'sort_tracks',
+        trackSortOptions(['artist', 'title', 'album', 'year-newest', 'year-oldest', 'added']),
+      )
+      const sorted = computed(() => sort.apply(tracks.value))
+
       const handlePlay = (track: Track) => {
-        const index = tracks.value.findIndex((t) => t.id === track.id)
+        const index = sorted.value.findIndex((t) => t.id === track.id)
         if (index !== -1) {
-          overwriteQueue(tracks.value.map(trackToPlayable), index)
+          overwriteQueue(sorted.value.map(trackToPlayable), index)
         }
       }
 
       const selection = useSelection(
-        () => tracks.value,
+        () => sorted.value,
         (track) => String(track.id),
       )
       registerSelection(
@@ -78,12 +89,14 @@
       )
 
       // Everything the page lists, in its order, for Play all and Shuffle all
-      const playAll = computed(() => tracks.value.map(trackToPlayable))
+      const playAll = computed(() => sorted.value.map(trackToPlayable))
 
       return {
         playAll,
         selection,
         tracks,
+        sorted,
+        sort,
         loader,
         errorMessage,
         handlePlay,

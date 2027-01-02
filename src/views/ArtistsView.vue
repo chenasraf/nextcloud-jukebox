@@ -1,10 +1,13 @@
 <template>
   <Page placeholder="row" :loader="loader" :error-message="errorMessage">
     <template #title> Artists </template>
-    <template #title-actions><ScanButton kind="music" :loader="loader" /></template>
+    <template #title-actions>
+      <SortMenu v-if="artists.length" :sort="sort" />
+      <ScanButton kind="music" :loader="loader" />
+    </template>
 
     <SelectableItem
-      v-for="artist in artists"
+      v-for="artist in sorted"
       :key="artist.name"
       :selection="selection"
       :item-key="artist.name">
@@ -24,22 +27,25 @@
   import { pickActions } from '@/utils/selectionActions'
   import { axios } from '@/axios'
   import { useRouter } from 'vue-router'
-  import type { Track, Artist } from '@/models/media'
+  import type { ArtistSummary } from '@/models/media'
   import { getArtistPath } from '@/utils/routing'
 
   import ArtistListItem from '@/components/media/ArtistListItem.vue'
   import Page from '@/components/Page.vue'
   import ScanButton from '@/components/ScanButton.vue'
   import EmptyLibrary from '@/components/EmptyLibrary.vue'
-  import playback, { trackToPlayable } from '@/composables/usePlayback'
+  import SortMenu from '@/components/SortMenu.vue'
+  import { useSort } from '@/composables/useSort'
+  import { byNumber, byText, thenBy } from '@/utils/sorting'
+
+  const byName = byText((artist: ArtistSummary) => artist.name)
 
   export default defineComponent({
     name: 'ArtistsView',
-    components: { ScanButton, SelectableItem, EmptyLibrary, ArtistListItem, Page },
+    components: { ScanButton, SelectableItem, EmptyLibrary, ArtistListItem, Page, SortMenu },
     setup() {
       const router = useRouter()
-      const artists = ref<Artist[]>([])
-      const { overwriteQueue } = playback
+      const artists = ref<ArtistSummary[]>([])
 
       const loader = useLoader(
         async () => {
@@ -50,36 +56,49 @@
       )
       const errorMessage = t('jukebox', 'Couldn’t load your artists')
 
-      const handlePlay = (track: Track) => {
-        for (const artist of artists.value) {
-          const index = artist.tracks.findIndex((t) => t.id === track.id)
-          if (index !== -1) {
-            overwriteQueue(artist.tracks.map(trackToPlayable), index)
-            return
-          }
-        }
-        console.warn('Track not found in artist list:', track)
-      }
+      const sort = useSort<ArtistSummary>('sort_artists', [
+        { value: 'name', label: t('jukebox', 'Name'), compare: byName },
+        {
+          value: 'tracks',
+          label: t('jukebox', 'Most songs'),
+          compare: thenBy(
+            byNumber((artist) => artist.trackCount, true),
+            byName,
+          ),
+        },
+        {
+          value: 'added',
+          label: t('jukebox', 'Recently added'),
+          compare: thenBy(
+            byNumber((artist) => artist.added, true),
+            byName,
+          ),
+        },
+      ])
+      const sorted = computed(() => sort.apply(artists.value))
 
-      const openArtistPage = (artist: Artist) => {
+      const openArtistPage = (artist: ArtistSummary) => {
         router.push(getArtistPath(artist.name))
       }
 
       const selection = useSelection(
-        () => artists.value,
-        (artist: Artist) => artist.name,
+        () => sorted.value,
+        (artist: ArtistSummary) => artist.name,
       )
       registerSelection(
         selection,
-        computed(() => pickActions((artist: Artist) => ({ type: 'artist', id: artist.name }))),
+        computed(() =>
+          pickActions((artist: ArtistSummary) => ({ type: 'artist', id: artist.name })),
+        ),
       )
 
       return {
         selection,
         artists,
+        sorted,
+        sort,
         loader,
         errorMessage,
-        handlePlay,
         openArtistPage,
       }
     },

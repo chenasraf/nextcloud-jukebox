@@ -39,13 +39,13 @@
   import AccountMusic from '@icons/AccountMusic.vue'
   import ChevronRight from '@icons/ChevronRight.vue'
 
-  import type { Artist } from '@/models/media'
+  import type { ArtistSummary } from '@/models/media'
 
   export default defineComponent({
     name: 'ArtistListItem',
     props: {
       artist: {
-        type: Object as PropType<Artist>,
+        type: Object as PropType<ArtistSummary>,
         required: true,
       },
     },

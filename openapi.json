@@ -3510,7 +3510,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "List of unique artists",
+                        "description": "List of unique artists; `added` is when its newest file last changed (Unix seconds)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3526,7 +3526,9 @@
                                                 "required": [
                                                     "name",
                                                     "cover",
-                                                    "genre"
+                                                    "genre",
+                                                    "trackCount",
+                                                    "added"
                                                 ],
                                                 "properties": {
                                                     "name": {
@@ -3539,6 +3541,14 @@
                                                     "genre": {
                                                         "type": "string",
                                                         "nullable": true
+                                                    },
+                                                    "trackCount": {
+                                                        "type": "integer",
+                                                        "format": "int64"
+                                                    },
+                                                    "added": {
+                                                        "type": "integer",
+                                                        "format": "int64"
                                                     }
                                                 }
                                             }

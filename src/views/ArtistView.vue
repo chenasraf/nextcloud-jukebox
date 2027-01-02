@@ -8,7 +8,10 @@
     <template #title>
       {{ artist?.name || 'Artist' }}
     </template>
-    <template #title-actions><PlayShuffleButtons :items="playAll" /></template>
+    <template #title-actions>
+      <PlayShuffleButtons :items="playAll" />
+      <SortMenu v-if="artist?.tracks.length" :sort="sort" />
+    </template>
 
     <div v-if="artist" class="artist-info">
       <img v-if="artist.cover" :src="artist.cover" alt="Artist Cover" class="cover" />
@@ -34,7 +37,7 @@
 
     <div v-if="artist">
       <SelectableItem
-        v-for="track in artist.tracks"
+        v-for="track in tracks"
         :key="track.id"
         :selection="selection"
         :item-key="String(track.id)">
@@ -61,10 +64,21 @@
   import SelectableItem from '@/components/SelectableItem.vue'
   import { registerSelection, useSelection } from '@/composables/useSelection'
   import { pickActions, playlistAction, queueActions } from '@/utils/selectionActions'
+  import SortMenu from '@/components/SortMenu.vue'
+  import { useSort } from '@/composables/useSort'
+  import { trackSortOptions } from '@/utils/trackSort'
 
   export default defineComponent({
     name: 'ArtistView',
-    components: { PlayShuffleButtons, SelectableItem, Page, TrackListItem, AlbumCardItem, Music },
+    components: {
+      PlayShuffleButtons,
+      SelectableItem,
+      Page,
+      TrackListItem,
+      AlbumCardItem,
+      Music,
+      SortMenu,
+    },
     setup() {
       const route = useRoute()
       const artist = ref<Artist | null>(null)
@@ -81,17 +95,21 @@
       const errorMessage = t('jukebox', 'Couldn’t load this artist')
       const backLabel = t('jukebox', 'Back to artists')
 
+      const sort = useSort(
+        'sort_artist',
+        trackSortOptions(['album', 'title', 'year-newest', 'year-oldest', 'added']),
+      )
+      const tracks = computed(() => sort.apply(artist.value?.tracks ?? []))
+
       const handlePlay = (track: Track) => {
-        if (artist.value) {
-          const index = artist.value.tracks.findIndex((t) => t.id === track.id)
-          if (index !== -1) {
-            overwriteQueue(artist.value.tracks.map(trackToPlayable), index)
-          }
+        const index = tracks.value.findIndex((t) => t.id === track.id)
+        if (index !== -1) {
+          overwriteQueue(tracks.value.map(trackToPlayable), index)
         }
       }
 
       const selection = useSelection(
-        () => artist.value?.tracks ?? [],
+        () => tracks.value,
         (track: Track) => String(track.id),
       )
       registerSelection(
@@ -118,13 +136,15 @@
       )
 
       // Everything the page lists, in its order, for Play all and Shuffle all
-      const playAll = computed(() => (artist.value?.tracks ?? []).map(trackToPlayable))
+      const playAll = computed(() => tracks.value.map(trackToPlayable))
 
       return {
         playAll,
         selection,
         albumSelection,
         artist,
+        tracks,
+        sort,
         loader,
         errorMessage,
         backLabel,
