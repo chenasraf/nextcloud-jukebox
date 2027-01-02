@@ -32,6 +32,11 @@ final class PodcastFeedError {
 	public const NOT_A_FEED = 'not_a_feed';
 	/** A secure connection to the site couldn't be set up */
 	public const SECURE_CONNECTION = 'secure_connection';
+	/**
+	 * The podcast plays only in Apple Podcasts: Apple lists no feed for it.
+	 * Only subscribing reports it; a stored error never has this reason.
+	 */
+	public const NO_PUBLIC_FEED = 'no_public_feed';
 	public const OTHER = 'other';
 
 	/**

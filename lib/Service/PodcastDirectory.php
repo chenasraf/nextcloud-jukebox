@@ -134,6 +134,18 @@ class PodcastDirectory {
 	}
 
 	/**
+	 * The feed address of the podcast with this Apple Podcasts ID, or null when
+	 * Apple lists the podcast without one (it plays only in Apple's app) or
+	 * doesn't know the ID
+	 *
+	 * @throws \Throwable When the directory can't be reached or answers nonsense
+	 */
+	public function feedUrl(int $id): ?string {
+		$podcasts = $this->podcastsAt(self::LOOKUP_URL . '?' . http_build_query(['id' => $id, 'entity' => 'podcast']));
+		return $podcasts[0]['feed_url'] ?? null;
+	}
+
+	/**
 	 * A directory entry as Jukebox shows it, or null for one with no feed
 	 * (Apple lists podcasts only its own app can play)
 	 *

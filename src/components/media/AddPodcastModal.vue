@@ -7,10 +7,18 @@
     @closing="$emit('close')">
     <NcTextField
       v-model="query"
-      :label="t('jukebox', 'Search podcasts or paste a feed address')"
+      :label="t('jukebox', 'Search podcasts or paste a link')"
       :placeholder="t('jukebox', 'Name, topic or https://…')"
       :error="error !== ''"
-      :helper-text="error || (isUrl ? t('jukebox', 'Press Add to subscribe to this feed.') : '')"
+      :helper-text="
+        error ||
+        (isUrl
+          ? t(
+              'jukebox',
+              'Press Add to subscribe. A feed, an Apple Podcasts or Overcast link, or the podcast’s website all work.',
+            )
+          : '')
+      "
       trailing-button-icon="close"
       :show-trailing-button="query !== ''"
       autofocus
@@ -278,7 +286,7 @@
         )?.response
         if (response?.status === 400) {
           if (response.data?.error === 'Invalid URL') {
-            return t('jukebox', 'That isn’t a valid feed address.')
+            return t('jukebox', 'That isn’t a valid link.')
           }
           return feedErrorText(response.data?.reason)
         }

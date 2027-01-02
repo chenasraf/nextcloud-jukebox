@@ -67,6 +67,7 @@ export type FeedErrorReason =
   | 'server_error'
   | 'not_a_feed'
   | 'secure_connection'
+  | 'no_public_feed'
   | 'other'
 
 /** A podcast from the podcast directory, which may not be subscribed to */

@@ -26,6 +26,7 @@ use OCA\Jukebox\Service\PodcastChapters;
 use OCA\Jukebox\Service\PodcastDownloader;
 use OCA\Jukebox\Service\PodcastFeedError;
 use OCA\Jukebox\Service\PodcastFeedParserService;
+use OCA\Jukebox\Service\PodcastFeedResolver;
 use OCA\Jukebox\Service\PodcastNotifications;
 use OCA\Jukebox\Service\PodcastRefresher;
 use OCA\Jukebox\Service\SettingsService;
@@ -90,6 +91,7 @@ class PodcastController extends OCSController {
 		private PodcastChapters $chapters,
 		private IClientService $clientService,
 		private PodcastNotifications $notifications,
+		private PodcastFeedResolver $feedResolver,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -120,13 +122,18 @@ class PodcastController extends OCSController {
 	/**
 	 * Subscribe to a podcast by URL
 	 *
-	 * @param string $url The podcast feed URL
+	 * Takes the podcast's feed, or a link people share for it: its page on Apple
+	 * Podcasts or Overcast, or any page that names its feed (another podcast
+	 * app's page, the podcast's website). The subscription keeps the feed's
+	 * address.
+	 *
+	 * @param string $url The podcast's feed, or a page that links to it
 	 * @return JSONResponse<Http::STATUS_CREATED|Http::STATUS_OK, array{subscription: JukeboxPodcastSubscription}, array{}>
 	 *                                                                                                                      |JSONResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_UNAUTHORIZED, array{error: string, reason?: string}, array{}>
 	 *
 	 * 201: Subscription created
 	 * 200: Already subscribed
-	 * 400: Invalid URL, or the feed could not be read; `reason` then says why, as `last_fetch_error_reason` does
+	 * 400: Invalid URL, or the feed could not be read; `reason` then says why, as `last_fetch_error_reason` does, or is `no_public_feed` for a podcast that plays only in Apple Podcasts
 	 * 401: Not signed in
 	 */
 	#[NoAdminRequired]
@@ -143,37 +150,41 @@ class PodcastController extends OCSController {
 			return new JSONResponse(['error' => 'Invalid URL'], Http::STATUS_BAD_REQUEST);
 		}
 
-		$existing = $this->subMapper->findByUrl($userId, $url);
+		$fromDirectory = $this->feedResolver->fromDirectoryLink($url);
+		if ($fromDirectory === false) {
+			return new JSONResponse(['error' => 'No public feed', 'reason' => PodcastFeedError::NO_PUBLIC_FEED], Http::STATUS_BAD_REQUEST);
+		}
+		$url = $fromDirectory ?? $url;
 
-		$now = new \DateTime();
-
+		$existing = $this->resubscribe($userId, $url);
 		if ($existing !== null) {
-			if (!$existing->getSubscribed()) {
-				$existing->setGpodderSyncedAt(null);
-			}
-			$existing->setSubscribed(true);
-			$existing->setUpdated($now);
-			$this->subMapper->update($existing);
-			$this->sendToGpodder($existing);
-
-			$this->logger->info('Podcast subscription updated', ['url' => $url, 'userId' => $userId]);
-			return new JSONResponse(['subscription' => $this->subscriptionJson($existing)], Http::STATUS_OK);
+			return $existing;
 		}
 
 		try {
 			$feed = $this->parser->parseSubscriptionMetadata($url);
 		} catch (\RuntimeException $e) {
-			$this->logger->error('Failed to parse podcast feed', [
-				'url' => $url,
-				'userId' => $userId,
-				'error' => $e->getMessage(),
-			]);
-			return new JSONResponse([
-				'error' => 'Failed to parse feed',
-				'reason' => PodcastFeedError::reason($e->getMessage()) ?? PodcastFeedError::OTHER,
-			], Http::STATUS_BAD_REQUEST);
+			// A web page rather than a feed: the feed it names, if it names one
+			$found = PodcastFeedError::reason($e->getMessage()) === PodcastFeedError::NOT_A_FEED
+				? $this->feedResolver->discover($url)
+				: null;
+			if ($found !== null && $found !== $url) {
+				$url = $found;
+				$existing = $this->resubscribe($userId, $url);
+				if ($existing !== null) {
+					return $existing;
+				}
+				try {
+					$feed = $this->parser->parseSubscriptionMetadata($url);
+				} catch (\RuntimeException $e) {
+					return $this->feedFailure($url, $userId, $e);
+				}
+			} else {
+				return $this->feedFailure($url, $userId, $e);
+			}
 		}
 
+		$now = new \DateTime();
 		$imageBase64 = $this->parser->fetchImageBase64($feed['imageUrl'] ?? '');
 
 		$subscription = new PodcastSubscription();
@@ -195,6 +206,43 @@ class PodcastController extends OCSController {
 			$this->jobList->add(RefreshPodcastsJob::class, ['userId' => $userId, 'subscriptionId' => $subscription->getId()]);
 		}
 		return new JSONResponse(['subscription' => $this->subscriptionJson($subscription)], Http::STATUS_CREATED);
+	}
+
+	/**
+	 * Subscribes again to a feed the user already has, or null when they don't
+	 *
+	 * @return JSONResponse<Http::STATUS_OK, array{subscription: JukeboxPodcastSubscription}, array{}>|null
+	 */
+	private function resubscribe(string $userId, string $url): ?JSONResponse {
+		$existing = $this->subMapper->findByUrl($userId, $url);
+		if ($existing === null) {
+			return null;
+		}
+		if (!$existing->getSubscribed()) {
+			$existing->setGpodderSyncedAt(null);
+		}
+		$existing->setSubscribed(true);
+		$existing->setUpdated(new \DateTime());
+		$this->subMapper->update($existing);
+		$this->sendToGpodder($existing);
+
+		$this->logger->info('Podcast subscription updated', ['url' => $url, 'userId' => $userId]);
+		return new JSONResponse(['subscription' => $this->subscriptionJson($existing)], Http::STATUS_OK);
+	}
+
+	/**
+	 * @return JSONResponse<Http::STATUS_BAD_REQUEST, array{error: string, reason: string}, array{}>
+	 */
+	private function feedFailure(string $url, string $userId, \RuntimeException $e): JSONResponse {
+		$this->logger->error('Failed to parse podcast feed', [
+			'url' => $url,
+			'userId' => $userId,
+			'error' => $e->getMessage(),
+		]);
+		return new JSONResponse([
+			'error' => 'Failed to parse feed',
+			'reason' => PodcastFeedError::reason($e->getMessage()) ?? PodcastFeedError::OTHER,
+		], Http::STATUS_BAD_REQUEST);
 	}
 
 	/**

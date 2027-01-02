@@ -6171,6 +6171,7 @@
             "post": {
                 "operationId": "podcast-subscribe",
                 "summary": "Subscribe to a podcast by URL",
+                "description": "Takes the podcast's feed, or a link people share for it: its page on Apple Podcasts or Overcast, or any page that names its feed (another podcast app's page, the podcast's website). The subscription keeps the feed's address.",
                 "tags": [
                     "podcast"
                 ],
@@ -6194,7 +6195,7 @@
                                 "properties": {
                                     "url": {
                                         "type": "string",
-                                        "description": "The podcast feed URL"
+                                        "description": "The podcast's feed, or a page that links to it"
                                     }
                                 }
                             }
@@ -6251,7 +6252,7 @@
                         }
                     },
                     "400": {
-                        "description": "Invalid URL, or the feed could not be read; `reason` then says why, as `last_fetch_error_reason` does",
+                        "description": "Invalid URL, or the feed could not be read; `reason` then says why, as `last_fetch_error_reason` does, or is `no_public_feed` for a podcast that plays only in Apple Podcasts",
                         "content": {
                             "application/json": {
                                 "schema": {

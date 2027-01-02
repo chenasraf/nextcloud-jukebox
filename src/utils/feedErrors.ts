@@ -35,6 +35,11 @@ export function feedErrorText(reason: FeedErrorReason | null | undefined): strin
       )
     case 'secure_connection':
       return t('jukebox', 'A secure connection to the podcast’s website couldn’t be made.')
+    case 'no_public_feed':
+      return t(
+        'jukebox',
+        'This podcast plays only in Apple Podcasts, so it has no feed Jukebox can subscribe to.',
+      )
     default:
       return t('jukebox', 'The feed couldn’t be read.')
   }
