@@ -42,6 +42,19 @@ class PodcastFeedParserServiceTest extends TestCase {
 		$this->assertSame('Show & Tell', $meta['title']);
 	}
 
+	public function testSubscriptionMetadataFromADownloadedFeed(): void {
+		$fetcher = $this->createMock(PodcastFeedFetcher::class);
+		$fetcher->expects($this->never())->method('fetch');
+
+		$meta = $this->parser($fetcher)->parseSubscriptionMetadataFromXml(
+			'<?xml version="1.0"?><rss version="2.0"><channel><title>Show &amp; Tell</title><description>About</description>'
+			. '<image><url>https://example.com/cover.jpg</url></image></channel></rss>',
+		);
+
+		$this->assertSame('Show & Tell', $meta['title']);
+		$this->assertSame('https://example.com/cover.jpg', $meta['imageUrl']);
+	}
+
 	public function testAFeedThatCantBeDownloadedFailsCleanly(): void {
 		$fetcher = $this->createMock(PodcastFeedFetcher::class);
 		$fetcher->method('fetch')->willThrowException(new \RuntimeException('Host violates local access rules'));

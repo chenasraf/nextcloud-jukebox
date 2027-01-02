@@ -35,6 +35,7 @@ class PodcastRefresher {
 		private LoggerInterface $logger,
 		private PodcastEpisodeMapper $episodeMapper,
 		private PodcastNotifications $notifications,
+		private PodcastSubscriptionWriterService $subWriter,
 	) {
 	}
 
@@ -75,7 +76,9 @@ class PodcastRefresher {
 		// Ask "changed since?" only when every subscriber has the same copy
 		$etags = array_unique(array_map(fn (PodcastSubscription $s) => $s->getEtag() ?? '', $group));
 		$modified = array_unique(array_map(fn (PodcastSubscription $s) => $s->getLastModified() ?? '', $group));
-		$sameCopy = count($etags) === 1 && count($modified) === 1;
+		// A subscriber still missing the podcast's name needs the whole feed to read it from
+		$lacksDetails = array_filter($group, fn (PodcastSubscription $s) => PodcastSubscriptionWriterService::lacksDetails($s)) !== [];
+		$sameCopy = count($etags) === 1 && count($modified) === 1 && !$lacksDetails;
 
 		try {
 			$result = $this->fetcher->fetch(
@@ -95,6 +98,10 @@ class PodcastRefresher {
 			return;
 		}
 
+		$wantsDetails = array_filter($group, fn (PodcastSubscription $s) => PodcastSubscriptionWriterService::lacksDetailsOrCover($s)) !== [];
+		$details = $result->changed && $wantsDetails ? $this->detailsFrom((string)$result->body, $url) : null;
+		$cover = null;
+
 		foreach ($group as $sub) {
 			try {
 				if ($episodes !== null) {
@@ -108,6 +115,9 @@ class PodcastRefresher {
 					$sub->setEtag($result->etag);
 					$sub->setLastModified($result->lastModified);
 				}
+				if ($details !== null) {
+					$cover = $this->subWriter->fillMissingDetails($sub, $details, $cover);
+				}
 				$sub->setLastFetchedAt($now);
 				$sub->setLastFetchError(null);
 				$this->subMapper->update($sub);
@@ -116,6 +126,21 @@ class PodcastRefresher {
 					'url' => $url, 'subscriptionId' => $sub->getId(), 'exception' => $e,
 				]);
 			}
+		}
+	}
+
+	/**
+	 * The podcast's details, or null when the feed's episodes could be read
+	 * but its details can't: those are only a bonus here
+	 *
+	 * @return array{title: string|null, description: string|null, link: string|null, author: string|null, imageUrl: string|null}|null
+	 */
+	private function detailsFrom(string $xml, string $url): ?array {
+		try {
+			return $this->parser->parseSubscriptionMetadataFromXml($xml);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Could not read a podcast feed’s details', ['url' => $url, 'exception' => $e]);
+			return null;
 		}
 	}
 }

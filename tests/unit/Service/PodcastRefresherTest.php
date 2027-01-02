@@ -14,6 +14,7 @@ use OCA\Jukebox\Service\PodcastFeedFetcher;
 use OCA\Jukebox\Service\PodcastFeedParserService;
 use OCA\Jukebox\Service\PodcastNotifications;
 use OCA\Jukebox\Service\PodcastRefresher;
+use OCA\Jukebox\Service\PodcastSubscriptionWriterService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -53,7 +54,7 @@ class PodcastRefresherTest extends TestCase {
 		$this->notifications = $this->createMock(PodcastNotifications::class);
 		$this->refresher = new PodcastRefresher(
 			$this->fetcher, $this->parser, $this->writer, $this->subs, $time, $this->createMock(LoggerInterface::class),
-			$this->episodes, $this->notifications,
+			$this->episodes, $this->notifications, new PodcastSubscriptionWriterService($this->subs, $this->parser),
 		);
 	}
 
@@ -146,8 +147,75 @@ class PodcastRefresherTest extends TestCase {
 		$this->refresher->refresh([$this->sub(1, 'alice')]);
 	}
 
-	private function sub(int $id, string $user, ?int $lastFetched = null, ?string $etag = null, ?string $modified = null): PodcastSubscription {
+	public function testAPodcastMissingItsNameGetsItFromTheNextGoodCheck(): void {
+		$sub = $this->sub(1, 'alice', self::NOW - 7200, '"v1"', null, withDetails: false);
+		// The whole feed, not "changed since?": an unchanged answer has nothing to read the name from
+		$this->fetcher->expects($this->once())->method('fetch')->with(self::FEED, null, null, null)
+			->willReturn(new FeedFetchResult(true, '<rss/>', '"v2"', null));
+		$this->parser->expects($this->once())->method('parseSubscriptionMetadataFromXml')->with('<rss/>')->willReturn([
+			'title' => 'The Nextcloud Podcast',
+			'description' => 'About Nextcloud',
+			'link' => null,
+			'author' => 'Nextcloud',
+			'imageUrl' => 'https://example.com/cover.jpg',
+		]);
+		$this->parser->expects($this->once())->method('fetchImageBase64')->with('https://example.com/cover.jpg')
+			->willReturn('data:image/jpeg;base64,BBBB');
+
+		$this->refresher->refresh([$sub]);
+
+		$this->assertSame('The Nextcloud Podcast', $sub->getTitle());
+		$this->assertSame('Nextcloud', $sub->getAuthor());
+		$this->assertSame('About Nextcloud', $sub->getDescription());
+		$this->assertSame('data:image/jpeg;base64,BBBB', $sub->getImage());
+		$this->assertNull($sub->getLastFetchError());
+	}
+
+	public function testTheCoverIsDownloadedOnceForEverySubscriberMissingIt(): void {
+		$alice = $this->sub(1, 'alice', withDetails: false);
+		$bob = $this->sub(2, 'bob', withDetails: false);
+		$this->fetcher->method('fetch')->willReturn(new FeedFetchResult(true, '<rss/>', null, null));
+		$this->parser->method('parseSubscriptionMetadataFromXml')->willReturn([
+			'title' => 'Shared', 'description' => null, 'link' => null, 'author' => null, 'imageUrl' => 'https://example.com/cover.jpg',
+		]);
+		$this->parser->expects($this->once())->method('fetchImageBase64')->willReturn(null);
+
+		$this->refresher->refresh([$alice, $bob]);
+
+		$this->assertSame('Shared', $alice->getTitle());
+		$this->assertSame('Shared', $bob->getTitle());
+		$this->assertNull($bob->getImage());
+	}
+
+	public function testAPodcastWithItsDetailsKeepsThemAndAsksChangedSince(): void {
+		$sub = $this->sub(1, 'alice', self::NOW - 7200, '"v1"');
+		$this->fetcher->expects($this->once())->method('fetch')->with(self::FEED, '"v1"', null, null)
+			->willReturn(new FeedFetchResult(true, '<rss/>', '"v2"', null));
+		$this->parser->expects($this->never())->method('parseSubscriptionMetadataFromXml');
+
+		$this->refresher->refresh([$sub]);
+
+		$this->assertSame('A Podcast', $sub->getTitle());
+	}
+
+	public function testUnreadableDetailsDontFailTheCheck(): void {
+		$sub = $this->sub(1, 'alice', withDetails: false);
+		$this->fetcher->method('fetch')->willReturn(new FeedFetchResult(true, '<rss/>', null, null));
+		$this->parser->method('parseSubscriptionMetadataFromXml')->willThrowException(new \RuntimeException('odd feed'));
+		$this->writer->expects($this->once())->method('storeEpisodes');
+
+		$this->refresher->refresh([$sub]);
+
+		$this->assertNull($sub->getTitle());
+		$this->assertNull($sub->getLastFetchError());
+	}
+
+	private function sub(int $id, string $user, ?int $lastFetched = null, ?string $etag = null, ?string $modified = null, bool $withDetails = true): PodcastSubscription {
 		$sub = new PodcastSubscription();
+		if ($withDetails) {
+			$sub->setTitle('A Podcast');
+			$sub->setImage('data:image/png;base64,AAAA');
+		}
 		$sub->setId($id);
 		$sub->setUserId($user);
 		$sub->setUrl(self::FEED);

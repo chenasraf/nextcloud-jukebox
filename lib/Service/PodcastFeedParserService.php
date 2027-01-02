@@ -38,8 +38,36 @@ class PodcastFeedParserService {
 	 * @throws \RuntimeException if feed is invalid
 	 */
 	public function parseSubscriptionMetadata(string $url): array {
-		$feed = $this->loadFeed($url);
+		return $this->metadataOf($this->loadFeed($url));
+	}
 
+	/**
+	 * The podcast's own details from a feed already downloaded
+	 *
+	 * @return array{
+	 *     title: string|null,
+	 *     description: string|null,
+	 *     link: string|null,
+	 *     author: string|null,
+	 *     imageUrl: string|null
+	 * }
+	 *
+	 * @throws \RuntimeException If the feed cannot be parsed.
+	 */
+	public function parseSubscriptionMetadataFromXml(string $xml): array {
+		return $this->metadataOf($this->feedFromXml($xml));
+	}
+
+	/**
+	 * @return array{
+	 *     title: string|null,
+	 *     description: string|null,
+	 *     link: string|null,
+	 *     author: string|null,
+	 *     imageUrl: string|null
+	 * }
+	 */
+	private function metadataOf(SimplePie $feed): array {
 		return [
 			'title' => self::plainText($feed->get_title()),
 			'description' => $feed->get_description(),

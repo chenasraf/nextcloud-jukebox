@@ -38,4 +38,47 @@ class PodcastSubscriptionWriterService {
 		}
 		$this->subMapper->update($subscription);
 	}
+
+	/**
+	 * Whether the podcast never got its name from its feed, as happens to one
+	 * added in bulk while its feed was down
+	 */
+	public static function lacksDetails(PodcastSubscription $subscription): bool {
+		return ($subscription->getTitle() ?? '') === '';
+	}
+
+	/**
+	 * Whether the feed's details could add anything to the subscription
+	 */
+	public static function lacksDetailsOrCover(PodcastSubscription $subscription): bool {
+		return self::lacksDetails($subscription) || ($subscription->getImage() ?? '') === '';
+	}
+
+	/**
+	 * Fills in the details the subscription lacks from its feed's, leaving
+	 * those it has alone. Doesn't save the subscription.
+	 *
+	 * @param array{title: string|null, description: string|null, link: string|null, author: string|null, imageUrl: string|null} $feed
+	 * @param string|null $imageBase64 The feed's cover when already downloaded, '' when that failed
+	 * @return string|null The cover as downloaded here or passed in ('' for a failed download), to reuse for other subscribers
+	 */
+	public function fillMissingDetails(PodcastSubscription $subscription, array $feed, ?string $imageBase64 = null): ?string {
+		if (self::lacksDetails($subscription) && ($feed['title'] ?? '') !== '') {
+			$subscription->setTitle($feed['title']);
+			if (($subscription->getAuthor() ?? '') === '') {
+				$subscription->setAuthor($feed['author']);
+			}
+			if (($subscription->getDescription() ?? '') === '') {
+				$subscription->setDescription($feed['description']);
+			}
+			$subscription->setUpdated(new \DateTime());
+		}
+		if (($subscription->getImage() ?? '') === '' && $feed['imageUrl'] !== null) {
+			$imageBase64 ??= $this->parser->fetchImageBase64($feed['imageUrl']) ?? '';
+			if ($imageBase64 !== '') {
+				$subscription->setImage($imageBase64);
+			}
+		}
+		return $imageBase64;
+	}
 }
