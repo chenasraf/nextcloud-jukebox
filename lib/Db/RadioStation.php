@@ -83,6 +83,35 @@ class RadioStation extends Entity implements JsonSerializable {
 	}
 
 	/**
+	 * The ID of a station added by its stream address rather than from Radio
+	 * Browser. It's UUID-shaped like Radio Browser's, and the same for the same
+	 * address, so adding a stream twice finds the station already saved.
+	 */
+	public static function customUuid(string $streamUrl): string {
+		$hash = hash('sha256', 'jukebox-radio-stream:' . trim($streamUrl));
+		// Version 5 and RFC 4122 variant bits, marking it name-based
+		return sprintf(
+			'%s-%s-5%s-%x%s-%s',
+			substr($hash, 0, 8),
+			substr($hash, 8, 4),
+			substr($hash, 13, 3),
+			(hexdec($hash[16]) & 0x3) | 0x8,
+			substr($hash, 17, 3),
+			substr($hash, 20, 12),
+		);
+	}
+
+	/**
+	 * Whether the station was added by its stream address, so Radio Browser
+	 * doesn't know it
+	 */
+	public function isCustom(): bool {
+		/** @var mixed $raw */
+		$raw = json_decode($this->rawData ?? '', true);
+		return is_array($raw) && ($raw['custom'] ?? false) === true;
+	}
+
+	/**
 	 * Copy the fields a request or Radio Browser gives, skipping missing ones and
 	 * anything of the wrong type
 	 *

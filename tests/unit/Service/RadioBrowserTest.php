@@ -66,6 +66,24 @@ class RadioBrowserTest extends TestCase {
 		$this->assertSame(128, $station->getBitrate());
 	}
 
+	public function testByUrlFindsTheListedStation(): void {
+		$response = $this->createMock(IResponse::class);
+		$response->method('getBody')->willReturn(json_encode([['stationuuid' => self::UUID, 'name' => 'Radio Paradise', 'url_resolved' => 'https://stream.example/rp']]));
+		$this->client->expects($this->once())->method('get')
+			->with($this->stringEndsWith('/stations/byurl?url=' . rawurlencode('https://stream.example/rp')))
+			->willReturn($response);
+
+		$this->assertSame('Radio Paradise', $this->radioBrowser->byUrl(' https://stream.example/rp ')?->getName());
+	}
+
+	public function testByUrlOfAnUnlistedStream(): void {
+		$response = $this->createMock(IResponse::class);
+		$response->method('getBody')->willReturn('[]');
+		$this->client->method('get')->willReturn($response);
+
+		$this->assertNull($this->radioBrowser->byUrl('https://stream.example/mine'));
+	}
+
 	public function testToStationSkipsItemsWithoutUuid(): void {
 		$this->assertNull(RadioBrowser::toStation(['name' => 'No id']));
 		$this->assertNull(RadioBrowser::toStation(['stationuuid' => '']));

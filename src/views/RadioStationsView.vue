@@ -10,7 +10,7 @@
         ref="searchField"
         v-model="searchTerm"
         :label="t('jukebox', 'Search stations')"
-        :placeholder="t('jukebox', 'Station name, city or genre')"
+        :placeholder="t('jukebox', 'Station name, city, genre or stream link')"
         trailing-button-icon="close"
         :show-trailing-button="searching"
         @trailing-button-click="clearSearch">
@@ -31,7 +31,18 @@
       </div>
     </section>
 
-    <section v-if="searching">
+    <NcNoteCard v-if="searchIsUrl" type="info" class="stream-link">
+      <p>{{ t('jukebox', 'Save this stream as a station, then play it like any other.') }}</p>
+      <NcButton variant="primary" :disabled="savingStream" @click="saveStream">
+        <template #icon>
+          <NcLoadingIcon v-if="savingStream" :size="20" />
+          <Plus v-else :size="20" />
+        </template>
+        {{ t('jukebox', 'Save stream') }}
+      </NcButton>
+    </NcNoteCard>
+
+    <section v-else-if="searching">
       <h4>{{ activeGenre ? activeGenre.label : t('jukebox', 'Stations') }}</h4>
 
       <LoadingPlaceholder v-if="searchLoading" variant="card" :count="4" />
@@ -232,6 +243,7 @@
   import DeleteIcon from '@icons/Delete.vue'
   import { t } from '@nextcloud/l10n'
   import { axios } from '@/axios'
+  import { showSuccess } from '@nextcloud/dialogs'
   import { useLoader } from '@/composables/useLoader'
   import { allPages, useRadioStations } from '@/composables/useRadioStations'
   import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
@@ -248,6 +260,8 @@
   import Refresh from '@icons/Refresh.vue'
   import RadioStationCardItem from '@/components/media/RadioStationCardItem.vue'
   import NcButton from '@nextcloud/vue/components/NcButton'
+  import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+  import Plus from '@icons/Plus.vue'
   import type { RadioStation } from '@/models/media'
   import playback, { radioStationToPlayable, toPlayable } from '@/composables/usePlayback'
   import SortMenu from '@/components/SortMenu.vue'
@@ -274,6 +288,8 @@
       NcButton,
       RadioStationCardItem,
       NcNoteCard,
+      NcLoadingIcon,
+      Plus,
       Refresh,
     },
     setup() {
@@ -410,9 +426,29 @@
           if (search === latestSearch) searchLoading.value = false
         }
       }
+      // A pasted stream link is saved as a station rather than searched for
+      const searchIsUrl = computed(() => /^https?:\/\/\S+$/i.test(searchTerm.value.trim()))
+      const savingStream = ref(false)
+      const saveStream = async () => {
+        savingStream.value = true
+        try {
+          const saved = await radio.saveStreamUrl(searchTerm.value.trim())
+          if (saved) {
+            showSuccess(t('jukebox', 'Saved {name}', { name: saved.name }, { escape: false }))
+            clearSearch()
+          }
+        } finally {
+          savingStream.value = false
+        }
+      }
+
       let debounceTimeout: number | undefined
       watch(searchTerm, (term) => {
         window.clearTimeout(debounceTimeout)
+        if (searchIsUrl.value) {
+          searchLoading.value = false
+          return
+        }
         // Typing a name replaces the genre being browsed; emptying the field
         // for a genre leaves its search alone
         if (term.trim()) activeGenre.value = null
@@ -591,6 +627,9 @@
         shownResults,
         performSearch,
         focusSearch,
+        searchIsUrl,
+        savingStream,
+        saveStream,
         playStation,
         removeStation,
         setFavorite,
@@ -603,6 +642,10 @@
 
 <style scoped lang="scss">
   .section-error p {
+    margin-bottom: 0.5rem;
+  }
+
+  .stream-link p {
     margin-bottom: 0.5rem;
   }
 

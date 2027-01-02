@@ -53,6 +53,16 @@ class RadioBrowser {
 	}
 
 	/**
+	 * The station Radio Browser lists with this stream address, or null when
+	 * it lists none
+	 *
+	 * @throws \Throwable When radio-browser can't be reached or answers nonsense
+	 */
+	public function byUrl(string $streamUrl): ?RadioStation {
+		return $this->stationsAt('/stations/byurl?' . http_build_query(['url' => trim($streamUrl)]))[0] ?? null;
+	}
+
+	/**
 	 * The most played stations, in one country (an ISO 3166 code such as "DE")
 	 * or worldwide
 	 *

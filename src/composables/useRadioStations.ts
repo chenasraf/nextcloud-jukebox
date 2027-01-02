@@ -85,6 +85,34 @@ async function save(station: RadioStation): Promise<RadioStation | null> {
   }
 }
 
+/**
+ * Saves a station by its stream link: the Radio Browser station with that
+ * stream, or the listener's own. Resolves to the saved station, or null after
+ * telling the listener why it couldn't be saved.
+ */
+async function saveStreamUrl(url: string): Promise<RadioStation | null> {
+  try {
+    const res = await axios.post('/radio/stations/from-url', { url })
+    const saved: RadioStation = res.data.station
+    if (!savedCopy(saved.remoteUuid)) stations.value.unshift(saved)
+    return saved
+  } catch (err) {
+    console.error('Failed to save a stream:', err)
+    const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+    showError(
+      message === 'The stream couldn’t be reached'
+        ? t('jukebox', 'Couldn’t reach that stream. Check the link and try again.')
+        : message === 'That’s a web page, not a stream'
+          ? t(
+              'jukebox',
+              'That link leads to a web page, not a stream. Paste the station’s stream link instead.',
+            )
+          : t('jukebox', 'Couldn’t save that stream. Try again in a moment.'),
+    )
+    return null
+  }
+}
+
 /** Drops a station the server has already removed */
 function forget(remoteUuid: string) {
   const index = stations.value.findIndex((s) => s.remoteUuid === remoteUuid)
@@ -92,5 +120,16 @@ function forget(remoteUuid: string) {
 }
 
 export function useRadioStations() {
-  return { stations, loaded, load, ensureLoaded, isSaved, savedCopy, save, saving, forget }
+  return {
+    stations,
+    loaded,
+    load,
+    ensureLoaded,
+    isSaved,
+    savedCopy,
+    save,
+    saveStreamUrl,
+    saving,
+    forget,
+  }
 }
